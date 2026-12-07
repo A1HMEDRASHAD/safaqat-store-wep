@@ -4,19 +4,31 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>دار صفقات كتابية للنشر والتوزيع</title>
-  <meta name="description" content="الموقع والمتجر الرسمي لدار صفقات كتابية للنشر والتوزيع — أحدث الإصدارات والروايات الورقية، الكتب الإلكترونية عبر تطبيق ص، المؤلفون، العروض والفعاليات." />
-  <meta name="robots" content="index, follow" />
+  <meta name="description" content="المتجر الرسمي لدار صفقات كتابية للنشر والتوزيع — أحدث الروايات والكتب الورقية لحد باب بيتك، واشتراكات القراءة الرقمية لتطبيق ص." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#C62828" />
+  <link id="seo-canonical" rel="canonical" href="./" />
 
-  <!-- وسوم المشاركة ومحركات البحث (Open Graph / Twitter) -->
+  <!-- تطبيق الويب PWA والأيقونة المفضلة -->
+  <link rel="manifest" href="./manifest.json" />
+  <link id="dynamic-favicon" rel="icon" type="image/png" href="./assets/icon-192.png" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="./assets/icon-192.png" />
+
+  <!-- وسوم المتجر والمنتجات (تتعرّف عليها منصات جوجل ويوتيوب وواتساب) -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="دار صفقات كتابية للنشر والتوزيع" />
   <meta property="og:title" content="دار صفقات كتابية للنشر والتوزيع" />
-  <meta property="og:description" content="اقتنِ نسختك الورقية أو اقرأ رقمياً عبر تطبيق ص." />
+  <meta property="og:description" content="كتابك الورقي لحد باب بيتك، والرقمي في تطبيق ص." />
+  <meta property="og:image" content="./assets/icon-512.png" />
   <meta property="og:locale" content="ar_AR" />
+  <meta property="product:price:amount" content="" />
+  <meta property="product:price:currency" content="SAR" />
+  <meta property="product:availability" content="in stock" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="دار صفقات كتابية للنشر والتوزيع" />
+  <meta name="twitter:image" content="./assets/icon-512.png" />
 
-  <!-- بيانات منظمة لمحركات البحث (تُحدّث ديناميكياً لكل كتاب ومؤلف) -->
+  <!-- البيانات المنظمة للمتجر والمنتجات (تتحدّث لحظياً لكل كتاب ومؤلف) -->
   <script id="seo-jsonld" type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -35,45 +47,38 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
-  <!-- خلفية زجاجية فاخرة مع نقوش هندسية متحركة بهدوء -->
+  <!-- خلفية زجاجية بنقوش هادئة تطفو كأنها في الفضاء -->
   <div class="ambient-bg" aria-hidden="true">
-    <div class="ambient-pattern"></div>
+    <div class="space-motif motif-1"></div>
+    <div class="space-motif motif-2"></div>
+    <div class="space-motif motif-3"></div>
     <div class="ambient-orb orb-1"></div>
     <div class="ambient-orb orb-2"></div>
-    <div class="ambient-orb orb-3"></div>
   </div>
 
-  <!-- شاشة التهيئة -->
-  <div id="boot-loader" class="boot-screen">
-    <div class="glass-card boot-card">
-      <div class="boot-spinner"></div>
-    </div>
-  </div>
-
-  <!-- شاشة وضع الصيانة (تظهر تلقائياً عند تفعيلها من استوديو المطور) -->
+  <!-- شاشة وضع الصيانة (تظهر عند التفعيل من استوديو المطور) -->
   <section id="maintenance-screen" class="boot-screen hidden">
     <div class="glass-card maintenance-card">
       <div class="maintenance-icon"><i data-lucide="wrench"></i></div>
-      <h1 id="maintenance-title">نعود قريباً</h1>
-      <p id="maintenance-message">نقوم حالياً بأعمال تحديث لتحسين تجربتكم، نعود قريباً.</p>
+      <h1 id="maintenance-title">شوي وراجعين لك!</h1>
+      <p id="maintenance-message">بنحدّث الموقع حالياً عشان نرجع لك بتجربة أحلى وأسرع.</p>
     </div>
   </section>
 
-  <!-- هيكل الموقع العام -->
-  <div id="store-shell" class="store-shell hidden">
-    <!-- شريط الإعلانات والمناسبات الاختياري (يظهر فقط عند تفعيله من لوحة التحكم) -->
+  <!-- هيكل الموقع العام (يقلع فوراً بدون شاشة انتظار ثقيلة) -->
+  <div id="store-shell" class="store-shell">
+    <!-- شريط الإعلانات والمناسبات الاختياري -->
     <div id="announcement-bar" class="announcement-bar hidden">
-      <a id="announcement-link" href="#" class="announcement-inner">
+      <a id="announcement-link" href="?p=offers" class="announcement-inner">
         <i data-lucide="megaphone"></i>
         <span id="announcement-text"></span>
       </a>
     </div>
 
-    <!-- البانر العلوي الفارغ والأنيق: الشعار المتكيف + البحث الذكي + أيقونة الحساب فقط -->
+    <!-- البانر العلوي الفارغ والأنيق: الشعار المتكيف المكبّر + أيقونة البحث المنبثق + أيقونة الحساب فقط -->
     <header class="site-banner">
       <div class="banner-inner">
-        <!-- 1. الشعار المتكيف بالحجم المتوسط -->
-        <a href="#/home" id="banner-logo-link" class="banner-logo-link" aria-label="الرئيسية">
+        <a href="./" id="banner-logo-link" class="banner-logo-link" aria-label="الرئيسية">
           <img
             id="banner-logo-img"
             class="banner-logo-img"
@@ -83,46 +88,58 @@
           <span id="banner-logo-fallback" class="banner-logo-fallback hidden">صفقات كتابية</span>
         </a>
 
-        <!-- 2. البحث الذكي الفوري -->
-        <div class="banner-search-wrap">
-          <i data-lucide="search" class="banner-search-icon" aria-hidden="true"></i>
-          <input
-            type="search"
-            id="smart-global-search"
-            class="banner-search-input"
-            placeholder="ابحث عن كتاب، رواية، أو مؤلف..."
-            autocomplete="off"
-            aria-label="البحث الذكي"
-          />
-          <div id="smart-global-dropdown" class="smart-dropdown hidden"></div>
-        </div>
+        <div class="banner-actions">
+          <button
+            id="btn-open-smart-search"
+            class="banner-circle-btn"
+            type="button"
+            aria-label="بحث ذكي"
+          >
+            <i data-lucide="search"></i>
+          </button>
 
-        <!-- 3. أيقونة الحساب (تأخذ المستخدم إلى السلة، الطلبات، المفضلة، الدعم، وكافة الإعدادات) -->
-        <button
-          id="btn-account-hub"
-          class="banner-account-btn"
-          type="button"
-          aria-label="الحساب والإعدادات والسلة"
-          title="الحساب والإعدادات"
-        >
-          <img id="header-user-avatar" class="banner-user-avatar hidden" alt="الحساب" />
-          <i id="header-user-icon" data-lucide="user-round"></i>
-          <span id="header-cart-badge" class="badge-dot hidden">0</span>
-        </button>
+          <button
+            id="btn-account-hub"
+            class="banner-circle-btn"
+            type="button"
+            aria-label="حسابك والإعدادات والسلة"
+          >
+            <img id="header-user-avatar" class="banner-user-avatar hidden" alt="حسابك" />
+            <i id="header-user-icon" data-lucide="user-round"></i>
+            <span id="header-vip-ring" class="vip-ring hidden" aria-hidden="true"></span>
+            <span id="header-cart-badge" class="badge-dot hidden">0</span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <!-- بطاقة التشجيع اللطيفة عند وجود منتجات غير مكتملة في السلة -->
-    <div id="cart-nudge-wrap" class="cart-nudge-wrap hidden">
-      <div class="glass-card cart-nudge-card">
-        <div class="cart-nudge-info">
-          <i data-lucide="shopping-bag"></i>
-          <span id="cart-nudge-text">لديك كتب مميزة بانتظارك في السلة، أتمم طلبك الآن قبل نفاد النسخ.</span>
+    <!-- بطاقة اقتراح تثبيت الموقع كتطبيق ويب PWA -->
+    <div id="pwa-nudge-wrap" class="nudge-wrap hidden">
+      <div class="glass-card nudge-card">
+        <div class="nudge-info">
+          <i data-lucide="smartphone"></i>
+          <span>ثبّت متجر <strong>صفقات كتابية</strong> على شاشتك الرئيسية عشان توصل للكتب في ثانية!</span>
         </div>
-        <div class="cart-nudge-actions">
+        <div class="nudge-actions">
+          <button id="btn-pwa-install" class="btn btn-primary btn-sm" type="button">ثبّت الآن</button>
+          <button id="btn-pwa-dismiss" class="icon-only-btn" type="button" aria-label="إغلاق">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- بطاقة التشجيع اللطيفة عند وجود منتجات في السلة -->
+    <div id="cart-nudge-wrap" class="nudge-wrap hidden">
+      <div class="glass-card nudge-card">
+        <div class="nudge-info">
+          <i data-lucide="shopping-bag"></i>
+          <span id="cart-nudge-text">لسّه فيه كتب حلوة مستنياك في السلة، كمّل طلبك قبل ما تخلص النسخ!</span>
+        </div>
+        <div class="nudge-actions">
           <button id="btn-nudge-open-cart" class="btn btn-primary btn-sm" type="button">
+            <span>كمّل طلبك</span>
             <i data-lucide="arrow-left"></i>
-            <span>إتمام الطلب</span>
           </button>
           <button id="btn-nudge-dismiss" class="icon-only-btn" type="button" aria-label="إغلاق">
             <i data-lucide="x"></i>
@@ -131,35 +148,60 @@
       </div>
     </div>
 
-    <!-- المحتوى الرئيسي -->
+    <!-- مساحة المحتوى الرئيسية -->
     <main id="store-view" class="store-main" tabindex="-1">
-      <!-- تُحقن صفحات الموقع العام هنا -->
+      <!-- تُعرض الصفحات هنا فور الإقلاع -->
     </main>
 
-    <!-- التذييل المختصر (روابط التواصل والصفحات الرسمية فقط) -->
+    <!-- التذييل مع بطاقة المطور القابلة للنقر وسنة الحقوق التلقائية -->
     <footer class="site-footer">
       <div class="footer-inner glass-card">
-        <div class="footer-brand">
-          <strong id="footer-site-name">دار صفقات كتابية للنشر والتوزيع</strong>
-          <small id="footer-copy">© 2026 جميع الحقوق محفوظة</small>
-        </div>
-        <div id="footer-socials" class="footer-socials"></div>
-        <div class="footer-links">
-          <button type="button" class="link-btn" data-open-page="about">عن الدار</button>
-          <button type="button" class="link-btn" data-open-page="privacy">الخصوصية</button>
-          <button type="button" class="link-btn" data-open-page="terms">الشروط</button>
-          <button type="button" class="link-btn" data-open-page="shipping">الشحن</button>
+        <div id="dev-credit-wrap" class="dev-credit-wrap hidden"></div>
+
+        <div class="footer-bottom-row">
+          <div class="footer-brand">
+            <strong id="footer-site-name">دار صفقات كتابية للنشر والتوزيع</strong>
+            <small id="footer-copy"></small>
+          </div>
+          <div id="footer-socials" class="footer-socials"></div>
+          <div class="footer-links">
+            <button type="button" class="link-btn" data-open-page="about">عن الدار</button>
+            <button type="button" class="link-btn" data-open-page="privacy">الخصوصية</button>
+            <button type="button" class="link-btn" data-open-page="terms">الشروط</button>
+            <button type="button" class="link-btn" data-open-page="shipping">الشحن</button>
+          </div>
         </div>
       </div>
     </footer>
 
-    <!-- شريط التنقل السفلي العائم (أيقونات معبّرة فقط بدون نصوص بأسلوب أبل وسامسونج) -->
-    <nav id="store-dock" class="store-dock" aria-label="التنقل الرئيسي">
-      <!-- تُبنى أيقونات الأقسام الفعّالة تلقائياً -->
+    <!-- الشريط السفلي العائم الذكي المتكيّف (أيقونات معبّرة فقط + تظليل منسحب سلس) -->
+    <nav id="store-dock" class="store-dock" aria-label="التنقل والأدوات">
+      <div id="dock-pill-indicator" class="dock-pill-indicator" aria-hidden="true"></div>
+      <div id="dock-items-wrap" class="dock-items-wrap"></div>
     </nav>
   </div>
 
-  <!-- النافذة الزجاجية المخصصة -->
+  <!-- نافذة البحث الذكي الخوارزمي المنبثقة -->
+  <div id="search-overlay" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="glass-card search-overlay-card">
+      <div class="search-overlay-bar">
+        <i data-lucide="search"></i>
+        <input
+          type="search"
+          id="smart-global-search"
+          class="search-overlay-input"
+          placeholder="دوّر على كتاب، رواية، مؤلف، هاشتاج، أو مكتبة..."
+          autocomplete="off"
+        />
+        <button id="btn-close-smart-search" class="icon-only-btn" type="button" aria-label="إغلاق">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="smart-global-results" class="search-overlay-results"></div>
+    </div>
+  </div>
+
+  <!-- النافذة الزجاجية المخصصة (بديل كامل لنوافذ المتصفح) -->
   <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div id="modal-dialog" class="glass-card modal-dialog">
       <div class="modal-header">
@@ -182,11 +224,11 @@
       <div id="confirm-icon-wrap" class="confirm-icon-wrap">
         <i id="confirm-icon" data-lucide="help-circle"></i>
       </div>
-      <h3 id="confirm-title">تأكيد الإجراء</h3>
-      <p id="confirm-message">هل أنت متأكد؟</p>
+      <h3 id="confirm-title">تأكيد</h3>
+      <p id="confirm-message">متأكد من الخطوة دي؟</p>
       <div class="confirm-actions">
         <button id="btn-confirm-cancel" class="btn btn-ghost" type="button">تراجع</button>
-        <button id="btn-confirm-accept" class="btn btn-primary" type="button">نعم، تأكيد</button>
+        <button id="btn-confirm-accept" class="btn btn-primary" type="button">أيوه، تأكيد</button>
       </div>
     </div>
   </div>
@@ -194,7 +236,7 @@
   <!-- الإشعارات العائمة -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- حاوية طباعة وتصدير الفاتورة PDF للعميل -->
+  <!-- منطقة تصدير وطباعة الفواتير الرسمية PDF -->
   <div id="print-invoice-area" class="print-only"></div>
 
   <script type="module" src="./js/app.js"></script>
