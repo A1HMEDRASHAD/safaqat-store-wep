@@ -20,11 +20,13 @@ import {
   build3DBookHtml,
   bind3DBookInteractions,
   build3DAppCubeHtml,
-  bind3DAppCubeInteractions
+  bind3DAppCubeInteractions,
+  runButtonAction,
+  triggerActionBurst
 } from "../core/ui.js";
 
 /**
- * بطاقة الكتاب الموحدة (بطاقة خصم متحركة + الشارة القرمزية + زر السلة الاحترافي)
+ * بطاقة الكتاب الموحدة (هالة متحركة للكتب المختارة وعند التفاعل + شارة الخصم + الشارة القرمزية + زر سلة حي)
  */
 export function buildBookCardHtml(book) {
   const currency = Store.settings.currency || "ر.س";
@@ -41,7 +43,7 @@ export function buildBookCardHtml(book) {
   const authorVerified = isAuthorVerified(book.authorId) || isAuthorVerified(book.authorEmail);
 
   return `
-    <article class="glass-card book-card" data-open-book="${escapeHtml(book.id)}">
+    <article class="glass-card book-card ${book.isFeatured ? "is-featured-book" : ""}" data-open-book="${escapeHtml(book.id)}">
       <div class="book-cover-wrap">
         ${book.coverUrl
           ? `<img class="book-cover-img" src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" loading="lazy" />`
@@ -51,19 +53,30 @@ export function buildBookCardHtml(book) {
         <div class="book-card-badges">
           ${hasDiscount ? `
             <span class="discount-ribbon-anim">
-              <i data-lucide="sparkles" style="width:12px;height:12px;"></i>
+              <i data-lucide="sparkles" class="icon-sparkle" style="width:12px;height:12px;"></i>
               <span>خصم ${discountPct}%</span>
             </span>
           ` : ""}
-          ${book.isFeatured ? `<span class="badge badge-solid">مختار</span>` : ""}
-          ${book.isFree ? `<span class="badge badge-success">مجاني</span>` : ""}
+          ${book.isFeatured ? `
+            <span class="badge badge-solid">
+              <i data-lucide="award" style="width:12px;height:12px;"></i>
+              <span>مختار</span>
+            </span>
+          ` : ""}
+          ${book.isFree ? `
+            <span class="badge badge-success">
+              <i data-lucide="gift" style="width:12px;height:12px;"></i>
+              <span>مجاني</span>
+            </span>
+          ` : ""}
         </div>
 
         <button
           type="button"
           class="icon-only-btn book-card-fav ${isFav ? "active" : ""}"
           data-fav-book="${escapeHtml(book.id)}"
-          aria-label="المفضلة"
+          aria-label="${isFav ? "إزالة من المفضلة" : "إضافة للمفضلة"}"
+          title="${isFav ? "في المفضلة" : "أضف للمفضلة"}"
         >
           <i data-lucide="heart"></i>
         </button>
@@ -72,15 +85,16 @@ export function buildBookCardHtml(book) {
       <div class="book-card-body">
         <h3 class="book-card-title">${escapeHtml(book.title)}</h3>
         <div class="book-card-author">
-          <span>${escapeHtml(book.authorName || "")}</span>
+          <i data-lucide="feather" style="width:12px;height:12px;color:var(--brand-500);flex-shrink:0;"></i>
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(book.authorName || "")}</span>
           ${authorVerified ? verifiedBadgeHtml() : ""}
         </div>
 
         ${Number(book.ratingCount || 0) > 0 ? `
           <div class="stars-row" style="font-size:0.76rem;color:var(--text-secondary);">
             <i data-lucide="star" style="fill:var(--star-gold);"></i>
-            <strong>${Number(book.ratingAvg || 0).toFixed(1)}</strong>
-            <span>(${book.ratingCount})</span>
+            <strong class="tabular-nums">${Number(book.ratingAvg || 0).toFixed(1)}</strong>
+            <span class="tabular-nums">(${book.ratingCount})</span>
           </div>
         ` : ""}
 
@@ -90,7 +104,10 @@ export function buildBookCardHtml(book) {
               <span class="price-tag">${formatCurrency(book.paperPrice || 0, currency)}</span>
               ${hasDiscount ? `<span class="price-old">${formatCurrency(book.oldPaperPrice, currency)}</span>` : ""}
             ` : `
-              <span class="badge badge-brand">في تطبيق ${escapeHtml(Store.labels.appName || "ص")}</span>
+              <span class="badge badge-brand">
+                <i data-lucide="smartphone" style="width:12px;height:12px;"></i>
+                <span>تطبيق ${escapeHtml(Store.labels.appName || "ص")}</span>
+              </span>
             `}
           </div>
 
@@ -100,6 +117,7 @@ export function buildBookCardHtml(book) {
               class="cart-add-pill"
               data-quick-cart="${escapeHtml(book.id)}"
               aria-label="أضف للسلة"
+              title="أضف للسلة"
             >
               <i data-lucide="shopping-bag"></i>
             </button>
@@ -109,6 +127,7 @@ export function buildBookCardHtml(book) {
               class="icon-only-btn"
               data-open-book="${escapeHtml(book.id)}"
               aria-label="افتح الكتاب"
+              title="افتح التفاصيل"
             >
               <i data-lucide="smartphone"></i>
             </button>
@@ -119,8 +138,13 @@ export function buildBookCardHtml(book) {
   `;
 }
 
+/**
+ * ربط تفاعلات بطاقات الكتب مع قفل النقر المزدوج، التحوّل الحي، والفرقعة التأكيدية
+ */
 export function bindBookCardEvents(root, { navigate, promptLogin }) {
   root.querySelectorAll("[data-open-book]").forEach((el) => {
+    if (el.dataset.boundOpen === "1") return;
+    el.dataset.boundOpen = "1";
     el.addEventListener("click", (e) => {
       if (e.target.closest("[data-fav-book]") || e.target.closest("[data-quick-cart]")) return;
       navigate(`book/${el.getAttribute("data-open-book")}`);
@@ -128,29 +152,80 @@ export function bindBookCardEvents(root, { navigate, promptLogin }) {
   });
 
   root.querySelectorAll("[data-fav-book]").forEach((btn) => {
+    if (btn.dataset.boundFav === "1") return;
+    btn.dataset.boundFav = "1";
     btn.addEventListener("click", async (e) => {
       e.stopPropagation();
-      const res = await toggleFavoriteBook(btn.getAttribute("data-fav-book"));
-      if (res.requiresLogin) return promptLogin("سجّل دخولك عشان تحفظ الكتب في مفضلتك وترجع لها في أي وقت.");
-      btn.classList.toggle("active", res.added);
-      showToast(res.added ? "اتحفظ في المفضلة!" : "اتشال من المفضلة.", "info");
+      if (btn.dataset.busy === "1") return;
+
+      const bookId = btn.getAttribute("data-fav-book");
+      btn.dataset.busy = "1";
+      btn.classList.add("is-loading");
+      btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span>`;
+
+      try {
+        const res = await toggleFavoriteBook(bookId);
+        if (res?.requiresLogin) {
+          btn.classList.remove("is-loading");
+          btn.innerHTML = `<i data-lucide="heart"></i>`;
+          refreshIcons(btn);
+          return promptLogin("سجّل دخولك عشان تحفظ الكتب في مفضلتك وترجع لها في أي وقت.");
+        }
+
+        const isAdded = Boolean(res?.added);
+        btn.classList.remove("is-loading");
+        btn.classList.toggle("active", isAdded);
+        btn.setAttribute("aria-label", isAdded ? "إزالة من المفضلة" : "إضافة للمفضلة");
+        btn.innerHTML = `<i data-lucide="heart"></i>`;
+        refreshIcons(btn);
+
+        if (isAdded) {
+          btn.classList.remove("heart-pop");
+          void btn.offsetWidth;
+          btn.classList.add("heart-pop");
+          triggerActionBurst(btn, "#C62828");
+          if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
+          showToast("اتحفظ في المفضلة.", "success", 2400);
+        } else {
+          showToast("اتشال من المفضلة.", "info", 2200);
+        }
+      } finally {
+        delete btn.dataset.busy;
+      }
     });
   });
 
   root.querySelectorAll("[data-quick-cart]").forEach((btn) => {
-    btn.addEventListener("click", async (e) => {
+    if (btn.dataset.boundCart === "1") return;
+    btn.dataset.boundCart = "1";
+    btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const book = Store.books.find((b) => b.id === btn.getAttribute("data-quick-cart"));
       if (!book) return;
-      await addToCart({
-        id: book.id,
-        type: "book",
-        title: book.title,
-        unitPrice: book.paperPrice || 0,
-        image: book.coverUrl || "",
-        qty: 1
-      });
-      showToast(`ضفنا «${book.title}» لسلتك!`, "success");
+
+      runButtonAction(
+        btn,
+        async () => {
+          const res = await addToCart({
+            id: book.id,
+            type: "book",
+            title: book.title,
+            unitPrice: book.paperPrice || 0,
+            image: book.coverUrl || "",
+            qty: 1
+          });
+          if (res?.busy) return false;
+          showToast(`تمت إضافة «${book.title}» إلى السلة.`, "success", 2600);
+          return true;
+        },
+        {
+          iconOnly: true,
+          doneIcon: "check",
+          doneDuration: 950,
+          burst: true,
+          burstColor: "#16A34A"
+        }
+      );
     });
   });
 }
@@ -158,7 +233,7 @@ export function bindBookCardEvents(root, { navigate, promptLogin }) {
 export function buildViewModeSwitcherHtml() {
   const m = Store.viewMode;
   return `
-    <div style="display:flex;align-items:center;gap:6px;">
+    <div style="display:flex;align-items:center;gap:6px;" role="group" aria-label="طريقة عرض الكتب">
       <button type="button" class="icon-only-btn ${m === "shelf" ? "active" : ""}" data-set-vmode="shelf" aria-label="عرض الرفوف" title="رفوف">
         <i data-lucide="library"></i>
       </button>
@@ -169,6 +244,92 @@ export function buildViewModeSwitcherHtml() {
         <i data-lucide="list"></i>
       </button>
     </div>
+  `;
+}
+
+/**
+ * بطاقة عرض باقات الاشتراك الاحترافية (بأسلوب الشركات) لإبرازها بأناقة داخل الصفحات بدون زحمة في الترويسة
+ */
+export function buildSubscriptionShowcaseHtml({
+  eyebrow = null,
+  headline = null,
+  subtext = null,
+  ctaLabel = null
+} = {}) {
+  const vis = Store.settings.visibility || {};
+  if (
+    isVipSubscriber() ||
+    Store.settings.siteSubscriptionSalesEnabled === false ||
+    vis.ebooks === false ||
+    Store.packages.length === 0
+  ) {
+    return "";
+  }
+
+  const appName = Store.labels.appName || "ص";
+  const currency = Store.settings.currency || "ر.س";
+  const featuredPkg = Store.packages.find((p) => p.isPopular) || Store.packages[0];
+  const hasDisc = featuredPkg.oldPrice && Number(featuredPkg.oldPrice) > Number(featuredPkg.price || 0);
+  const discPct = hasDisc
+    ? Math.round(((featuredPkg.oldPrice - featuredPkg.price) / featuredPkg.oldPrice) * 100)
+    : 0;
+  const highlights = (featuredPkg.features || []).slice(0, 3);
+
+  return `
+    <section class="sub-showcase-banner" aria-label="عضوية القراءة الرقمية">
+      <div style="position:relative;z-index:1;display:flex;flex-direction:column;gap:10px;">
+        <span class="sub-showcase-pill">
+          <i data-lucide="crown" class="icon-pulse" style="width:14px;height:14px;"></i>
+          <span>${escapeHtml(eyebrow || `عضوية تطبيق «${appName}» الرقمية`)}</span>
+        </span>
+
+        <h2 style="font-size:clamp(1.22rem,2.4vw,1.65rem);line-height:1.35;">
+          ${escapeHtml(headline || `مكتبة كاملة مفتوحة لك في تطبيق «${appName}» بلا حدود`)}
+        </h2>
+
+        <p style="font-size:0.9rem;color:rgba(255,255,255,0.86);line-height:1.7;max-width:520px;">
+          ${escapeHtml(subtext || featuredPkg.promoTagline || `اشترك مرة واحدة وتصفّح كافة الروايات والكتب الرقمية المحمية على حتى ${featuredPkg.maxDevices || 5} أجهزة بمزامنة فورية.`)}
+        </p>
+
+        ${highlights.length > 0 ? `
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:2px;">
+            ${highlights.map((ft) => `
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;color:rgba(255,255,255,0.92);">
+                <i data-lucide="check-circle-2" style="width:15px;height:15px;color:#FDE68A;flex-shrink:0;"></i>
+                <span>${escapeHtml(ft)}</span>
+              </span>
+            `).join("")}
+          </div>
+        ` : ""}
+      </div>
+
+      <div class="sub-showcase-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:0.96rem;color:#fff;display:inline-flex;align-items:center;gap:6px;">
+            <i data-lucide="sparkles" class="icon-sparkle" style="width:15px;height:15px;color:#FDE68A;"></i>
+            <span>${escapeHtml(featuredPkg.name)}</span>
+          </strong>
+          ${hasDisc ? `<span class="discount-ribbon-anim">وفر ${discPct}%</span>` : `<span class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">${featuredPkg.durationDays || 30} يوم</span>`}
+        </div>
+
+        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+          <span class="sub-showcase-price">${formatCurrency(featuredPkg.price || 0, currency)}</span>
+          ${hasDisc ? `<span style="font-size:0.86rem;color:rgba(255,255,255,0.62);text-decoration:line-through;">${formatCurrency(featuredPkg.oldPrice, currency)}</span>` : ""}
+          <span style="font-size:0.8rem;color:rgba(255,255,255,0.82);">/ ${featuredPkg.durationDays || 30} يوم</span>
+        </div>
+
+        <div style="font-size:0.8rem;color:rgba(255,255,255,0.84);display:flex;align-items:center;gap:6px;">
+          <i data-lucide="smartphone" style="width:14px;height:14px;color:#FDE68A;"></i>
+          <span>يعمل على ${featuredPkg.maxDevices || 5} أجهزة • تفعيل فوري على حسابك</span>
+        </div>
+
+        <button type="button" class="btn sub-showcase-btn btn-block" data-go="subscriptions" style="margin-top:4px;">
+          <i data-lucide="crown"></i>
+          <span>${escapeHtml(ctaLabel || (Store.packages.length > 1 ? `استكشف جميع الباقات (${Store.packages.length})` : "اشترك الآن"))}</span>
+          <i data-lucide="arrow-left"></i>
+        </button>
+      </div>
+    </section>
   `;
 }
 
@@ -195,7 +356,7 @@ export async function render(container, ctx) {
     }
   });
 
-  // تحميل خفيف للعروض والفعاليات بالخلفية
+  // تحميل خفيف للعروض والفعاليات ونقاط التوزيع في الخلفية
   Promise.all([ensureBundles(), ensureEvents(), ensureDistributors()]).catch(() => {});
 
   const recommended = getRecommendedBooks(8);
@@ -208,25 +369,14 @@ export async function render(container, ctx) {
   const installHref = (links.googlePlayEnabled && links.googlePlayUrl) || links.directApkUrl || "";
 
   container.innerHTML = `
-    <!-- شريط ترحيب متحرك خاص بالمشتركين VIP -->
-    ${vip ? `
-      <section class="glass-card section-card vip-shimmer-card" style="padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="badge badge-vip"><i data-lucide="crown" style="width:14px;height:14px;"></i> مشترك مميز</span>
-          <strong style="font-size:0.94rem;">منوّرنا يا ${escapeHtml(Store.user?.displayName || "قارئنا")}! اشتراكك شغّال وبيفتح لك كل الكتب في تطبيق «${escapeHtml(appName)}».</strong>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm" data-go="subscriptions">تفاصيل باقتك</button>
-      </section>
-    ` : ""}
-
-    <!-- الواجهة العلوية: النص قابل للتعديل أو الإخفاء مع بقاء الكتاب البارز يدور 360° -->
+    <!-- الواجهة العلوية النظيفة: النص التعريفي + الكتاب البارز 360° بهالته المتحركة -->
     ${(hero.showText !== false || spotlightBook) ? `
       <section class="glass-card hero-card">
         <div class="hero-grid ${hero.showText === false ? "centered-only" : ""}">
           ${hero.showText !== false ? `
             <div>
               <div class="badge badge-brand" style="margin-bottom:10px;">
-                <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
+                <i data-lucide="sparkles" class="icon-sparkle"></i>
                 <span>${escapeHtml(hero.badge || siteName)}</span>
               </div>
               <h1 style="font-size:clamp(1.4rem,3vw,2.15rem);line-height:1.32;margin-bottom:10px;">
@@ -242,8 +392,8 @@ export async function render(container, ctx) {
                 </button>
                 ${Store.settings.siteSubscriptionSalesEnabled !== false && Store.packages.length > 0 ? `
                   <button type="button" class="btn btn-ghost" data-go="subscriptions">
-                    <i data-lucide="crown"></i>
-                    <span>${vip ? "رقّي باقتك" : `اشترك في تطبيق ${escapeHtml(appName)}`}</span>
+                    <i data-lucide="crown" class="icon-pulse" style="color:var(--vip-gold);"></i>
+                    <span>${vip ? "إدارة باقتك" : `باقات تطبيق ${escapeHtml(appName)}`}</span>
                   </button>
                 ` : ""}
               </div>
@@ -251,11 +401,13 @@ export async function render(container, ctx) {
           ` : ""}
 
           ${spotlightBook ? `
-            <div style="cursor:pointer;" data-spotlight-open="${escapeHtml(spotlightBook.id)}">
+            <div>
               ${build3DBookHtml(spotlightBook, { compact: hero.showText !== false, showHint: true })}
-              <div style="text-align:center;margin-top:8px;">
-                <button type="button" class="link-btn" style="color:var(--brand-600);font-weight:700;" data-open-book="${escapeHtml(spotlightBook.id)}">
-                  ${escapeHtml(spotlightBook.title)} — افتح التفاصيل
+              <div style="text-align:center;margin-top:10px;">
+                <button type="button" class="btn btn-ghost btn-sm" data-open-book="${escapeHtml(spotlightBook.id)}">
+                  <i data-lucide="book-open-text"></i>
+                  <span>${escapeHtml(spotlightBook.title)}</span>
+                  <i data-lucide="arrow-left"></i>
                 </button>
               </div>
             </div>
@@ -264,26 +416,32 @@ export async function render(container, ctx) {
       </section>
     ` : ""}
 
-    <!-- شريط الأقسام المتحرك يمين/يسار (من أقسامك المنشأة فقط) -->
+    <!-- شريط الأقسام المتحرك يمين/يسار -->
     ${Store.categories.length > 0 ? `
-      <div class="pills-strip">
-        <button type="button" class="pill-btn active" data-go="catalog">كل الكتب</button>
+      <div class="pills-strip" aria-label="الأقسام">
+        <button type="button" class="pill-btn active" data-go="catalog">
+          <i data-lucide="layers"></i>
+          <span>كل الكتب</span>
+        </button>
         ${Store.categories.map((c) => `
-          <button type="button" class="pill-btn" data-go-cat="${escapeHtml(c.id)}">${escapeHtml(c.name)}</button>
+          <button type="button" class="pill-btn" data-go-cat="${escapeHtml(c.id)}">
+            <i data-lucide="bookmark"></i>
+            <span>${escapeHtml(c.name)}</span>
+          </button>
         `).join("")}
       </div>
     ` : ""}
 
-    <!-- مختارات تناسب ذوقك مع محوّل الرفوف / الشبكي / الأفقي -->
+    <!-- مختارات على ذوقك مع محوّل الرفوف / الشبكي / الأفقي -->
     <section>
       <div class="section-header">
         <h2 class="section-title">
-          <i data-lucide="flame"></i>
+          <i data-lucide="flame" class="icon-pulse"></i>
           <span>مختارات على ذوقك</span>
         </h2>
         <div style="display:flex;align-items:center;gap:8px;">
           ${buildViewModeSwitcherHtml()}
-          <button type="button" class="icon-only-btn" data-go="catalog" aria-label="المكتبة الكاملة">
+          <button type="button" class="icon-only-btn" data-go="catalog" aria-label="المكتبة الكاملة" title="عرض الكل">
             <i data-lucide="arrow-left"></i>
           </button>
         </div>
@@ -292,7 +450,7 @@ export async function render(container, ctx) {
       ${recommended.length === 0 ? `
         <div class="glass-card empty-state">
           <i data-lucide="book-open"></i>
-          <p>إصداراتنا الحلوة جاية في الطريق قريب جداً!</p>
+          <p>إصداراتنا الحلوة جاية في الطريق قريب جداً.</p>
         </div>
       ` : `
         <div class="books-grid ${modeClass}">
@@ -301,13 +459,34 @@ export async function render(container, ctx) {
       `}
     </section>
 
+    <!-- عرض باقات الاشتراك الاحترافي داخل الصفحة (لغير المشتركين، بأسلوب الشركات وبدون إزدحام الترويسة) -->
+    ${buildSubscriptionShowcaseHtml()}
+
+    <!-- أحدث الإصدارات -->
+    ${latestBooks.length > 0 ? `
+      <section>
+        <div class="section-header">
+          <h2 class="section-title">
+            <i data-lucide="clock" class="icon-float"></i>
+            <span>لسّه واصل جديد</span>
+          </h2>
+          <button type="button" class="icon-only-btn" data-go="catalog" aria-label="الكل" title="عرض الكل">
+            <i data-lucide="arrow-left"></i>
+          </button>
+        </div>
+        <div class="books-grid ${modeClass}">
+          ${latestBooks.map(buildBookCardHtml).join("")}
+        </div>
+      </section>
+    ` : ""}
+
     <!-- بطاقة «ليه لازم تثبّت تطبيق ص؟» بأيقونة ثلاثية الأبعاد تطفو وتدور 360° -->
     ${promo.enabled !== false && vis.ebooks !== false ? `
-      <section class="glass-card section-card" style="background:linear-gradient(135deg, rgba(255,255,255,0.9), rgba(254,242,242,0.85));">
+      <section class="glass-card section-card" style="background:linear-gradient(135deg, rgba(255,255,255,0.92), rgba(254,242,242,0.86));">
         <div class="hero-grid">
           <div>
             <span class="badge badge-brand" style="margin-bottom:10px;">
-              <i data-lucide="smartphone" style="width:14px;height:14px;"></i>
+              <i data-lucide="smartphone" class="icon-float"></i>
               <span>تطبيق القراءة والبودكاست «${escapeHtml(appName)}»</span>
             </span>
             <h2 style="font-size:1.5rem;margin-bottom:8px;">${escapeHtml(promo.title || Store.labels.appPromoTitle)}</h2>
@@ -334,7 +513,7 @@ export async function render(container, ctx) {
               ${Store.settings.siteSubscriptionSalesEnabled !== false ? `
                 <button type="button" class="btn btn-ghost" data-go="subscriptions">
                   <i data-lucide="crown"></i>
-                  <span>شوف باقات الاشتراك</span>
+                  <span>${vip ? "تفاصيل باقتك" : "شوف باقات الاشتراك"}</span>
                 </button>
               ` : ""}
             </div>
@@ -342,23 +521,11 @@ export async function render(container, ctx) {
 
           <div style="text-align:center;">
             ${build3DAppCubeHtml(b.appIconUrl || b.faviconUrl || "", appName)}
-            <small class="text-muted">لفّ الأيقونة 360° بيدك</small>
+            <small class="text-muted" style="display:inline-flex;align-items:center;gap:5px;">
+              <i data-lucide="move-3d" style="width:14px;height:14px;color:var(--brand-500);"></i>
+              <span>لفّ الأيقونة 360° بيدك</span>
+            </small>
           </div>
-        </div>
-      </section>
-    ` : ""}
-
-    <!-- أحدث الإصدارات -->
-    ${latestBooks.length > 0 ? `
-      <section>
-        <div class="section-header">
-          <h2 class="section-title"><i data-lucide="clock"></i><span>لسّه واصل جديد</span></h2>
-          <button type="button" class="icon-only-btn" data-go="catalog" aria-label="الكل">
-            <i data-lucide="arrow-left"></i>
-          </button>
-        </div>
-        <div class="books-grid ${modeClass}">
-          ${latestBooks.map(buildBookCardHtml).join("")}
         </div>
       </section>
     ` : ""}
@@ -367,8 +534,11 @@ export async function render(container, ctx) {
     ${vis.authors !== false && topAuthors.length > 0 ? `
       <section>
         <div class="section-header">
-          <h2 class="section-title"><i data-lucide="feather"></i><span>${escapeHtml(Store.labels.authorsSection)}</span></h2>
-          <button type="button" class="icon-only-btn" data-go="authors" aria-label="كل المؤلفين">
+          <h2 class="section-title">
+            <i data-lucide="feather" class="icon-wiggle"></i>
+            <span>${escapeHtml(Store.labels.authorsSection)}</span>
+          </h2>
+          <button type="button" class="icon-only-btn" data-go="authors" aria-label="كل المؤلفين" title="كل المؤلفين">
             <i data-lucide="arrow-left"></i>
           </button>
         </div>
@@ -376,30 +546,31 @@ export async function render(container, ctx) {
           ${topAuthors.map((a) => `
             <article class="glass-card section-card" style="display:flex;align-items:center;gap:13px;cursor:pointer;padding:14px;" data-open-author="${escapeHtml(a.id)}">
               ${a.avatarUrl
-                ? `<img src="${escapeHtml(a.avatarUrl)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="${escapeHtml(a.name)}" />`
+                ? `<img src="${escapeHtml(a.avatarUrl)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid #fff;box-shadow:var(--shadow-xs);" alt="${escapeHtml(a.name)}" loading="lazy" />`
                 : `<div style="width:54px;height:54px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);font-weight:800;font-size:1.25rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml((a.name || "م").charAt(0))}</div>`
               }
-              <div style="min-width:0;">
+              <div style="min-width:0;flex:1;">
                 <h3 style="font-size:0.98rem;display:flex;align-items:center;gap:5px;">
-                  <span>${escapeHtml(a.name)}</span>
+                  <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</span>
                   ${(a.isVerified || a.linkedEmail) ? verifiedBadgeHtml() : ""}
                 </h3>
-                <p class="text-muted" style="font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                <p class="text-muted" style="font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">
                   ${escapeHtml(a.bio || "كاتب لدى دار صفقات كتابية")}
                 </p>
               </div>
+              <i data-lucide="arrow-left" style="width:16px;height:16px;color:var(--text-muted);flex-shrink:0;"></i>
             </article>
           `).join("")}
         </div>
       </section>
     ` : ""}
 
-    <!-- شريط نقاط التوزيع والمكتبات المعتمدة -->
+    <!-- بطاقة نقاط التوزيع والمكتبات المعتمدة -->
     ${vis.distribution !== false ? `
       <section class="glass-card section-card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;cursor:pointer;" data-go="distribution">
         <div style="display:flex;align-items:center;gap:12px;">
-          <div style="width:46px;height:46px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;">
-            <i data-lucide="map-pin"></i>
+          <div style="width:46px;height:46px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i data-lucide="map-pin" class="icon-float"></i>
           </div>
           <div>
             <h3 style="font-size:1.05rem;">فين تلاقي كتبنا على أرض الواقع؟</h3>
@@ -407,6 +578,7 @@ export async function render(container, ctx) {
           </div>
         </div>
         <span class="btn btn-ghost btn-sm">
+          <i data-lucide="store"></i>
           <span>شوف نقاط التوزيع</span>
           <i data-lucide="arrow-left"></i>
         </span>
