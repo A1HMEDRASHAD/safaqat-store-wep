@@ -24,7 +24,10 @@ import {
   showToast,
   openModal,
   closeModal,
-  renderMorphingDock
+  renderMorphingDock,
+  runButtonAction,
+  syncBodyScrollLock,
+  getSocialMeta
 } from "./core/ui.js";
 
 import * as HomeView from "./modules/home-view.js";
@@ -38,33 +41,51 @@ import * as AccountHub from "./modules/account-hub.js";
 // 1. إقلاع فوري من التخزين المحلي بصفر انتظار
 hydrateFromCache();
 
-// 2. تسجيل Service Worker لتطبيق الويب PWA
+// 2. تسجيل Service Worker لتطبيق الويب PWA وتفعيله بسلاسة
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").then((reg) => {
+      if (reg.waiting) {
+        reg.waiting.postMessage({ type: "SKIP_WAITING" });
+      }
+      reg.addEventListener("updatefound", () => {
+        const nextWorker = reg.installing;
+        if (!nextWorker) return;
+        nextWorker.addEventListener("statechange", () => {
+          if (nextWorker.state === "installed" && navigator.serviceWorker.controller) {
+            nextWorker.postMessage({ type: "SKIP_WAITING" });
+          }
+        });
+      });
+    }).catch(() => {});
   });
 }
 
 let deferredPwaPrompt = null;
+const isStandaloneMode =
+  window.matchMedia?.("(display-mode: standalone)").matches ||
+  window.navigator.standalone === true;
+const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPwaPrompt = e;
-  if (!sessionStorage.getItem("safaqat_store_pwa_dismissed")) {
+  if (!isStandaloneMode && !sessionStorage.getItem("safaqat_store_pwa_dismissed")) {
     document.getElementById("pwa-nudge-wrap")?.classList.remove("hidden");
   }
 });
 
-const FOOTER_SOCIAL_ICONS = {
-  facebook: "facebook",
-  instagram: "instagram",
-  x: "twitter",
-  tiktok: "clapperboard",
-  youtube: "youtube",
-  telegram: "send"
-};
+window.addEventListener("appinstalled", () => {
+  deferredPwaPrompt = null;
+  document.getElementById("pwa-nudge-wrap")?.classList.add("hidden");
+  showToast("تم تثبيت متجر صفقات كتابية كتطبيق على جهازك بنجاح.", "success");
+});
 
 let nudgeDismissed = false;
 let currentRouteKey = "home";
+let routeRenderSeq = 0;
+let prevCartCount = getCartTotalCount();
+let lastSyncedUid = undefined;
 
 const els = {
   maintScreen: document.getElementById("maintenance-screen"),
@@ -80,6 +101,8 @@ const els = {
   headerUserIcon: document.getElementById("header-user-icon"),
   headerVipRing: document.getElementById("header-vip-ring"),
   headerCartBadge: document.getElementById("header-cart-badge"),
+  pwaNudgeWrap: document.getElementById("pwa-nudge-wrap"),
+  pwaNudgeText: document.getElementById("pwa-nudge-text"),
   cartNudgeWrap: document.getElementById("cart-nudge-wrap"),
   cartNudgeText: document.getElementById("cart-nudge-text"),
   storeView: document.getElementById("store-view"),
@@ -112,12 +135,14 @@ function buildCleanUrl(path) {
 
 function navigate(path) {
   const nextUrl = buildCleanUrl(path);
-  window.history.pushState({}, "", nextUrl);
+  const currentUrl = window.location.pathname + window.location.search;
+  if (nextUrl !== currentUrl) {
+    window.history.pushState({}, "", nextUrl);
+  }
   renderRoute();
 }
 
 function parseCurrentRoute() {
-  // دعم الروابط النظيفة (?p=...) وكذلك روابط الهاش القديمة (#/...)
   if (window.location.hash && window.location.hash.startsWith("#/")) {
     const raw = window.location.hash.slice(2);
     const [rPart, qPart] = raw.split("?");
@@ -143,41 +168,88 @@ function promptLogin(reasonText = "سجّل دخولك بجوجل عشان تس�
     title: "تسجيل الدخول أو إنشاء حساب",
     icon: "user-round",
     bodyHtml: `
-      <p class="text-muted">${escapeHtml(reasonText)}</p>
+      <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);">
+        <i data-lucide="shield-check" style="width:20px;height:20px;color:var(--brand-500);flex-shrink:0;margin-top:2px;"></i>
+        <p class="text-muted" style="font-size:0.9rem;line-height:1.7;">${escapeHtml(reasonText)}</p>
+      </div>
       <button type="button" id="btn-modal-google-signin" class="btn btn-primary btn-lg btn-block">
         <i data-lucide="log-in"></i><span>المتابعة عبر حساب Google</span>
       </button>
     `
   });
 
-  document.getElementById("btn-modal-google-signin").onclick = async () => {
-    try {
-      await loginWithGoogle();
-      closeModal();
-      showToast("أهلاً بك! تم تسجيل الدخول بنجاح.", "success");
-    } catch (err) {
-      showToast(err?.message || "تعذر إتمام الدخول.", "danger");
-    }
-  };
+  const signBtn = document.getElementById("btn-modal-google-signin");
+  if (signBtn) {
+    signBtn.onclick = () =>
+      runButtonAction(
+        signBtn,
+        async () => {
+          try {
+            await loginWithGoogle();
+            closeModal();
+            showToast("أهلاً بك! تم تسجيل الدخول بنجاح.", "success");
+            return true;
+          } catch (err) {
+            showToast(err?.message || "تعذر إتمام الدخول حالياً.", "danger");
+            return false;
+          }
+        },
+        { loadingText: "جاري فتح نافذة Google...", doneText: "تم الدخول", restoreAfter: false }
+      );
+  }
 }
 
 async function openOfficialPage(pageId) {
-  const titles = {
-    about: "عن الدار والمنصة",
-    privacy: "سياسة الخصوصية",
-    terms: "شروط الاستخدام",
-    shipping: "سياسة الشحن والاستبدال"
+  const metaMap = {
+    about: { title: "عن الدار والمنصة", icon: "info" },
+    privacy: { title: "سياسة الخصوصية", icon: "shield-check" },
+    terms: { title: "شروط الاستخدام", icon: "file-text" },
+    shipping: { title: "سياسة الشحن والاستبدال", icon: "truck" }
   };
+  const meta = metaMap[pageId] || { title: "صفحة رسمية", icon: "file-text" };
+
+  openModal({
+    title: meta.title,
+    icon: meta.icon,
+    size: "lg",
+    bodyHtml: `
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:28px 10px;color:var(--text-muted);">
+        <span class="btn-spinner"></span>
+        <span>جاري تحميل المحتوى...</span>
+      </div>
+    `
+  });
+
   const snap = await getDoc(doc(db, "pages", pageId)).catch(() => null);
   const data = snap?.exists() ? snap.data() : null;
 
   openModal({
-    title: data?.title || titles[pageId] || "صفحة رسمية",
-    icon: "file-text",
+    title: data?.title || meta.title,
+    icon: meta.icon,
     size: "lg",
     bodyHtml: `
-      <div style="white-space:pre-line;line-height:1.9;color:var(--text-secondary);">
+      <div style="white-space:pre-line;line-height:1.95;color:var(--text-secondary);font-size:0.94rem;">
         ${escapeHtml(data?.content || "جاري تحديث محتوى هذه الصفحة من إدارة الدار.")}
+      </div>
+    `
+  });
+}
+
+function openIosPwaGuideModal() {
+  openModal({
+    title: "تثبيت المتجر على شاشة iPhone",
+    icon: "smartphone",
+    bodyHtml: `
+      <p class="text-muted" style="font-size:0.9rem;">لتثبيت متجر <strong>${escapeHtml(Store.labels.siteName || "صفقات كتابية")}</strong> كتطبيق سريع على شاشتك الرئيسية:</p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="detail-meta-item" style="padding:11px 13px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);">
+          <i data-lucide="share"></i>
+          <div><small>الخطوة الأولى</small><strong>اضغط على أيقونة المشاركة في أسفل متصفح Safari</strong></div>
+        </div>
+        <div class="detail-meta-item" style="padding:11px 13px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);">
+          <i data-lucide="plus-square"></i>
+          <div><small>الخطوة الثانية</small><strong>اختر «إضافة إلى الشاشة الرئيسية» ثم اضغط «إضافة»</strong></div>
+        </div>
       </div>
     `
   });
@@ -209,14 +281,19 @@ function applySiteChrome() {
   if (s.announcementBar?.enabled && s.announcementBar?.text) {
     els.announcementText.textContent = s.announcementBar.text;
     els.announcementLink.href = s.announcementBar.linkUrl || buildCleanUrl("offers");
-    if (s.announcementBar.linkUrl?.startsWith("http")) els.announcementLink.target = "_blank";
-    else els.announcementLink.removeAttribute("target");
+    if (s.announcementBar.linkUrl?.startsWith("http")) {
+      els.announcementLink.target = "_blank";
+      els.announcementLink.rel = "noopener";
+    } else {
+      els.announcementLink.removeAttribute("target");
+      els.announcementLink.removeAttribute("rel");
+    }
     els.announcementBar.classList.remove("hidden");
   } else {
     els.announcementBar.classList.add("hidden");
   }
 
-  // بطاقة المطور القابلة للنقر فوق سطر الحقوق (تُضبط من استوديو المطور)
+  // بطاقة المطور القابلة للنقر فوق سطر الحقوق
   const dev = b.developerCredit || {};
   if (dev.enabled && dev.name) {
     const tag = dev.url ? "a" : "div";
@@ -239,13 +316,25 @@ function applySiteChrome() {
   els.footerSiteName.textContent = siteName;
   els.footerCopy.textContent = `© ${currentYear} جميع الحقوق محفوظة لـ ${siteName}`;
 
+  // أيقونات التواصل الاجتماعي الأصلية (بما فيها TikTok وX بدقة SVG)
   const socials = Object.entries(s.socialLinks || {}).filter(([, url]) => Boolean(url));
-  els.footerSocials.innerHTML = socials.map(([k, url]) => `
-    <a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="icon-only-btn" aria-label="${escapeHtml(k)}">
-      <i data-lucide="${FOOTER_SOCIAL_ICONS[k] || "globe"}"></i>
-    </a>
-  `).join("");
+  els.footerSocials.innerHTML = socials.map(([k, url]) => {
+    const meta = getSocialMeta(k);
+    return `
+      <a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="icon-only-btn" aria-label="${escapeHtml(meta.label)}" title="${escapeHtml(meta.label)}">
+        ${meta.iconHtml}
+      </a>
+    `;
+  }).join("");
   refreshIcons(els.footerSocials);
+
+  // إظهار اقتراح التثبيت لمستخدمي iOS Safari بلطف إذا لم يكن مثبتاً
+  if (isIosDevice && !isStandaloneMode && !sessionStorage.getItem("safaqat_store_pwa_dismissed") && els.pwaNudgeWrap) {
+    if (els.pwaNudgeText) {
+      els.pwaNudgeText.innerHTML = `أضف متجر <strong>${escapeHtml(siteName)}</strong> إلى شاشتك الرئيسية كتطبيق سريع في ثوانٍ.`;
+    }
+    els.pwaNudgeWrap.classList.remove("hidden");
+  }
 
   syncHeaderAccountUI();
 }
@@ -258,10 +347,10 @@ function restoreMainDock() {
     { id: "authors", icon: "feather", label: Store.labels.authorsSection, visible: vis.authors !== false },
     { id: "offers", icon: "gift", label: Store.labels.offersSection, visible: vis.offers !== false },
     { id: "events", icon: "calendar-days", label: Store.labels.eventsSection, visible: vis.events !== false },
-    { id: "distribution", icon: "store", label: Store.labels.distributionSection, visible: vis.distribution !== false }
+    { id: "distribution", icon: "map-pin", label: Store.labels.distributionSection, visible: vis.distribution !== false }
   ]
     .filter((i) => i.visible)
-    .slice(0, 5) // أقصى 5 أيقونات نظيفة متوازنة
+    .slice(0, 6)
     .map((i) => ({ ...i, onClick: () => navigate(i.id) }));
 
   renderMorphingDock(items, { activeId: currentRouteKey, mode: "main" });
@@ -276,9 +365,15 @@ function syncHeaderAccountUI() {
   if (count > 0) {
     els.headerCartBadge.textContent = count > 99 ? "99+" : String(count);
     els.headerCartBadge.classList.remove("hidden");
+    if (count > prevCartCount) {
+      els.headerCartBadge.classList.remove("bump");
+      void els.headerCartBadge.offsetWidth;
+      els.headerCartBadge.classList.add("bump");
+    }
   } else {
     els.headerCartBadge.classList.add("hidden");
   }
+  prevCartCount = count;
 
   if (Store.user?.photoURL) {
     els.headerUserAvatar.src = Store.user.photoURL;
@@ -294,16 +389,17 @@ function syncHeaderAccountUI() {
   const showNudge = count > 0 && !nudgeDismissed && currentRouteKey !== "account";
   els.cartNudgeWrap.classList.toggle("hidden", !showNudge);
   if (showNudge) {
-    els.cartNudgeText.textContent = `عندك (${count}) منتج مستنيك في السلة — كمّل طلبك دلوقتي قبل ما تخلص النسخ!`;
+    els.cartNudgeText.textContent = `عندك (${count}) منتج مستنيك في السلة — كمّل طلبك دلوقتي قبل ما تخلص النسخ.`;
   }
 }
 
 /* ============================================================================
- * البحث الذكي الخوارزمي المنبثق (يفهم الكتب، المؤلفين، الهاشتاجات، الباكجات، والمكتبات)
+ * البحث الذكي الخوارزمي المنبثق (كتب، مؤلفون، هاشتاجات، باقات، باكجات، ومكتبات)
  * ========================================================================== */
 
 function openSmartSearch() {
   els.searchOverlay.classList.remove("hidden");
+  syncBodyScrollLock();
   els.searchInput.value = "";
   els.searchInput.focus();
   renderSmartSearchResults();
@@ -312,28 +408,58 @@ function openSmartSearch() {
 
 function closeSmartSearch() {
   els.searchOverlay.classList.add("hidden");
+  syncBodyScrollLock();
 }
 
 function renderSmartSearchResults() {
   const q = els.searchInput.value.trim().toLowerCase();
   if (q.length < 2) {
     const popularTags = Store.tagsIndex.slice(0, 10);
+    const hasSubs = Store.settings.siteSubscriptionSalesEnabled !== false && Store.packages.length > 0;
     els.searchResults.innerHTML = `
-      <div style="padding:14px;">
-        <p class="text-muted" style="font-size:0.86rem;margin-bottom:10px;">اكتب حرفين بس وهتلاقي الكتب والمؤلفين والهاشتاجات فوراً:</p>
+      <div style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <p class="text-muted" style="font-size:0.86rem;display:flex;align-items:center;gap:6px;">
+          <i data-lucide="sparkles" style="width:15px;height:15px;color:var(--brand-500);"></i>
+          <span>اكتب حرفين بس وهتلاقي الكتب والمؤلفين والهاشتاجات والباقات فوراً:</span>
+        </p>
+
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button type="button" class="pill-btn" data-sr-quick="catalog">
+            <i data-lucide="book-open"></i><span>كل الكتب</span>
+          </button>
+          ${hasSubs ? `
+            <button type="button" class="pill-btn" data-sr-quick="subscriptions">
+              <i data-lucide="crown"></i><span>باقات تطبيق ${escapeHtml(Store.labels.appName || "ص")}</span>
+            </button>
+          ` : ""}
+          <button type="button" class="pill-btn" data-sr-quick="authors">
+            <i data-lucide="feather"></i><span>المؤلفون</span>
+          </button>
+          <button type="button" class="pill-btn" data-sr-quick="offers">
+            <i data-lucide="gift"></i><span>العروض والباكجات</span>
+          </button>
+        </div>
+
         ${popularTags.length > 0 ? `
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${popularTags.map((t) => `<button type="button" class="hashtag-btn" data-sr-tag="${escapeHtml(t)}"># ${escapeHtml(t)}</button>`).join("")}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--glass-border);">
+            ${popularTags.map((t) => `<button type="button" class="hashtag-btn" data-sr-tag="${escapeHtml(t)}"><i data-lucide="hash" style="width:12px;height:12px;"></i><span>${escapeHtml(t)}</span></button>`).join("")}
           </div>
         ` : ""}
       </div>
     `;
+    els.searchResults.querySelectorAll("[data-sr-quick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        closeSmartSearch();
+        navigate(btn.getAttribute("data-sr-quick"));
+      });
+    });
     els.searchResults.querySelectorAll("[data-sr-tag]").forEach((btn) => {
       btn.addEventListener("click", () => {
         closeSmartSearch();
         navigate(`catalog?tag=${encodeURIComponent(btn.getAttribute("data-sr-tag"))}`);
       });
     });
+    refreshIcons(els.searchResults);
     return;
   }
 
@@ -344,7 +470,8 @@ function renderSmartSearchResults() {
     pool.push({
       route: `book/${b.id}`,
       title: b.title || "",
-      subtitle: `كتاب • ${b.authorName || ""} ${b.category ? `• ${b.category}` : ""}`,
+      subtitle: `${b.authorName || "كتاب"}${b.category ? ` • ${b.category}` : ""}`,
+      icon: "book-open",
       image: b.coverUrl || "",
       hay: `${b.title || ""} ${b.authorName || ""} ${b.category || ""} ${b.branchName || ""} ${(b.tags || []).join(" ")} ${b.isbn || ""}`.toLowerCase()
     });
@@ -355,16 +482,30 @@ function renderSmartSearchResults() {
       route: `author/${a.id}`,
       title: a.name || "",
       subtitle: "مؤلف لدى الدار",
+      icon: "feather",
       image: a.avatarUrl || "",
       hay: `${a.name || ""} ${a.bio || ""}`.toLowerCase()
     });
   });
+
+  if (Store.settings.siteSubscriptionSalesEnabled !== false) {
+    Store.packages.forEach((p) => {
+      pool.push({
+        route: "subscriptions",
+        title: p.name || "باقة اشتراك",
+        subtitle: `اشتراك تطبيق ${Store.labels.appName || "ص"} • ${p.durationDays || 30} يوم`,
+        icon: "crown",
+        hay: `${p.name || ""} ${p.promoTagline || ""} اشتراك باقة باقات تطبيق ص vip`.toLowerCase()
+      });
+    });
+  }
 
   Store.tagsIndex.forEach((t) => {
     pool.push({
       route: `catalog?tag=${encodeURIComponent(t)}`,
       title: `# ${t}`,
       subtitle: "هاشتاج — اضغط لعرض كل الكتب تحته",
+      icon: "hash",
       hay: `${t} #${t}`.toLowerCase()
     });
   });
@@ -374,8 +515,9 @@ function renderSmartSearchResults() {
       route: "offers",
       title: bnd.title || "",
       subtitle: "باكج عرض موفّر",
+      icon: "gift",
       image: bnd.coverUrl || "",
-      hay: `${bnd.title || ""} ${bnd.description || ""}`.toLowerCase()
+      hay: `${bnd.title || ""} ${bnd.description || ""} عرض باكج`.toLowerCase()
     });
   });
 
@@ -384,7 +526,8 @@ function renderSmartSearchResults() {
       route: "distribution",
       title: dp.name || "",
       subtitle: `نقطة توزيع • ${dp.country || ""} - ${dp.region || ""}`,
-      hay: `${dp.name || ""} ${dp.country || ""} ${dp.region || ""} ${dp.address || ""}`.toLowerCase()
+      icon: "map-pin",
+      hay: `${dp.name || ""} ${dp.country || ""} ${dp.region || ""} ${dp.address || ""} مكتبة توزيع`.toLowerCase()
     });
   });
 
@@ -402,33 +545,50 @@ function renderSmartSearchResults() {
     .slice(0, 12);
 
   if (matches.length === 0) {
-    els.searchResults.innerHTML = `<div class="empty-state" style="padding:24px;"><p>ملقيناش نتائج لـ «${escapeHtml(q)}»</p></div>`;
+    els.searchResults.innerHTML = `
+      <div class="empty-state" style="padding:26px;">
+        <i data-lucide="search-x"></i>
+        <p>ملقيناش نتائج مطابقة لـ «${escapeHtml(q)}»</p>
+      </div>
+    `;
+    refreshIcons(els.searchResults);
     return;
   }
 
   els.searchResults.innerHTML = matches.map(({ item }, idx) => `
-    <div class="smart-item" data-sr-i="${idx}">
+    <div class="smart-item" data-sr-i="${idx}" role="button" tabindex="0">
       ${item.image
         ? `<img class="smart-item-thumb" src="${escapeHtml(item.image)}" alt="" />`
-        : `<div class="smart-item-thumb">${escapeHtml((item.title || "ص").charAt(0))}</div>`
+        : `<div class="smart-item-thumb"><i data-lucide="${escapeHtml(item.icon || "sparkles")}" style="width:18px;height:18px;"></i></div>`
       }
       <div class="smart-item-info">
         <strong>${escapeHtml(item.title)}</strong>
-        <small>${escapeHtml(item.subtitle)}</small>
+        <small><i data-lucide="${escapeHtml(item.icon || "sparkles")}"></i><span>${escapeHtml(item.subtitle)}</span></small>
       </div>
+      <i data-lucide="arrow-left" style="width:16px;height:16px;color:var(--text-muted);flex-shrink:0;"></i>
     </div>
   `).join("");
 
   els.searchResults.querySelectorAll("[data-sr-i]").forEach((row) => {
-    row.addEventListener("click", () => {
+    const go = () => {
       const chosen = matches[Number(row.getAttribute("data-sr-i"))]?.item;
       closeSmartSearch();
       if (chosen) navigate(chosen.route);
+    };
+    row.addEventListener("click", go);
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        go();
+      }
     });
   });
+
+  refreshIcons(els.searchResults);
 }
 
 async function renderRoute() {
+  const myToken = ++routeRenderSeq;
   AccountHub.cleanup();
   SubscriptionsView.cleanup();
 
@@ -438,7 +598,8 @@ async function renderRoute() {
     promptLogin,
     openOfficialPage,
     setContextualDock,
-    restoreMainDock
+    restoreMainDock,
+    isStale: () => myToken !== routeRenderSeq
   };
 
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -451,7 +612,8 @@ async function renderRoute() {
       cat: params.get("cat") || undefined,
       branch: params.get("branch") || undefined,
       tag: params.get("tag") ?? undefined,
-      tab: params.get("tab") || undefined
+      tab: params.get("tab") || undefined,
+      hasUrlFilters: params.has("cat") || params.has("branch") || params.has("tag") || params.has("tab")
     });
   } else if (page === "book" && id) {
     currentRouteKey = "catalog";
@@ -483,6 +645,7 @@ async function renderRoute() {
     currentRouteKey = "home";
     setContextualDock([
       { id: "back", icon: "arrow-right", label: "رجوع", onClick: () => navigate("home") },
+      { id: "catalog", icon: "book-open", label: "المكتبة", onClick: () => navigate("catalog") },
       { id: "account", icon: "user-round", label: "حسابك", showText: true, onClick: () => navigate("account") }
     ]);
     await SubscriptionsView.render(els.storeView, ctx);
@@ -500,6 +663,7 @@ async function renderRoute() {
     await HomeView.render(els.storeView, ctx);
   }
 
+  if (myToken !== routeRenderSeq) return;
   syncHeaderAccountUI();
 }
 
@@ -508,11 +672,20 @@ els.bannerLogoLink?.addEventListener("click", (e) => {
   e.preventDefault();
   navigate("home");
 });
+
 document.getElementById("btn-account-hub")?.addEventListener("click", () => navigate("account"));
 document.getElementById("btn-open-smart-search")?.addEventListener("click", openSmartSearch);
 document.getElementById("btn-close-smart-search")?.addEventListener("click", closeSmartSearch);
-els.searchOverlay?.addEventListener("click", (e) => { if (e.target === els.searchOverlay) closeSmartSearch(); });
+els.searchOverlay?.addEventListener("click", (e) => {
+  if (e.target === els.searchOverlay) closeSmartSearch();
+});
 els.searchInput?.addEventListener("input", renderSmartSearchResults);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && els.searchOverlay && !els.searchOverlay.classList.contains("hidden")) {
+    closeSmartSearch();
+  }
+});
 
 document.getElementById("btn-nudge-open-cart")?.addEventListener("click", () => navigate("account/cart"));
 document.getElementById("btn-nudge-dismiss")?.addEventListener("click", () => {
@@ -520,33 +693,52 @@ document.getElementById("btn-nudge-dismiss")?.addEventListener("click", () => {
   els.cartNudgeWrap.classList.add("hidden");
 });
 
-document.getElementById("btn-pwa-install")?.addEventListener("click", async () => {
-  if (!deferredPwaPrompt) return;
-  deferredPwaPrompt.prompt();
-  const res = await deferredPwaPrompt.userChoice;
-  if (res?.outcome === "accepted") showToast("اتثبّت متجر صفقات على جهازك!", "success");
-  deferredPwaPrompt = null;
-  document.getElementById("pwa-nudge-wrap")?.classList.add("hidden");
+document.getElementById("btn-pwa-install")?.addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  if (!deferredPwaPrompt) {
+    if (isIosDevice) openIosPwaGuideModal();
+    return;
+  }
+  runButtonAction(
+    btn,
+    async () => {
+      deferredPwaPrompt.prompt();
+      const res = await deferredPwaPrompt.userChoice;
+      deferredPwaPrompt = null;
+      if (res?.outcome === "accepted") {
+        els.pwaNudgeWrap?.classList.add("hidden");
+        showToast("جاري تثبيت المتجر على شاشتك الرئيسية.", "success");
+        return true;
+      }
+      return false;
+    },
+    { loadingText: "جاري التثبيت...", doneText: "تم", restoreAfter: true }
+  );
 });
+
 document.getElementById("btn-pwa-dismiss")?.addEventListener("click", () => {
   sessionStorage.setItem("safaqat_store_pwa_dismissed", "1");
-  document.getElementById("pwa-nudge-wrap")?.classList.add("hidden");
+  els.pwaNudgeWrap?.classList.add("hidden");
 });
 
 document.querySelectorAll("[data-open-page]").forEach((btn) => {
   btn.addEventListener("click", () => openOfficialPage(btn.getAttribute("data-open-page")));
 });
 
-window.addEventListener("popstate", renderRoute);
+window.addEventListener("popstate", () => {
+  if (els.searchOverlay && !els.searchOverlay.classList.contains("hidden")) {
+    closeSmartSearch();
+  }
+  renderRoute();
+});
 window.addEventListener("hashchange", renderRoute);
 subscribeStore(() => syncHeaderAccountUI());
 
-// تشغيل فوري من الكاش ثم تحديث حي من Firestore
+// تشغيل فوري من الكاش ثم تحديث حي من Firestore بدون سباقات أو تكرار رسم
 async function bootstrap() {
   applySiteChrome();
   refreshIcons(els.storeShell);
 
-  // إقلاع لحظي بالبيانات المخبأة محلياً بصفر انتظار
   if (Store.books.length > 0) {
     renderRoute();
   }
@@ -565,8 +757,14 @@ async function bootstrap() {
   await renderRoute();
 
   onAuthStateChanged(auth, async (user) => {
+    const nextUid = user?.uid || null;
+    const isFirstGuestBoot = lastSyncedUid === undefined && nextUid === null;
+    lastSyncedUid = nextUid;
+
     await syncUserSession(user);
     syncHeaderAccountUI();
+
+    if (isFirstGuestBoot) return;
     const { page } = parseCurrentRoute();
     if (page === "account" || page === "book" || page === "subscriptions" || page === "home") {
       renderRoute();
