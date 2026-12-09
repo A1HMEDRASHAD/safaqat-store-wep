@@ -1,14 +1,11 @@
 :root {
-  /* متغيرات الهوية الديناميكية (تُحدّث لحظياً من استوديو المطور عبر store.js) */
+  /* متغيرات الهوية الديناميكية (تُحدّث لحظياً من استوديو المطور) */
   --brand-500: #C62828;
   --brand-600: #A51D24;
   --brand-400: #DA3E3E;
   --brand-soft: rgba(198, 40, 40, 0.10);
   --brand-glow: rgba(198, 40, 40, 0.28);
-  --brand-halo: color-mix(in srgb, var(--brand-500) 22%, transparent);
-  --brand-border: color-mix(in srgb, var(--brand-500) 24%, transparent);
 
-  /* إعدادات الزجاجية وموجات الأثير في الخلفية */
   --glass-blur: 22px;
   --glass-opacity: 0.78;
   --motif-opacity: 0.055;
@@ -16,20 +13,13 @@
   /* الخلفية النهارية الزجاجية الفاخرة */
   --bg-paper: #FAF7F5;
   --bg-paper-alt: #F2EAE7;
-  --bg-elevated: #FFFFFF;
   --glass-bg: rgba(255, 255, 255, var(--glass-opacity));
-  --glass-bg-strong: rgba(255, 255, 255, 0.96);
-  --glass-dock: rgba(255, 255, 255, 0.90);
+  --glass-bg-strong: rgba(255, 255, 255, 0.95);
+  --glass-dock: rgba(255, 255, 255, 0.88);
   --glass-border: rgba(34, 24, 24, 0.08);
-  --glass-border-strong: rgba(34, 24, 24, 0.14);
-  --glass-highlight: rgba(255, 255, 255, 0.94);
-
-  /* طبقات الظلال العميقة والناعمة */
-  --shadow-xs: 0 2px 8px rgba(38, 16, 16, 0.04);
-  --shadow-sm: 0 6px 18px rgba(42, 18, 18, 0.055);
-  --glass-shadow: 0 12px 34px rgba(45, 20, 20, 0.065);
-  --glass-shadow-hover: 0 18px 44px rgba(45, 18, 18, 0.11);
-  --glass-shadow-lg: 0 24px 60px rgba(45, 16, 16, 0.16);
+  --glass-highlight: rgba(255, 255, 255, 0.90);
+  --glass-shadow: 0 12px 34px rgba(45, 20, 20, 0.06);
+  --glass-shadow-lg: 0 24px 60px rgba(45, 16, 16, 0.15);
 
   /* ألوان النصوص والعناوين */
   --ink-900: #1C1616;
@@ -41,10 +31,8 @@
   /* الألوان الدلالية والشارة القرمزية والذهبي للمشتركين */
   --crimson-badge: #B91C1C;
   --vip-gold: #D97706;
-  --vip-gold-bright: #F59E0B;
   --vip-gold-soft: rgba(217, 119, 6, 0.14);
   --success: #15803D;
-  --success-bright: #16A34A;
   --success-soft: rgba(21, 128, 61, 0.11);
   --warning: #B45309;
   --warning-soft: rgba(180, 83, 9, 0.11);
@@ -58,30 +46,16 @@
   --font-sans: 'IBM Plex Sans Arabic', 'Tajawal', sans-serif;
   --font-display: 'Tajawal', 'IBM Plex Sans Arabic', sans-serif;
 
-  /* الزوايا الهندسية المتناسقة */
-  --radius-xs: 8px;
+  /* الزوايا والحركة الانسيابية */
   --radius-sm: 12px;
   --radius-md: 18px;
   --radius-lg: 24px;
   --radius-xl: 30px;
   --radius-pill: 999px;
 
-  /* منحنيات الفيزياء والحركة الانسيابية */
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --spring-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-fluid: cubic-bezier(0.4, 0, 0.2, 1);
   --transition-fast: 0.18s var(--spring);
   --transition-smooth: 0.34s var(--spring);
-  --transition-bounce: 0.42s var(--spring-bounce);
-
-  /* طبقات الترتيب الرأسي (Z-Index Architecture) */
-  --z-bg: 0;
-  --z-base: 2;
-  --z-header: 35;
-  --z-dock: 45;
-  --z-modal: 95;
-  --z-confirm: 120;
-  --z-toast: 140;
 }
 
 *,
@@ -93,11 +67,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html {
-  scroll-behavior: smooth;
-  text-size-adjust: 100%;
-}
-
 html,
 body {
   min-height: 100%;
@@ -106,7 +75,6 @@ body {
   color: var(--text-primary);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
 }
 
@@ -114,61 +82,13 @@ h1, h2, h3, h4 {
   font-family: var(--font-display);
   font-weight: 700;
   color: var(--ink-900);
-  letter-spacing: -0.01em;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-button,
-input,
-select,
-textarea {
-  font-family: inherit;
-  font-size: 0.94rem;
-}
-
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--brand-500);
-  outline-offset: 2px;
-}
-
-/* شريط تمرير ناعم ومتناسق */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(34, 24, 24, 0.16);
-  border-radius: var(--radius-pill);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--brand-500);
-}
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font-family: inherit; font-size: 0.94rem; }
 
 .hidden { display: none !important; }
 .text-muted { color: var(--text-muted); }
 .text-brand { color: var(--brand-500); }
 .text-success { color: var(--success); }
 .ltr-text { direction: ltr; unicode-bidi: isolate; }
-
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
