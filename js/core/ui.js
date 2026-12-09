@@ -1,3 +1,9 @@
+/* ============================================================================
+ * نواة الواجهة والتفاعل الحي — دار صفقات كتابية للنشر والتوزيع
+ * تحتوي على: محرك قفل الأزرار والفرقعة التفاعلية، الأيقونات الأصلية (بما فيها تيك توك)،
+ * الشريط السفلي المنسحب، محرك 360° بالهالة الضوئية، النوافذ المؤكدة، وباني فواتير PDF
+ * ========================================================================== */
+
 export function refreshIcons(root = document) {
   if (window.lucide && typeof window.lucide.createIcons === "function") {
     window.lucide.createIcons({ root });
@@ -21,7 +27,181 @@ export function verifiedBadgeHtml(title = "مؤلف موثّق لدى الدار
 }
 
 /* ============================================================================
- * 1. الشريط السفلي العائم المتكيّف مع التظليل المنسحب السلس
+ * 1. أيقونات منصات التواصل الاجتماعي الأصلية (بما فيها TikTok وX بدقة SVG)
+ * ========================================================================== */
+
+const SOCIAL_SVG_PATHS = {
+  tiktok: `<svg class="social-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1z"/></svg>`,
+  x: `<svg class="social-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>`,
+  twitter: `<svg class="social-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>`,
+  facebook: `<svg class="social-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>`,
+  instagram: `<svg class="social-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>`,
+  youtube: `<svg class="social-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>`,
+  telegram: `<svg class="social-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.665 3.717l-17.73 6.837c-1.21.486-1.203 1.161-.222 1.462l4.552 1.42 10.532-6.645c.498-.303.953-.14.579.192l-8.533 7.701h-.002l.002.001-.314 4.692c.46 0 .663-.211.921-.46l2.211-2.15 4.599 3.397c.848.467 1.457.227 1.668-.785l3.019-14.228c.309-1.239-.473-1.8-1.282-1.434z"/></svg>`,
+  whatsapp: `<svg class="social-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.031 2C6.51 2 2.022 6.487 2.022 12.01c0 1.763.461 3.485 1.337 5.004L2 22l5.125-1.344a9.974 9.974 0 0 0 4.906 1.285h.004c5.52 0 10.008-4.488 10.008-10.01C22.043 6.487 17.552 2 12.031 2zm5.822 14.128c-.246.693-1.43 1.326-1.976 1.404-.503.073-1.158.104-1.869-.122-.431-.138-.984-.322-1.691-.628-2.976-1.285-4.92-4.294-5.069-4.492-.149-.198-1.21-1.609-1.21-3.069 0-1.46.765-2.178 1.037-2.475.272-.297.594-.371.792-.371.198 0 .396.002.569.01.183.009.428-.07.669.512.248.594.841 2.054.916 2.203.074.148.124.321.025.519-.099.198-.149.322-.297.495-.149.173-.312.387-.446.519-.148.149-.303.31-.13.607.173.297.769 1.268 1.651 2.054 1.134 1.012 2.091 1.326 2.388 1.475.297.148.47.124.643-.075.173-.198.742-.866.94-1.163.198-.297.396-.248.668-.148.272.099 1.732.817 2.029.965.297.149.495.223.569.347.074.123.074.717-.172 1.41z"/></svg>`,
+  snapchat: `<svg class="social-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.206 2.004c-2.852.04-5.17 1.988-5.598 4.863-.157 1.055-.083 2.132-.045 3.194-.283.14-.621.216-.938.123-.49-.143-.887-.527-1.425-.45-.68.098-1.186.678-1.123 1.345.063.658.68 1.045 1.258 1.27.49.191 1.025.316 1.454.614-.33.89-.988 1.622-1.716 2.216-.698.57-1.54.996-2.43 1.174-.415.083-.723.465-.63.89.088.399.455.667.848.74.888.167 1.766.382 2.587.752.164.513.285 1.073.71 1.434.487.412 1.168.382 1.771.298.815-.113 1.635-.25 2.456-.142.845.111 1.576.645 2.389.86.889.235 1.84.104 2.662-.293.643-.31 1.236-.723 1.966-.785.816-.07 1.625.134 2.441.211.611.057 1.277-.02 1.71-.486.35-.377.456-.906.607-1.384.825-.362 1.7-.578 2.585-.748.431-.082.811-.392.853-.836.042-.438-.298-.809-.715-.892-.927-.184-1.797-.638-2.509-1.24-.695-.588-1.32-1.307-1.637-2.168.458-.309 1.02-.436 1.525-.646.582-.242 1.177-.665 1.186-1.345.01-.667-.527-1.21-1.187-1.278-.517-.053-.908.316-1.377.452-.317.092-.654.017-.937-.124.038-1.063.111-2.14-.046-3.196-.424-2.839-2.704-4.78-5.542-4.863-.095-.003-.19-.004-.285-.002z"/></svg>`
+};
+
+export function socialIconHtml(platformKey) {
+  const k = String(platformKey || "").toLowerCase().trim();
+  if (SOCIAL_SVG_PATHS[k]) return SOCIAL_SVG_PATHS[k];
+  return `<i data-lucide="globe"></i>`;
+}
+
+export function getSocialMeta(platformKey) {
+  const map = {
+    facebook: "فيسبوك",
+    instagram: "إنستغرام",
+    x: "إكس (X)",
+    twitter: "إكس (X)",
+    tiktok: "تيك توك",
+    youtube: "يوتيوب",
+    telegram: "تيليجرام",
+    whatsapp: "واتساب",
+    snapchat: "سناب شات"
+  };
+  const k = String(platformKey || "").toLowerCase().trim();
+  return {
+    label: map[k] || platformKey || "رابط",
+    iconHtml: socialIconHtml(k)
+  };
+}
+
+/* ============================================================================
+ * 2. محرك التفاعل الحي ومنع النقر المزدوج (Burst + Spinner + Done Morph)
+ * ========================================================================== */
+
+/**
+ * فرقعة ضوئية حية وخفيفة من مركز العنصر لتأكيد تنفيذ الإجراء بصرياً
+ */
+export function triggerActionBurst(targetEl, color = null) {
+  if (!targetEl || typeof targetEl.getBoundingClientRect !== "function") return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+  const rect = targetEl.getBoundingClientRect();
+  if (!rect.width && !rect.height) return;
+
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+
+  const layer = document.createElement("div");
+  layer.className = "action-burst-layer";
+  layer.style.left = `${cx}px`;
+  layer.style.top = `${cy}px`;
+  if (color) layer.style.setProperty("--burst-color", color);
+
+  const ring = document.createElement("span");
+  ring.className = "action-burst-ring";
+  layer.appendChild(ring);
+
+  const sparkCount = 8;
+  for (let i = 0; i < sparkCount; i++) {
+    const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() * 0.25 - 0.125);
+    const dist = 24 + Math.random() * 14;
+    const spark = document.createElement("span");
+    spark.className = "action-burst-spark";
+    spark.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    spark.style.setProperty("--ty", `${Math.sin(angle) * dist}px`);
+    layer.appendChild(spark);
+  }
+
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 680);
+}
+
+/**
+ * قفل ذكي موحد لكل زر إجرائي في الموقع:
+ * يمنع النقر المزدوج، يعرض مؤشر تنفيذ حي، ثم يحوّل الزر مؤقتاً لحالة «تم» مع فرقعة ضوئية
+ */
+export async function runButtonAction(btn, actionFn, options = {}) {
+  if (!btn || btn.dataset.busy === "1") return undefined;
+
+  const {
+    loadingText = "",
+    doneText = "",
+    doneIcon = "check",
+    doneDuration = 1050,
+    burst = true,
+    burstColor = null,
+    iconOnly = false,
+    restoreAfter = true,
+    vibrate = true
+  } = options;
+
+  btn.dataset.busy = "1";
+  const originalHtml = btn.innerHTML;
+  const originalDisabled = btn.disabled;
+
+  btn.disabled = true;
+  btn.classList.add("is-loading");
+  btn.innerHTML = iconOnly
+    ? `<span class="btn-spinner" aria-hidden="true"></span>`
+    : `<span class="btn-spinner" aria-hidden="true"></span>${loadingText ? `<span>${escapeHtml(loadingText)}</span>` : ""}`;
+
+  try {
+    const result = await actionFn();
+
+    if (result === false || (result && result.cancelled) || (result && result.requiresLogin)) {
+      if (btn.isConnected) {
+        btn.classList.remove("is-loading");
+        btn.innerHTML = originalHtml;
+        btn.disabled = originalDisabled;
+        delete btn.dataset.busy;
+        refreshIcons(btn);
+      }
+      return result;
+    }
+
+    if (vibrate && navigator.vibrate) {
+      try { navigator.vibrate(14); } catch (_) {}
+    }
+
+    if (btn.isConnected) {
+      btn.classList.remove("is-loading");
+      btn.classList.add("is-done");
+      btn.innerHTML = iconOnly
+        ? `<i data-lucide="${escapeHtml(doneIcon)}"></i>`
+        : `<i data-lucide="${escapeHtml(doneIcon)}"></i>${doneText ? `<span>${escapeHtml(doneText)}</span>` : ""}`;
+      refreshIcons(btn);
+
+      if (burst) {
+        triggerActionBurst(btn, burstColor || "#16A34A");
+      }
+
+      if (restoreAfter) {
+        setTimeout(() => {
+          if (!btn.isConnected) return;
+          btn.classList.remove("is-done");
+          btn.innerHTML = originalHtml;
+          btn.disabled = originalDisabled;
+          delete btn.dataset.busy;
+          refreshIcons(btn);
+        }, doneDuration);
+      } else {
+        setTimeout(() => {
+          if (!btn.isConnected) return;
+          btn.classList.remove("is-done");
+          btn.disabled = originalDisabled;
+          delete btn.dataset.busy;
+        }, doneDuration);
+      }
+    }
+
+    return result;
+  } catch (err) {
+    if (btn.isConnected) {
+      btn.classList.remove("is-loading", "is-done");
+      btn.innerHTML = originalHtml;
+      btn.disabled = originalDisabled;
+      delete btn.dataset.busy;
+      refreshIcons(btn);
+    }
+    throw err;
+  }
+}
+
+/* ============================================================================
+ * 3. الشريط السفلي العائم المتكيّف مع التظليل المنسحب السلس
  * ========================================================================== */
 
 let currentDockMode = "main";
@@ -35,7 +215,7 @@ export function renderMorphingDock(items, { activeId = null, mode = "main" } = {
   wrap.innerHTML = items.map((item, idx) => `
     <button
       type="button"
-      class="dock-icon-btn ${item.id === activeId ? "active" : ""} ${item.variant ? `ctx-${item.variant}` : ""}"
+      class="dock-icon-btn ${item.id === activeId ? "active" : ""} ${item.variant ? `ctx-${escapeHtml(item.variant)}` : ""}"
       data-dock-idx="${idx}"
       aria-label="${escapeHtml(item.label || "")}"
       title="${escapeHtml(item.label || "")}"
@@ -56,7 +236,7 @@ export function renderMorphingDock(items, { activeId = null, mode = "main" } = {
         btn.classList.add("active");
         moveDockIndicatorTo(btn);
       }
-      if (typeof chosen.onClick === "function") chosen.onClick();
+      if (typeof chosen.onClick === "function") chosen.onClick(btn);
     });
   });
 
@@ -89,7 +269,7 @@ window.addEventListener("resize", () => {
 });
 
 /* ============================================================================
- * 2. محرك الكتاب ثلاثي الأبعاد 360° المنعدم الجاذبية (مع الغلاف الخلفي)
+ * 4. محرك الكتاب ثلاثي الأبعاد 360° مع الهالة الضوئية المتحركة
  * ========================================================================== */
 
 export function build3DBookHtml(book, { compact = false, showHint = true } = {}) {
@@ -102,7 +282,7 @@ export function build3DBookHtml(book, { compact = false, showHint = true } = {})
         <i data-lucide="book-open" style="width:28px;height:28px;opacity:0.9;"></i>
         <strong style="font-size:0.92rem;line-height:1.4;">${title}</strong>
         <small style="opacity:0.85;font-size:0.75rem;">${author}</small>
-        <p style="font-size:0.7rem;opacity:0.8;line-height:1.5;margin-top:4px;">
+        <p style="font-size:0.7rem;opacity:0.82;line-height:1.5;margin-top:4px;">
           ${escapeHtml((book.description || "إصدار دار صفقات كتابية").slice(0, 95))}
         </p>
       </div>
@@ -110,6 +290,8 @@ export function build3DBookHtml(book, { compact = false, showHint = true } = {})
 
   return `
     <div class="book-3d-stage" data-3d-stage>
+      <div class="book-3d-aura" aria-hidden="true"></div>
+      <div class="book-3d-orbit" aria-hidden="true"></div>
       <div class="book-3d-float">
         <div class="book-3d-object ${compact ? "compact" : ""}" data-3d-book>
           <div class="book-3d-face book-3d-front">
@@ -126,7 +308,7 @@ export function build3DBookHtml(book, { compact = false, showHint = true } = {})
       <div class="book-3d-shadow"></div>
       ${showHint ? `
         <div class="book-3d-hint">
-          <i data-lucide="move-3d" style="width:14px;height:14px;color:var(--brand-500);"></i>
+          <i data-lucide="move-3d" class="icon-pulse" style="width:14px;height:14px;color:var(--brand-500);"></i>
           <span>اسحب الكتاب ولفّه 360°</span>
         </div>
       ` : ""}
@@ -136,30 +318,41 @@ export function build3DBookHtml(book, { compact = false, showHint = true } = {})
 
 export function bind3DBookInteractions(root) {
   root.querySelectorAll("[data-3d-book]").forEach((el) => {
+    if (el.dataset.bound3d === "1") return;
+    el.dataset.bound3d = "1";
+
     let rotY = -20;
     let rotX = 6;
     let dragging = false;
     let startX = 0;
     let startY = 0;
     let autoSpin = true;
-    let rafId = null;
+    let resumeTimer = null;
 
     const applyTransform = () => {
       el.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
     };
 
     const tick = () => {
-      if (!document.body.contains(el)) return;
-      if (autoSpin && !dragging) {
+      if (!document.body.contains(el)) {
+        if (resumeTimer) clearTimeout(resumeTimer);
+        return;
+      }
+      if (!document.hidden && autoSpin && !dragging) {
         rotY = (rotY + 0.35) % 360;
         applyTransform();
       }
-      rafId = requestAnimationFrame(tick);
+      requestAnimationFrame(tick);
     };
+
     applyTransform();
-    rafId = requestAnimationFrame(tick);
+    requestAnimationFrame(tick);
 
     const onDown = (e) => {
+      if (resumeTimer) {
+        clearTimeout(resumeTimer);
+        resumeTimer = null;
+      }
       dragging = true;
       autoSpin = false;
       el.classList.add("dragging");
@@ -183,8 +376,10 @@ export function bind3DBookInteractions(root) {
       if (!dragging) return;
       dragging = false;
       el.classList.remove("dragging");
-      // يعود للدوران الهادئ بعد 4 ثوانٍ من ترك المستخدم
-      setTimeout(() => { if (!dragging) autoSpin = true; }, 4000);
+      if (resumeTimer) clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(() => {
+        if (!dragging) autoSpin = true;
+      }, 4000);
     };
 
     el.addEventListener("pointerdown", onDown);
@@ -195,7 +390,7 @@ export function bind3DBookInteractions(root) {
 }
 
 /* ============================================================================
- * 3. مكعب أيقونة تطبيق «ص» 360° (نفس الأيقونة على جميع الاتجاهات)
+ * 5. مكعب أيقونة تطبيق «ص» 360°
  * ========================================================================== */
 
 export function build3DAppCubeHtml(iconUrl, appName = "ص") {
@@ -205,6 +400,7 @@ export function build3DAppCubeHtml(iconUrl, appName = "ص") {
 
   return `
     <div class="app-3d-stage">
+      <div class="book-3d-aura" style="width:185px;height:185px;" aria-hidden="true"></div>
       <div class="book-3d-float">
         <div class="app-3d-cube" data-3d-app-cube>
           <div class="app-3d-face f-front">${faceInner}</div>
@@ -222,13 +418,21 @@ export function build3DAppCubeHtml(iconUrl, appName = "ص") {
 
 export function bind3DAppCubeInteractions(root) {
   root.querySelectorAll("[data-3d-app-cube]").forEach((cube) => {
+    if (cube.dataset.boundCube === "1") return;
+    cube.dataset.boundCube = "1";
+
     let rotX = 12;
     let rotY = 24;
     let dragging = false;
     let sx = 0;
     let sy = 0;
+    let resumeTimer = null;
 
     cube.addEventListener("pointerdown", (e) => {
+      if (resumeTimer) {
+        clearTimeout(resumeTimer);
+        resumeTimer = null;
+      }
       dragging = true;
       cube.classList.add("dragging");
       sx = e.clientX;
@@ -248,20 +452,22 @@ export function bind3DAppCubeInteractions(root) {
     const stop = () => {
       if (!dragging) return;
       dragging = false;
-      setTimeout(() => {
-        if (!dragging) {
+      if (resumeTimer) clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(() => {
+        if (!dragging && cube.isConnected) {
           cube.style.transform = "";
           cube.classList.remove("dragging");
         }
       }, 3000);
     };
+
     cube.addEventListener("pointerup", stop);
     cube.addEventListener("pointercancel", stop);
   });
 }
 
 /* ============================================================================
- * 4. الحفظ التلقائي المؤقت للنماذج (Draft Auto-Save)
+ * 6. الحفظ التلقائي المؤقت للنماذج (Draft Auto-Save)
  * ========================================================================== */
 
 export function bindFormDraft(draftKey, rootEl) {
@@ -297,21 +503,42 @@ export function clearFormDraft(draftKey) {
 }
 
 /* ============================================================================
- * 5. النوافذ الزجاجية والإشعارات والفواتير وSEO
+ * 7. النوافذ الزجاجية، التأكيد الآمن، والإشعارات الحية
  * ========================================================================== */
 
-export function showToast(message, type = "info", duration = 3600) {
+export function syncBodyScrollLock() {
+  const anyOpen = ["modal-backdrop", "confirm-backdrop", "search-overlay"].some((id) => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains("hidden");
+  });
+  document.body.classList.toggle("modal-open", anyOpen);
+}
+
+export function showToast(message, type = "info", duration = 3500) {
   const container = document.getElementById("toast-container");
   if (!container) return;
-  const iconMap = { success: "check-circle-2", danger: "alert-octagon", warning: "alert-triangle", info: "info" };
+
+  // الحد الأقصى 4 إشعارات ظاهرة في نفس الوقت للحفاظ على نظافة الشاشة
+  while (container.children.length >= 4) {
+    container.firstElementChild?.remove();
+  }
+
+  const iconMap = {
+    success: "check-circle-2",
+    danger: "alert-octagon",
+    warning: "alert-triangle",
+    info: "info"
+  };
+
   const toast = document.createElement("div");
   toast.className = `toast-item ${type}`;
+  toast.style.setProperty("--toast-duration", `${duration}ms`);
   toast.innerHTML = `<i data-lucide="${iconMap[type] || "info"}"></i><span>${escapeHtml(message)}</span>`;
   container.appendChild(toast);
   refreshIcons(toast);
+
   setTimeout(() => {
-    toast.style.opacity = "0";
-    toast.style.transition = "opacity 0.25s ease";
+    toast.classList.add("closing");
     setTimeout(() => toast.remove(), 260);
   }, duration);
 }
@@ -319,62 +546,112 @@ export function showToast(message, type = "info", duration = 3600) {
 export function openModal({ title, icon = "sparkles", bodyHtml = "", footerHtml = "", size = "md" }) {
   const backdrop = document.getElementById("modal-backdrop");
   const dialog = document.getElementById("modal-dialog");
+  if (!backdrop || !dialog) return;
+
   dialog.classList.toggle("modal-lg", size === "lg");
-  document.getElementById("modal-title").textContent = title;
-  document.getElementById("modal-icon").setAttribute("data-lucide", icon);
+  const titleEl = document.getElementById("modal-title");
+  if (titleEl) titleEl.textContent = title || "";
+
+  // إعادة إنشاء عنصر الأيقونة لضمان تحديث أيقونة Lucide في كل مرة تُفتح فيها النافذة
+  const titleGroup = dialog.querySelector(".modal-title-group");
+  const oldIcon = document.getElementById("modal-icon");
+  if (titleGroup && oldIcon) {
+    const freshIcon = document.createElement("i");
+    freshIcon.id = "modal-icon";
+    freshIcon.setAttribute("data-lucide", icon);
+    oldIcon.replaceWith(freshIcon);
+  }
+
   document.getElementById("modal-body").innerHTML = bodyHtml;
   const footer = document.getElementById("modal-footer");
   footer.innerHTML = footerHtml;
   footer.classList.toggle("hidden", !footerHtml);
+
   backdrop.classList.remove("hidden");
+  syncBodyScrollLock();
   refreshIcons(dialog);
 }
 
 export function closeModal() {
-  document.getElementById("modal-backdrop").classList.add("hidden");
+  const backdrop = document.getElementById("modal-backdrop");
+  if (!backdrop) return;
+  backdrop.classList.add("hidden");
   document.getElementById("modal-body").innerHTML = "";
   document.getElementById("modal-footer").innerHTML = "";
+  syncBodyScrollLock();
 }
 
+let activeConfirmResolver = null;
+
 export function confirmAction({
-  title = "تأكيد",
-  message = "متأكد من الخطوة دي؟",
-  confirmText = "أيوه، تأكيد",
+  title = "تأكيد الإجراء",
+  message = "هل أنت متأكد من المتابعة؟",
+  confirmText = "نعم، تأكيد",
   cancelText = "تراجع",
-  danger = false
+  danger = false,
+  icon = null
 } = {}) {
+  // إغلاق أي نافذة تأكيد سابقة عالقة بأمان
+  if (typeof activeConfirmResolver === "function") {
+    activeConfirmResolver(false);
+    activeConfirmResolver = null;
+  }
+
   return new Promise((resolve) => {
     const backdrop = document.getElementById("confirm-backdrop");
     const iconWrap = document.getElementById("confirm-icon-wrap");
-    const iconEl = document.getElementById("confirm-icon");
     const btnAccept = document.getElementById("btn-confirm-accept");
     const btnCancel = document.getElementById("btn-confirm-cancel");
+    if (!backdrop || !btnAccept || !btnCancel) return resolve(true);
 
     document.getElementById("confirm-title").textContent = title;
     document.getElementById("confirm-message").textContent = message;
-    btnAccept.textContent = confirmText;
-    btnCancel.textContent = cancelText;
+
     btnAccept.className = danger ? "btn btn-danger" : "btn btn-primary";
+    btnAccept.innerHTML = `<i data-lucide="${danger ? "trash-2" : "check"}"></i><span>${escapeHtml(confirmText)}</span>`;
+    btnCancel.className = "btn btn-ghost";
+    btnCancel.innerHTML = `<i data-lucide="x"></i><span>${escapeHtml(cancelText)}</span>`;
+
     iconWrap.classList.toggle("danger", danger);
-    iconEl.setAttribute("data-lucide", danger ? "alert-triangle" : "help-circle");
+    const chosenIcon = icon || (danger ? "alert-triangle" : "shield-question");
+    iconWrap.innerHTML = `<i id="confirm-icon" data-lucide="${escapeHtml(chosenIcon)}"></i>`;
 
     backdrop.classList.remove("hidden");
+    syncBodyScrollLock();
     refreshIcons(backdrop);
 
-    const done = (v) => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") done(false);
+    };
+
+    const onBackdropClick = (e) => {
+      if (e.target === backdrop) done(false);
+    };
+
+    const done = (value) => {
+      if (activeConfirmResolver !== done) return;
+      activeConfirmResolver = null;
       backdrop.classList.add("hidden");
       btnAccept.onclick = null;
       btnCancel.onclick = null;
-      resolve(v);
+      backdrop.removeEventListener("click", onBackdropClick);
+      document.removeEventListener("keydown", onKeyDown);
+      syncBodyScrollLock();
+      resolve(value);
     };
+
+    activeConfirmResolver = done;
     btnAccept.onclick = () => done(true);
     btnCancel.onclick = () => done(false);
+    backdrop.addEventListener("click", onBackdropClick);
+    document.addEventListener("keydown", onKeyDown);
   });
 }
 
-/**
- * توليد رقم فاتورة طويل وفريد بدون علامة #
- */
+/* ============================================================================
+ * 8. أدوات التنسيق، الفواتير الرسمية PDF (بانر أحمر ونصوص بيضاء)، وSEO
+ * ========================================================================== */
+
 export function generateLongInvoiceCode(prefix = "SFQ") {
   const now = new Date();
   const y = now.getFullYear();
@@ -405,9 +682,153 @@ export function normalizeWhatsAppNumber(raw) {
   return digits;
 }
 
+/* أيقونات SVG مدمجة داخل قوالب الطباعة PDF لضمان ظهورها دائماً بدقة عالية */
+const PDF_ICONS = {
+  user: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+  phone: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+  mail: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>`,
+  pin: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`,
+  receipt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>`,
+  calendar: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>`,
+  shield: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>`,
+  creditCard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>`
+};
+
 /**
- * تحديث وسوم الفهرسة وبنية المتجر (Google Search & YouTube Shopping / Open Graph)
+ * قالب الفاتورة المؤسسي الموحد (PDF)
+ * بانر أحمر احترافي مع نصوص بيضاء لإبراز الشعار الأبيض + أيقونات SVG مدمجة + جدول تفصيلي
  */
+export function buildOfficialPdfTemplate({
+  siteName = "دار صفقات كتابية للنشر والتوزيع",
+  docSubtitle = "فاتورة عميل رسمية معتمدة",
+  logoUrl = "",
+  brandColor = "#C62828",
+  brandDark = "#991B1B",
+  invoiceCode = "",
+  issueDate = "—",
+  statusLabel = "",
+  recipientRows = [],
+  metaRows = [],
+  tableHeaders = [],
+  tableRows = [],
+  subtotalText = "",
+  discountLabel = "",
+  discountText = "",
+  totalText = "",
+  mapsUrl = "",
+  footerNote = ""
+}) {
+  const renderInfoRow = (row) => {
+    const svg = PDF_ICONS[row.icon] || PDF_ICONS.receipt;
+    return `
+      <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:7px;font-size:12.5px;line-height:1.6;">
+        <span style="color:${brandColor};display:inline-flex;margin-top:3px;flex-shrink:0;">${svg}</span>
+        <div>
+          <span style="color:#6B6060;">${escapeHtml(row.label)}: </span>
+          <strong style="color:#1C1616;${row.accent ? `color:${brandColor};` : ""}" ${row.ltr ? 'dir="ltr"' : ""}>${escapeHtml(row.value || "—")}</strong>
+        </div>
+      </div>
+    `;
+  };
+
+  return `
+    <div dir="rtl" style="max-width:790px;margin:0 auto;background:#FFFFFF;border:1px solid #E8DFDC;border-radius:20px;overflow:hidden;font-family:'IBM Plex Sans Arabic','Tajawal',sans-serif;color:#1C1616;">
+      <!-- البانر العلوي الأحمر الاحترافي بنصوص بيضاء لإبراز الشعار الأبيض -->
+      <div style="background:linear-gradient(135deg,${brandColor} 0%,${brandDark} 100%);color:#FFFFFF;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
+        <div style="display:flex;align-items:center;gap:14px;">
+          ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(siteName)}" style="height:50px;width:auto;max-width:190px;object-fit:contain;display:block;" />` : ""}
+          <div>
+            <h1 style="font-size:19px;font-weight:800;margin:0;color:#FFFFFF;line-height:1.35;">${escapeHtml(siteName)}</h1>
+            <div style="font-size:12px;color:rgba(255,255,255,0.92);margin-top:3px;">${escapeHtml(docSubtitle)}</div>
+          </div>
+        </div>
+        <div style="text-align:left;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);border-radius:12px;padding:10px 14px;min-width:185px;">
+          <div style="font-size:10.5px;color:rgba(255,255,255,0.85);">رقم الفاتورة المرجعي</div>
+          <div style="font-size:14.5px;font-weight:800;color:#FFFFFF;margin:2px 0;" dir="ltr">${escapeHtml(invoiceCode)}</div>
+          <div style="font-size:11.5px;color:rgba(255,255,255,0.92);">${escapeHtml(issueDate)}</div>
+        </div>
+      </div>
+
+      <!-- جسم الفاتورة المنظّم -->
+      <div style="padding:24px 28px;">
+        <!-- بطاقتان متقابلتان: بيانات العميل + بيانات الوثيقة -->
+        <div style="display:grid;grid-template-columns:1.2fr 0.85fr;gap:14px;margin-bottom:20px;">
+          <div style="background:#FAF7F5;border:1px solid #EFE7E4;border-radius:14px;padding:14px 16px;">
+            <div style="font-size:12px;font-weight:800;color:${brandColor};margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #EAE0DC;">بيانات العميل</div>
+            ${recipientRows.map(renderInfoRow).join("")}
+            ${mapsUrl ? `
+              <div style="margin-top:8px;padding-top:7px;border-top:1px dashed #E5D9D5;font-size:12px;">
+                <a href="${escapeHtml(mapsUrl)}" style="color:${brandColor};font-weight:700;text-decoration:underline;display:inline-flex;align-items:center;gap:6px;">
+                  <span>${PDF_ICONS.pin}</span>
+                  <span>فتح موقع التوصيل على خرائط جوجل</span>
+                </a>
+              </div>
+            ` : ""}
+          </div>
+
+          <div style="background:#FAF7F5;border:1px solid #EFE7E4;border-radius:14px;padding:14px 16px;">
+            <div style="font-size:12px;font-weight:800;color:${brandColor};margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #EAE0DC;">تفاصيل الوثيقة</div>
+            ${statusLabel ? `
+              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(198,40,40,0.10);color:${brandColor};font-size:11.5px;font-weight:700;margin-bottom:10px;">
+                ${escapeHtml(statusLabel)}
+              </div>
+            ` : ""}
+            ${metaRows.map(renderInfoRow).join("")}
+          </div>
+        </div>
+
+        <!-- جدول البنود التفصيلي -->
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:20px;border:1px solid #EFE7E4;border-radius:12px;overflow:hidden;">
+          <thead>
+            <tr style="background:#FAF7F5;border-bottom:2px solid ${brandColor};">
+              ${tableHeaders.map((h) => `
+                <th style="padding:11px 12px;text-align:${h.align || "right"};font-weight:800;color:#2C2222;">${escapeHtml(h.label)}</th>
+              `).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRows.map((cols, idx) => `
+              <tr style="background:${idx % 2 === 0 ? "#FFFFFF" : "#FCF9F8"};border-bottom:1px solid #F1EAE7;">
+                ${cols.map((cell) => `
+                  <td style="padding:10px 12px;text-align:${cell.align || "right"};${cell.bold ? "font-weight:700;" : ""}" ${cell.ltr ? 'dir="ltr"' : ""}>${escapeHtml(cell.value)}</td>
+                `).join("")}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+
+        <!-- ملخص الحساب -->
+        <div style="display:flex;justify-content:flex-end;margin-bottom:20px;">
+          <div style="width:310px;background:#FAF7F5;border:1px solid #EFE7E4;border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.9;">
+            ${subtotalText ? `
+              <div style="display:flex;justify-content:space-between;">
+                <span style="color:#6B6060;">المجموع الفرعي:</span>
+                <strong>${escapeHtml(subtotalText)}</strong>
+              </div>
+            ` : ""}
+            ${discountText ? `
+              <div style="display:flex;justify-content:space-between;color:#15803D;">
+                <span>${escapeHtml(discountLabel || "قيمة التوفير")}:</span>
+                <strong>- ${escapeHtml(discountText)}</strong>
+              </div>
+            ` : ""}
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:9px;border-top:2px solid ${brandColor};font-size:16px;color:${brandColor};">
+              <strong>الإجمالي النهائي:</strong>
+              <strong>${escapeHtml(totalText)}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- التذييل والشروط -->
+        <div style="display:flex;align-items:flex-start;gap:8px;padding:12px 14px;border-radius:12px;background:#FCF9F8;border:1px solid #EFE7E4;font-size:11.5px;color:#5D5151;line-height:1.8;">
+          <span style="color:${brandColor};margin-top:2px;flex-shrink:0;">${PDF_ICONS.shield}</span>
+          <div>${escapeHtml(footerNote || `وثيقة إلكترونية رسمية صادرة من ${siteName} — تحتفظ الدار بكامل السجل المرتبط برقم الفاتورة المرجعي.`)}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 export function updateSeoMeta({
   title,
   description,
@@ -448,12 +869,34 @@ export function printInvoiceDocument(html) {
   const area = document.getElementById("print-invoice-area");
   if (!area) return;
   area.innerHTML = html;
-  setTimeout(() => window.print(), 120);
+
+  const imgs = Array.from(area.querySelectorAll("img"));
+  const waitImages = imgs.map((img) => {
+    if (img.complete) return Promise.resolve();
+    return new Promise((res) => {
+      img.onload = res;
+      img.onerror = res;
+    });
+  });
+
+  Promise.race([
+    Promise.all(waitImages),
+    new Promise((res) => setTimeout(res, 600))
+  ]).then(() => {
+    setTimeout(() => window.print(), 100);
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-modal-close")?.addEventListener("click", closeModal);
   document.getElementById("modal-backdrop")?.addEventListener("click", (e) => {
     if (e.target === e.currentTarget) closeModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const confirmOpen = !document.getElementById("confirm-backdrop")?.classList.contains("hidden");
+    if (confirmOpen) return; // يتعامل معها مستمع confirmAction نفسه
+    const modalOpen = !document.getElementById("modal-backdrop")?.classList.contains("hidden");
+    if (modalOpen) closeModal();
   });
 });
