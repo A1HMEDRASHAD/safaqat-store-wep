@@ -24,6 +24,26 @@ const LOCAL_INTERESTS_KEY = "safaqat_interests_v2";
 const VIEW_MODE_KEY = "safaqat_books_view_mode_v2";
 const BOOKS_PAGE_SIZE = 16;
 
+/* أقفال العمليات الجارية لمنع التكرار وتضاعف العدادات في طبقة البيانات */
+const pendingOps = new Set();
+const inflightLoaders = new Map();
+let sessionSyncSeq = 0;
+
+function runOncePerKey(key, fn) {
+  if (inflightLoaders.has(key)) return inflightLoaders.get(key);
+  const p = Promise.resolve()
+    .then(fn)
+    .finally(() => {
+      inflightLoaders.delete(key);
+    });
+  inflightLoaders.set(key, p);
+  return p;
+}
+
+export function isOpPending(key) {
+  return pendingOps.has(key);
+}
+
 export const DEFAULT_LABELS = {
   appName: "ص",
   siteName: "دار صفقات كتابية للنشر والتوزيع",
@@ -148,9 +168,18 @@ export const Store = {
   cart: [],
   favorites: new Set(),
   followedAuthors: new Set(),
-  viewMode: localStorage.getItem(VIEW_MODE_KEY) || "shelf", // shelf | grid | list
+  viewMode: readSafeViewMode(),
   listeners: new Set()
 };
+
+function readSafeViewMode() {
+  try {
+    const v = localStorage.getItem(VIEW_MODE_KEY);
+    return ["shelf", "grid", "list"].includes(v) ? v : "shelf";
+  } catch {
+    return "shelf";
+  }
+}
 
 function deepMerge(target, source) {
   if (!source || typeof source !== "object") return target;
@@ -185,7 +214,9 @@ export function subscribeStore(fn) {
 }
 
 export function notifyStore() {
-  Store.listeners.forEach((fn) => fn(Store));
+  Store.listeners.forEach((fn) => {
+    try { fn(Store); } catch (_) {}
+  });
 }
 
 export function setBooksViewMode(mode) {
@@ -204,7 +235,7 @@ export function isVipSubscriber() {
 
 export function isAuthorVerified(authorIdOrEmail) {
   if (!authorIdOrEmail) return false;
-  const low = String(authorIdOrEmail).toLowerCase();
+  const low = String(authorIdOrEmail).toLowerCase().trim();
   if (Store.verifiedAuthorEmails.has(low)) return true;
   const found = Store.authors.find((a) => a.id === authorIdOrEmail);
   return Boolean(found && (found.isVerified || found.linkedEmail));
@@ -229,6 +260,7 @@ export function hydrateFromCache() {
       Store.authors = cached.authors;
       rebuildVerifiedEmails();
     }
+    if (Array.isArray(cached.packages)) Store.packages = cached.packages;
     applyDynamicBranding();
   } catch (_) {}
 }
@@ -242,7 +274,8 @@ function saveBootCache() {
       runtime: Store.runtime,
       categories: Store.categories,
       books: Store.books.slice(0, 16),
-      authors: Store.authors.slice(0, 20)
+      authors: Store.authors.slice(0, 20),
+      packages: Store.packages.slice(0, 10)
     }));
   } catch (_) {}
 }
@@ -256,69 +289,71 @@ function rebuildVerifiedEmails() {
 }
 
 /**
- * 2. تحميل البيانات الأساسية الأولية بخفة (أول دفعة كتب + الإعدادات + الأقسام + الكوبونات التلقائية)
+ * 2. تحميل البيانات الأساسية الأولية بخفة (أول دفعة كتب + الإعدادات + الأقسام + الكوبونات + الباقات)
  */
 export async function loadInitialCoreData() {
-  const [pubSnap, lblSnap, brdSnap, runSnap, catSnap, tagSnap, booksSnap, authSnap, autoCpSnap, pkgSnap] = await Promise.all([
-    getDoc(doc(db, "settings", "public")).catch(() => null),
-    getDoc(doc(db, "settings", "labels")).catch(() => null),
-    getDoc(doc(db, "settings", "branding")).catch(() => null),
-    getDoc(doc(db, "settings", "runtime")).catch(() => null),
-    getDocs(collection(db, "categories")).catch(() => ({ docs: [] })),
-    getDoc(doc(db, "settings", "tags_index")).catch(() => null),
-    getDocs(query(collection(db, "books"), orderBy("createdAt", "desc"), limit(BOOKS_PAGE_SIZE))).catch(() =>
-      getDocs(query(collection(db, "books"), limit(BOOKS_PAGE_SIZE))).catch(() => ({ docs: [] }))
-    ),
-    getDocs(query(collection(db, "authors"), limit(40))).catch(() => ({ docs: [] })),
-    getDocs(query(collection(db, "coupons"), where("autoApply", "==", true))).catch(() => ({ docs: [] })),
-    getDocs(collection(db, "packages")).catch(() => ({ docs: [] }))
-  ]);
+  return runOncePerKey("initial_core", async () => {
+    const [pubSnap, lblSnap, brdSnap, runSnap, catSnap, tagSnap, booksSnap, authSnap, autoCpSnap, pkgSnap] = await Promise.all([
+      getDoc(doc(db, "settings", "public")).catch(() => null),
+      getDoc(doc(db, "settings", "labels")).catch(() => null),
+      getDoc(doc(db, "settings", "branding")).catch(() => null),
+      getDoc(doc(db, "settings", "runtime")).catch(() => null),
+      getDocs(collection(db, "categories")).catch(() => ({ docs: [] })),
+      getDoc(doc(db, "settings", "tags_index")).catch(() => null),
+      getDocs(query(collection(db, "books"), orderBy("createdAt", "desc"), limit(BOOKS_PAGE_SIZE))).catch(() =>
+        getDocs(query(collection(db, "books"), limit(BOOKS_PAGE_SIZE))).catch(() => ({ docs: [] }))
+      ),
+      getDocs(query(collection(db, "authors"), limit(40))).catch(() => ({ docs: [] })),
+      getDocs(query(collection(db, "coupons"), where("autoApply", "==", true))).catch(() => ({ docs: [] })),
+      getDocs(collection(db, "packages")).catch(() => ({ docs: [] }))
+    ]);
 
-  if (pubSnap?.exists()) Store.settings = deepMerge(Store.settings, pubSnap.data());
-  if (lblSnap?.exists()) Store.labels = deepMerge({ ...DEFAULT_LABELS }, lblSnap.data());
-  if (brdSnap?.exists()) Store.branding = deepMerge(structuredClone(DEFAULT_BRANDING), brdSnap.data());
-  else if (pubSnap?.exists() && pubSnap.data().logoUrl && !Store.branding.logoUrl) {
-    Store.branding.logoUrl = pubSnap.data().logoUrl;
-  }
-  if (runSnap?.exists()) Store.runtime = deepMerge(Store.runtime, runSnap.data());
+    if (pubSnap?.exists()) Store.settings = deepMerge(Store.settings, pubSnap.data());
+    if (lblSnap?.exists()) Store.labels = deepMerge({ ...DEFAULT_LABELS }, lblSnap.data());
+    if (brdSnap?.exists()) Store.branding = deepMerge(structuredClone(DEFAULT_BRANDING), brdSnap.data());
+    else if (pubSnap?.exists() && pubSnap.data().logoUrl && !Store.branding.logoUrl) {
+      Store.branding.logoUrl = pubSnap.data().logoUrl;
+    }
+    if (runSnap?.exists()) Store.runtime = deepMerge(Store.runtime, runSnap.data());
 
-  Store.categories = catSnap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((c) => c.visible !== false)
-    .sort((a, b) => Number(a.order ?? 999) - Number(b.order ?? 999));
+    Store.categories = catSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((c) => c.visible !== false)
+      .sort((a, b) => Number(a.order ?? 999) - Number(b.order ?? 999));
 
-  Store.tagsIndex = tagSnap?.exists() && Array.isArray(tagSnap.data().tags) ? tagSnap.data().tags : [];
+    Store.tagsIndex = tagSnap?.exists() && Array.isArray(tagSnap.data().tags) ? tagSnap.data().tags : [];
 
-  Store.books = booksSnap.docs
-    .map(sanitizePublicBook)
-    .filter((b) => b.published !== false);
-  Store.booksCursor = booksSnap.docs[booksSnap.docs.length - 1] || null;
-  Store.hasMoreBooks = booksSnap.docs.length === BOOKS_PAGE_SIZE;
+    Store.books = booksSnap.docs
+      .map(sanitizePublicBook)
+      .filter((b) => b.published !== false);
+    Store.booksCursor = booksSnap.docs[booksSnap.docs.length - 1] || null;
+    Store.hasMoreBooks = booksSnap.docs.length === BOOKS_PAGE_SIZE;
 
-  Store.authors = authSnap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
-  Store.authorsLoaded = authSnap.docs.length < 40;
-  rebuildVerifiedEmails();
+    Store.authors = authSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+    Store.authorsLoaded = authSnap.docs.length < 40;
+    rebuildVerifiedEmails();
 
-  Store.autoCoupons = autoCpSnap.docs
-    .map((d) => ({ code: d.id, ...d.data() }))
-    .filter((c) => {
-      if (c.active === false) return false;
-      if (c.expiresAt && Date.parse(c.expiresAt) <= Date.now()) return false;
-      if (Number(c.maxUses || 0) > 0 && Number(c.usedCount || 0) >= Number(c.maxUses)) return false;
-      return true;
-    });
+    Store.autoCoupons = autoCpSnap.docs
+      .map((d) => ({ code: d.id, ...d.data() }))
+      .filter((c) => {
+        if (c.active === false) return false;
+        if (c.expiresAt && Date.parse(c.expiresAt) <= Date.now()) return false;
+        if (Number(c.maxUses || 0) > 0 && Number(c.usedCount || 0) >= Number(c.maxUses)) return false;
+        return true;
+      });
 
-  Store.packages = pkgSnap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((p) => p.active !== false)
-    .sort((a, b) => Number(a.durationDays || 0) - Number(b.durationDays || 0));
-  Store.packagesLoaded = true;
+    Store.packages = pkgSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((p) => p.active !== false)
+      .sort((a, b) => Number(a.durationDays || 0) - Number(b.durationDays || 0));
+    Store.packagesLoaded = true;
 
-  applyDynamicBranding();
-  saveBootCache();
-  notifyStore();
+    applyDynamicBranding();
+    saveBootCache();
+    notifyStore();
+  });
 }
 
 /**
@@ -351,82 +386,106 @@ export async function loadMoreBooks() {
  * جلب كتاب واحد بالمعرّف عند فتح رابطه المباشر من جوجل أو واتساب
  */
 export async function ensureBookById(bookId) {
+  if (!bookId) return null;
   const existing = Store.books.find((b) => b.id === bookId);
   if (existing) return existing;
-  const snap = await getDoc(doc(db, "books", bookId)).catch(() => null);
-  if (!snap?.exists()) return null;
-  const book = sanitizePublicBook(snap);
-  if (book.published === false) return null;
-  Store.books = [book, ...Store.books];
-  return book;
+
+  return runOncePerKey(`book:${bookId}`, async () => {
+    const again = Store.books.find((b) => b.id === bookId);
+    if (again) return again;
+    const snap = await getDoc(doc(db, "books", bookId)).catch(() => null);
+    if (!snap?.exists()) return null;
+    const book = sanitizePublicBook(snap);
+    if (book.published === false) return null;
+    Store.books = [book, ...Store.books];
+    return book;
+  });
 }
 
 export async function ensureAuthorById(authorId) {
+  if (!authorId) return null;
   const existing = Store.authors.find((a) => a.id === authorId);
   if (existing) return existing;
-  const snap = await getDoc(doc(db, "authors", authorId)).catch(() => null);
-  if (!snap?.exists()) return null;
-  const au = { id: snap.id, ...snap.data() };
-  Store.authors = [...Store.authors, au];
-  rebuildVerifiedEmails();
-  return au;
+
+  return runOncePerKey(`author:${authorId}`, async () => {
+    const again = Store.authors.find((a) => a.id === authorId);
+    if (again) return again;
+    const snap = await getDoc(doc(db, "authors", authorId)).catch(() => null);
+    if (!snap?.exists()) return null;
+    const au = { id: snap.id, ...snap.data() };
+    Store.authors = [...Store.authors, au];
+    rebuildVerifiedEmails();
+    return au;
+  });
 }
 
 export async function ensureAllAuthors() {
   if (Store.authorsLoaded) return Store.authors;
-  const snap = await getDocs(collection(db, "authors")).catch(() => ({ docs: [] }));
-  Store.authors = snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
-  Store.authorsLoaded = true;
-  rebuildVerifiedEmails();
-  return Store.authors;
+  return runOncePerKey("all_authors", async () => {
+    const snap = await getDocs(collection(db, "authors")).catch(() => ({ docs: [] }));
+    Store.authors = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+    Store.authorsLoaded = true;
+    rebuildVerifiedEmails();
+    return Store.authors;
+  });
 }
 
 export async function ensureAccessories() {
   if (Store.accessoriesLoaded) return Store.accessories;
-  const snap = await getDocs(collection(db, "accessories")).catch(() => ({ docs: [] }));
-  Store.accessories = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.active !== false);
-  Store.accessoriesLoaded = true;
-  return Store.accessories;
+  return runOncePerKey("all_accessories", async () => {
+    const snap = await getDocs(collection(db, "accessories")).catch(() => ({ docs: [] }));
+    Store.accessories = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.active !== false);
+    Store.accessoriesLoaded = true;
+    return Store.accessories;
+  });
 }
 
 export async function ensureBundles() {
   if (Store.bundlesLoaded) return Store.bundles;
-  const snap = await getDocs(collection(db, "bundles")).catch(() => ({ docs: [] }));
-  Store.bundles = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((b) => b.active !== false);
-  Store.bundlesLoaded = true;
-  return Store.bundles;
+  return runOncePerKey("all_bundles", async () => {
+    const snap = await getDocs(collection(db, "bundles")).catch(() => ({ docs: [] }));
+    Store.bundles = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((b) => b.active !== false);
+    Store.bundlesLoaded = true;
+    return Store.bundles;
+  });
 }
 
 export async function ensureEvents() {
   if (Store.eventsLoaded) return Store.events;
-  const snap = await getDocs(collection(db, "events")).catch(() => ({ docs: [] }));
-  Store.events = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.active !== false);
-  Store.eventsLoaded = true;
-  return Store.events;
+  return runOncePerKey("all_events", async () => {
+    const snap = await getDocs(collection(db, "events")).catch(() => ({ docs: [] }));
+    Store.events = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.active !== false);
+    Store.eventsLoaded = true;
+    return Store.events;
+  });
 }
 
 export async function ensureDistributors() {
   if (Store.distributorsLoaded) return Store.distributors;
-  const snap = await getDocs(collection(db, "distribution_points")).catch(() => ({ docs: [] }));
-  Store.distributors = snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((d) => d.active !== false)
-    .sort((a, b) => (a.country || "").localeCompare(b.country || "", "ar"));
-  Store.distributorsLoaded = true;
-  return Store.distributors;
+  return runOncePerKey("all_distributors", async () => {
+    const snap = await getDocs(collection(db, "distribution_points")).catch(() => ({ docs: [] }));
+    Store.distributors = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((d) => d.active !== false)
+      .sort((a, b) => (a.country || "").localeCompare(b.country || "", "ar"));
+    Store.distributorsLoaded = true;
+    return Store.distributors;
+  });
 }
 
 export async function ensurePaymentMethods() {
   if (Store.paymentMethodsLoaded) return Store.paymentMethods;
-  const snap = await getDocs(collection(db, "payment_methods")).catch(() => ({ docs: [] }));
-  Store.paymentMethods = snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((m) => m.active !== false)
-    .sort((a, b) => Number(a.order ?? 99) - Number(b.order ?? 99));
-  Store.paymentMethodsLoaded = true;
-  return Store.paymentMethods;
+  return runOncePerKey("all_payment_methods", async () => {
+    const snap = await getDocs(collection(db, "payment_methods")).catch(() => ({ docs: [] }));
+    Store.paymentMethods = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((m) => m.active !== false)
+      .sort((a, b) => Number(a.order ?? 99) - Number(b.order ?? 99));
+    Store.paymentMethodsLoaded = true;
+    return Store.paymentMethods;
+  });
 }
 
 /**
@@ -437,7 +496,7 @@ export function getAutoCouponFor(scopeList = ["all"]) {
 }
 
 /* ============================================================================
- * تطبيق الهوية والألوان والزجاجية من استوديو المطور لحظياً
+ * تطبيق الهوية والألوان والهالات والزجاجية من استوديو المطور لحظياً
  * ========================================================================== */
 
 function hexToRgba(hex, alpha) {
@@ -459,6 +518,12 @@ export function applyDynamicBranding() {
   root.style.setProperty("--brand-600", dark);
   root.style.setProperty("--brand-soft", hexToRgba(primary, 0.1));
   root.style.setProperty("--brand-glow", hexToRgba(primary, 0.28));
+  root.style.setProperty("--brand-surface", hexToRgba(primary, 0.055));
+  root.style.setProperty("--brand-border", hexToRgba(primary, 0.22));
+  root.style.setProperty("--brand-halo", hexToRgba(primary, 0.24));
+  root.style.setProperty("--brand-halo-strong", hexToRgba(primary, 0.38));
+  root.style.setProperty("--aether-wave-1", hexToRgba(primary, 0.11));
+  root.style.setProperty("--aether-wave-3", hexToRgba(dark, 0.08));
   root.style.setProperty("--glass-blur", `${Number(b.glassBlurPx ?? 22)}px`);
   root.style.setProperty("--glass-opacity", String(Number(b.glassOpacity ?? 0.78)));
   root.style.setProperty("--motif-opacity", String(Number(b.motifOpacity ?? 0.055)));
@@ -472,10 +537,12 @@ export function applyDynamicBranding() {
 }
 
 /* ============================================================================
- * جلسة المستخدم، السلة السحابية، المفضلة، وتنبيهات التوفر
+ * جلسة المستخدم، السلة السحابية، المفضلة، وتنبيهات التوفر (محمية من التكرار)
  * ========================================================================== */
 
 export async function syncUserSession(firebaseUser) {
+  const mySeq = ++sessionSyncSeq;
+
   Store.user = firebaseUser || null;
   Store.userProfile = null;
   Store.subscription = null;
@@ -498,6 +565,8 @@ export async function syncUserSession(firebaseUser) {
     getDocs(collection(db, "users", firebaseUser.uid, "cart")).catch(() => ({ docs: [] }))
   ]);
 
+  if (mySeq !== sessionSyncSeq) return;
+
   if (!userSnap?.exists()) {
     const profile = {
       uid: firebaseUser.uid,
@@ -510,6 +579,7 @@ export async function syncUserSession(firebaseUser) {
       updatedAt: serverTimestamp()
     };
     await setDoc(userRef, profile, { merge: true }).catch(() => {});
+    if (mySeq !== sessionSyncSeq) return;
     Store.userProfile = profile;
   } else {
     Store.userProfile = userSnap.data();
@@ -521,11 +591,13 @@ export async function syncUserSession(firebaseUser) {
   if (subSnap?.exists()) Store.subscription = subSnap.data();
 
   await ensureAllAuthors();
+  if (mySeq !== sessionSyncSeq) return;
+
   Store.linkedAuthor = Store.authors.find(
     (a) => (a.linkedEmail || "").toLowerCase().trim() === email
   ) || null;
 
-  // دمج سلة الزائر مع السلة السحابية
+  // دمج سلة الزائر مع السلة السحابية بأمان
   const guestItems = readLocalCart();
   const cloudMap = new Map();
   cloudCartSnap.docs.forEach((d) => cloudMap.set(d.id, { cartKey: d.id, ...d.data() }));
@@ -542,7 +614,10 @@ export async function syncUserSession(firebaseUser) {
     }, { merge: true }).catch(() => {});
   }
 
-  if (guestItems.length > 0) localStorage.removeItem(LOCAL_CART_KEY);
+  if (mySeq !== sessionSyncSeq) return;
+  if (guestItems.length > 0) {
+    try { localStorage.removeItem(LOCAL_CART_KEY); } catch (_) {}
+  }
   Store.cart = Array.from(cloudMap.values());
   notifyStore();
 }
@@ -551,77 +626,116 @@ function readLocalCart() {
   try { return JSON.parse(localStorage.getItem(LOCAL_CART_KEY) || "[]"); } catch { return []; }
 }
 function loadGuestCart() { Store.cart = readLocalCart(); }
-function saveGuestCart() { localStorage.setItem(LOCAL_CART_KEY, JSON.stringify(Store.cart)); }
+function saveGuestCart() {
+  try { localStorage.setItem(LOCAL_CART_KEY, JSON.stringify(Store.cart)); } catch (_) {}
+}
 
 export async function addToCart(item) {
-  const cartKey = `${item.type}_${item.id}`;
-  const existing = Store.cart.find((c) => c.cartKey === cartKey);
-  const entry = existing
-    ? { ...existing, qty: Number(existing.qty || 1) + Number(item.qty || 1) }
-    : {
-        cartKey,
-        id: item.id,
-        type: item.type || "book",
-        title: item.title,
-        unitPrice: Number(item.unitPrice || 0),
-        image: item.image || "",
-        qty: Number(item.qty || 1)
-      };
+  const cartKey = `${item.type || "book"}_${item.id}`;
+  const lockKey = `cart:${cartKey}`;
+  if (pendingOps.has(lockKey)) return { busy: true };
 
-  Store.cart = existing
-    ? Store.cart.map((c) => (c.cartKey === cartKey ? entry : c))
-    : [...Store.cart, entry];
+  pendingOps.add(lockKey);
+  try {
+    const existing = Store.cart.find((c) => c.cartKey === cartKey);
+    const entry = existing
+      ? { ...existing, qty: Number(existing.qty || 1) + Number(item.qty || 1) }
+      : {
+          cartKey,
+          id: item.id,
+          type: item.type || "book",
+          title: item.title,
+          unitPrice: Number(item.unitPrice || 0),
+          image: item.image || "",
+          qty: Number(item.qty || 1)
+        };
 
-  if (Store.user) {
-    await setDoc(doc(db, "users", Store.user.uid, "cart", cartKey), {
-      ...entry,
-      updatedAt: serverTimestamp()
-    }, { merge: true }).catch(() => {});
-  } else {
-    saveGuestCart();
+    Store.cart = existing
+      ? Store.cart.map((c) => (c.cartKey === cartKey ? entry : c))
+      : [...Store.cart, entry];
+
+    if (Store.user) {
+      await setDoc(doc(db, "users", Store.user.uid, "cart", cartKey), {
+        ...entry,
+        updatedAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
+    } else {
+      saveGuestCart();
+    }
+    notifyStore();
+    return { added: true, entry };
+  } finally {
+    pendingOps.delete(lockKey);
   }
-  notifyStore();
 }
 
 export async function updateCartQty(cartKey, delta) {
+  const lockKey = `cart:${cartKey}`;
+  if (pendingOps.has(lockKey)) return { busy: true };
+
   const target = Store.cart.find((c) => c.cartKey === cartKey);
-  if (!target) return;
+  if (!target) return { missing: true };
+
   const nextQty = Number(target.qty || 1) + delta;
   if (nextQty <= 0) return await removeFromCart(cartKey);
 
-  const updated = { ...target, qty: nextQty };
-  Store.cart = Store.cart.map((c) => (c.cartKey === cartKey ? updated : c));
+  pendingOps.add(lockKey);
+  try {
+    const updated = { ...target, qty: nextQty };
+    Store.cart = Store.cart.map((c) => (c.cartKey === cartKey ? updated : c));
 
-  if (Store.user) {
-    await setDoc(doc(db, "users", Store.user.uid, "cart", cartKey), {
-      ...updated,
-      updatedAt: serverTimestamp()
-    }, { merge: true }).catch(() => {});
-  } else {
-    saveGuestCart();
+    if (Store.user) {
+      await setDoc(doc(db, "users", Store.user.uid, "cart", cartKey), {
+        ...updated,
+        updatedAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
+    } else {
+      saveGuestCart();
+    }
+    notifyStore();
+    return { updated: true, qty: nextQty };
+  } finally {
+    pendingOps.delete(lockKey);
   }
-  notifyStore();
 }
 
 export async function removeFromCart(cartKey) {
-  Store.cart = Store.cart.filter((c) => c.cartKey !== cartKey);
-  if (Store.user) {
-    await deleteDoc(doc(db, "users", Store.user.uid, "cart", cartKey)).catch(() => {});
-  } else {
-    saveGuestCart();
+  const lockKey = `cart:${cartKey}`;
+  if (pendingOps.has(lockKey)) return { busy: true };
+
+  pendingOps.add(lockKey);
+  try {
+    Store.cart = Store.cart.filter((c) => c.cartKey !== cartKey);
+    if (Store.user) {
+      await deleteDoc(doc(db, "users", Store.user.uid, "cart", cartKey)).catch(() => {});
+    } else {
+      saveGuestCart();
+    }
+    notifyStore();
+    return { removed: true };
+  } finally {
+    pendingOps.delete(lockKey);
   }
-  notifyStore();
 }
 
 export async function clearCart() {
-  const keys = Store.cart.map((c) => c.cartKey);
-  Store.cart = [];
-  if (Store.user) {
-    await Promise.all(keys.map((k) => deleteDoc(doc(db, "users", Store.user.uid, "cart", k)).catch(() => {})));
-  } else {
-    localStorage.removeItem(LOCAL_CART_KEY);
+  const lockKey = "cart:clear_all";
+  if (pendingOps.has(lockKey)) return { busy: true };
+
+  pendingOps.add(lockKey);
+  try {
+    const keys = Store.cart.map((c) => c.cartKey);
+    Store.cart = [];
+    if (Store.user) {
+      await Promise.all(keys.map((k) => deleteDoc(doc(db, "users", Store.user.uid, "cart", k)).catch(() => {})));
+    } else {
+      try { localStorage.removeItem(LOCAL_CART_KEY); } catch (_) {}
+    }
+    notifyStore();
+    return { cleared: true };
+  } finally {
+    pendingOps.delete(lockKey);
   }
-  notifyStore();
 }
 
 export function getCartTotalCount() {
@@ -630,48 +744,80 @@ export function getCartTotalCount() {
 
 export async function toggleFavoriteBook(bookId) {
   if (!Store.user) return { requiresLogin: true };
-  const isFav = Store.favorites.has(bookId);
-  if (isFav) {
-    Store.favorites.delete(bookId);
-    await updateDoc(doc(db, "users", Store.user.uid), { favorites: arrayRemove(bookId) }).catch(() => {});
-    await updateDoc(doc(db, "books", bookId), { favoritesCount: increment(-1) }).catch(() => {});
-  } else {
-    Store.favorites.add(bookId);
-    await updateDoc(doc(db, "users", Store.user.uid), { favorites: arrayUnion(bookId) }).catch(() => {});
-    await updateDoc(doc(db, "books", bookId), { favoritesCount: increment(1) }).catch(() => {});
+  const lockKey = `fav:${bookId}`;
+  if (pendingOps.has(lockKey)) return { busy: true, added: Store.favorites.has(bookId) };
+
+  pendingOps.add(lockKey);
+  try {
+    const isFav = Store.favorites.has(bookId);
+    if (isFav) {
+      Store.favorites.delete(bookId);
+      await Promise.all([
+        updateDoc(doc(db, "users", Store.user.uid), { favorites: arrayRemove(bookId) }).catch(() => {}),
+        updateDoc(doc(db, "books", bookId), { favoritesCount: increment(-1) }).catch(() => {})
+      ]);
+    } else {
+      Store.favorites.add(bookId);
+      await Promise.all([
+        updateDoc(doc(db, "users", Store.user.uid), { favorites: arrayUnion(bookId) }).catch(() => {}),
+        updateDoc(doc(db, "books", bookId), { favoritesCount: increment(1) }).catch(() => {})
+      ]);
+    }
+    notifyStore();
+    return { added: !isFav };
+  } finally {
+    pendingOps.delete(lockKey);
   }
-  notifyStore();
-  return { added: !isFav };
 }
 
 export async function toggleFollowAuthor(authorId) {
   if (!Store.user) return { requiresLogin: true };
-  const isFollowing = Store.followedAuthors.has(authorId);
-  if (isFollowing) {
-    Store.followedAuthors.delete(authorId);
-    await updateDoc(doc(db, "users", Store.user.uid), { followedAuthors: arrayRemove(authorId) }).catch(() => {});
-    await updateDoc(doc(db, "authors", authorId), { followersCount: increment(-1) }).catch(() => {});
-  } else {
-    Store.followedAuthors.add(authorId);
-    await updateDoc(doc(db, "users", Store.user.uid), { followedAuthors: arrayUnion(authorId) }).catch(() => {});
-    await updateDoc(doc(db, "authors", authorId), { followersCount: increment(1) }).catch(() => {});
+  const lockKey = `follow:${authorId}`;
+  if (pendingOps.has(lockKey)) return { busy: true, following: Store.followedAuthors.has(authorId) };
+
+  pendingOps.add(lockKey);
+  try {
+    const isFollowing = Store.followedAuthors.has(authorId);
+    if (isFollowing) {
+      Store.followedAuthors.delete(authorId);
+      await Promise.all([
+        updateDoc(doc(db, "users", Store.user.uid), { followedAuthors: arrayRemove(authorId) }).catch(() => {}),
+        updateDoc(doc(db, "authors", authorId), { followersCount: increment(-1) }).catch(() => {})
+      ]);
+    } else {
+      Store.followedAuthors.add(authorId);
+      await Promise.all([
+        updateDoc(doc(db, "users", Store.user.uid), { followedAuthors: arrayUnion(authorId) }).catch(() => {}),
+        updateDoc(doc(db, "authors", authorId), { followersCount: increment(1) }).catch(() => {})
+      ]);
+    }
+    notifyStore();
+    return { following: !isFollowing };
+  } finally {
+    pendingOps.delete(lockKey);
   }
-  notifyStore();
-  return { following: !isFollowing };
 }
 
 export async function registerStockAlert(book) {
   if (!Store.user) return { requiresLogin: true };
-  const alertId = `${book.id}_${Store.user.uid}`;
-  await setDoc(doc(db, "stock_alerts", alertId), {
-    bookId: book.id,
-    bookTitle: book.title,
-    userId: Store.user.uid,
-    userEmail: (Store.user.email || "").toLowerCase(),
-    userName: Store.user.displayName || "قارئ",
-    createdAt: serverTimestamp()
-  }, { merge: true });
-  return { saved: true };
+  const lockKey = `alert:${book.id}`;
+  if (pendingOps.has(lockKey)) return { busy: true };
+
+  pendingOps.add(lockKey);
+  try {
+    const alertId = `${book.id}_${Store.user.uid}`;
+    await setDoc(doc(db, "stock_alerts", alertId), {
+      bookId: book.id,
+      bookTitle: book.title,
+      userId: Store.user.uid,
+      userEmail: (Store.user.email || "").toLowerCase(),
+      userName: Store.user.displayName || "قارئ",
+      createdAt: serverTimestamp()
+    }, { merge: true });
+    return { saved: true };
+  } finally {
+    pendingOps.delete(lockKey);
+  }
 }
 
 export function recordInterestSignal(book) {
