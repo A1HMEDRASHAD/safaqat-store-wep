@@ -42,7 +42,11 @@ import {
   normalizeWhatsAppNumber,
   printInvoiceDocument,
   verifiedBadgeHtml,
-  updateSeoMeta
+  updateSeoMeta,
+  runButtonAction,
+  triggerActionBurst,
+  buildOfficialPdfTemplate,
+  getSocialMeta
 } from "../core/ui.js";
 
 const ORDER_STEPS = [
@@ -54,13 +58,22 @@ const ORDER_STEPS = [
 ];
 
 const ORDER_STATUS_META = {
-  pending_whatsapp: { label: "بانتظار تأكيدك على واتساب", cls: "badge-warning", idx: 0 },
-  confirmed: { label: "اتأكّد طلبك", cls: "badge-info", idx: 1 },
-  preparing: { label: "بنجهّز ونغلّف كتبك", cls: "badge-brand", idx: 2 },
-  shipped: { label: "خرج مع المندوب للتوصيل", cls: "badge-info", idx: 3 },
-  delivered: { label: "اتسلّم بالسلامة!", cls: "badge-success", idx: 4 },
-  cancelled: { label: "ملغي", cls: "badge-danger", idx: -1 }
+  pending_whatsapp: { label: "بانتظار تأكيدك على واتساب", cls: "badge-warning", icon: "message-circle", idx: 0 },
+  confirmed: { label: "تم تأكيد طلبك", cls: "badge-info", icon: "check-circle-2", idx: 1 },
+  preparing: { label: "جاري تجهيز وتغليف كتبك", cls: "badge-brand", icon: "package", idx: 2 },
+  shipped: { label: "خرج مع المندوب للتوصيل", cls: "badge-info", icon: "truck", idx: 3 },
+  delivered: { label: "تم التسليم بالسلامة", cls: "badge-success", icon: "home", idx: 4 },
+  cancelled: { label: "ملغي", cls: "badge-danger", icon: "x-circle", idx: -1 }
 };
+
+const PAYMENT_MODE_LABELS = {
+  whatsapp_cod: "الدفع عند الاستلام (تأكيد واتساب)",
+  cod: "الدفع عند الاستلام",
+  bank_transfer: "تحويل بنكي",
+  online: "دفع إلكتروني"
+};
+
+const MAX_AUTHOR_IMAGE_BYTES = 8 * 1024 * 1024;
 
 let hubState = {
   tab: "cart", // cart | orders | favorites | author | support | settings
@@ -71,6 +84,7 @@ let hubState = {
 };
 
 let unsubOrders = null;
+let trackedHubUid = null;
 
 export function cleanup() {
   if (typeof unsubOrders === "function") {
@@ -81,6 +95,16 @@ export function cleanup() {
 
 export async function render(container, ctx) {
   cleanup();
+
+  const currentUid = Store.user?.uid || null;
+  if (trackedHubUid !== currentUid) {
+    trackedHubUid = currentUid;
+    hubState.orders = [];
+    hubState.tickets = [];
+    hubState.mySnippets = [];
+    hubState.manualCoupon = null;
+  }
+
   if (ctx.initialTab) hubState.tab = ctx.initialTab;
   if (hubState.tab === "author" && !Store.linkedAuthor) hubState.tab = "cart";
 
@@ -90,17 +114,29 @@ export async function render(container, ctx) {
   });
 
   if (Store.user) {
-    // متابعة لحظية لحالة الطلبات (تتغير فوراً عند أي إجراء من لوحة التحكم)
+    // متابعة لحظية لحالة الطلبات وتحديث عدّاد التبويب دائماً حتى من التبويبات الأخرى
     const qOrd = query(collection(db, "orders"), where("userId", "==", Store.user.uid));
-    unsubOrders = onSnapshot(qOrd, (snap) => {
-      hubState.orders = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-      if (hubState.tab === "orders") renderHub(container, ctx);
-    }, () => {});
+    unsubOrders = onSnapshot(
+      qOrd,
+      (snap) => {
+        if (!container.isConnected || ctx.isStale?.()) return;
+        hubState.orders = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+        const ordersCountEl = container.querySelector("#hub-orders-tab-count");
+        if (ordersCountEl) ordersCountEl.textContent = String(hubState.orders.length);
+
+        if (hubState.tab === "orders") {
+          renderHub(container, ctx);
+        }
+      },
+      () => {}
+    );
 
     if (hubState.tab === "support") await loadTickets();
     if (hubState.tab === "author" && Store.linkedAuthor) await loadMySnippets();
+    if (ctx.isStale?.()) return;
   }
 
   renderHub(container, ctx);
@@ -108,7 +144,9 @@ export async function render(container, ctx) {
 
 async function loadTickets() {
   if (!Store.user) return;
-  const snap = await getDocs(query(collection(db, "support_tickets"), where("userId", "==", Store.user.uid))).catch(() => ({ docs: [] }));
+  const snap = await getDocs(
+    query(collection(db, "support_tickets"), where("userId", "==", Store.user.uid))
+  ).catch(() => ({ docs: [] }));
   hubState.tickets = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => (b.updatedAt?.seconds || b.createdAt?.seconds || 0) - (a.updatedAt?.seconds || a.createdAt?.seconds || 0));
@@ -116,7 +154,9 @@ async function loadTickets() {
 
 async function loadMySnippets() {
   if (!Store.linkedAuthor) return;
-  const snap = await getDocs(query(collection(db, "author_snippets"), where("authorId", "==", Store.linkedAuthor.id))).catch(() => ({ docs: [] }));
+  const snap = await getDocs(
+    query(collection(db, "author_snippets"), where("authorId", "==", Store.linkedAuthor.id))
+  ).catch(() => ({ docs: [] }));
   hubState.mySnippets = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
@@ -127,7 +167,10 @@ function getEffectiveCartCoupon() {
 }
 
 function calculateCartTotals(coupon) {
-  const subtotal = Store.cart.reduce((s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 1), 0);
+  const subtotal = Store.cart.reduce(
+    (s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 1),
+    0
+  );
   if (!coupon) return { subtotal, discount: 0, total: subtotal };
   if (Number(coupon.minOrder || 0) > 0 && subtotal < Number(coupon.minOrder)) {
     return { subtotal, discount: 0, total: subtotal, minNotMet: true };
@@ -142,9 +185,10 @@ function calculateCartTotals(coupon) {
   }
   if (eligible <= 0) return { subtotal, discount: 0, total: subtotal, noMatchingBook: true };
 
-  let discount = coupon.type === "percent"
-    ? (eligible * Number(coupon.value || 0)) / 100
-    : Math.min(eligible, Number(coupon.value || 0));
+  let discount =
+    coupon.type === "percent"
+      ? (eligible * Number(coupon.value || 0)) / 100
+      : Math.min(eligible, Number(coupon.value || 0));
   discount = Number(Math.min(eligible, discount).toFixed(2));
   return { subtotal, discount, total: Math.max(0, Number((subtotal - discount).toFixed(2))) };
 }
@@ -155,25 +199,26 @@ function renderHub(container, ctx) {
   const cartCount = Store.cart.reduce((s, i) => s + Number(i.qty || 1), 0);
 
   container.innerHTML = `
-    <!-- بطاقة الحساب العلوية (بإطار متحرك خاص للمشتركين VIP) -->
+    <!-- بطاقة الحساب العلوية المنظمة -->
     <section class="glass-card section-card ${vip ? "vip-shimmer-card" : ""}">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:14px;">
-          <div style="position:relative;">
+        <div style="display:flex;align-items:center;gap:14px;min-width:0;">
+          <div style="position:relative;flex-shrink:0;">
             ${user?.photoURL
-              ? `<img src="${escapeHtml(user.photoURL)}" style="width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #fff;" alt="" />`
-              : `<div style="width:58px;height:58px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="user-round"></i></div>`
+              ? `<img src="${escapeHtml(user.photoURL)}" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:var(--shadow-sm);" alt="" />`
+              : `<div style="width:60px;height:60px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="user-round" style="width:26px;height:26px;"></i></div>`
             }
             ${vip ? `<span class="vip-ring"></span>` : ""}
           </div>
-          <div>
+          <div style="min-width:0;">
             <h1 style="font-size:1.25rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span>${user ? escapeHtml(user.displayName || "صديق صفقات") : "أهلاً بك في صفقات!"}</span>
+              <span>${user ? escapeHtml(user.displayName || "صديق صفقات") : "أهلاً بك في صفقات"}</span>
               ${Store.linkedAuthor ? verifiedBadgeHtml("مؤلف موثّق") : ""}
-              ${vip ? `<span class="badge badge-vip"><i data-lucide="crown" style="width:12px;height:12px;"></i> مشترك مميز</span>` : ""}
+              ${vip ? `<span class="badge badge-vip"><i data-lucide="crown" style="width:12px;height:12px;"></i><span>مشترك مميز</span></span>` : ""}
             </h1>
-            <small class="text-muted ltr-text">
-              ${user ? escapeHtml(user.email) : "سجّل دخولك عشان تحفظ سلتك وطلباتك ومفضلتك على كل أجهزتك"}
+            <small class="text-muted ${user ? "ltr-text" : ""}" style="display:inline-flex;align-items:center;gap:5px;margin-top:2px;">
+              <i data-lucide="${user ? "mail" : "shield-check"}" style="width:13px;height:13px;color:var(--brand-500);"></i>
+              <span>${user ? escapeHtml(user.email) : "سجّل دخولك عشان تحفظ سلتك وطلباتك ومفضلتك على كل أجهزتك"}</span>
             </small>
           </div>
         </div>
@@ -181,43 +226,52 @@ function renderHub(container, ctx) {
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${Store.settings.siteSubscriptionSalesEnabled !== false ? `
             <button type="button" id="btn-hub-upgrade" class="btn ${vip ? "btn-ghost" : "btn-primary"} btn-sm">
-              <i data-lucide="crown"></i><span>${vip ? "رقّي اشتراكك" : "اشترك الآن"}</span>
+              <i data-lucide="crown"></i>
+              <span>${vip ? "إدارة اشتراكك" : "باقات الاشتراك"}</span>
             </button>
           ` : ""}
           ${user ? `
             <button type="button" id="btn-hub-logout" class="btn btn-ghost btn-sm">
-              <i data-lucide="log-out"></i><span>خروج</span>
+              <i data-lucide="log-out"></i>
+              <span>خروج</span>
             </button>
           ` : `
             <button type="button" id="btn-hub-login" class="btn btn-primary">
-              <i data-lucide="log-in"></i><span>دخول عبر Google</span>
+              <i data-lucide="log-in"></i>
+              <span>دخول عبر Google</span>
             </button>
           `}
         </div>
       </div>
     </section>
 
-    <!-- تبويبات أفقية متحركة يمين/يسار -->
-    <div class="pills-strip">
-      <button type="button" class="pill-btn ${hubState.tab === "cart" ? "active" : ""}" data-hub-tab="cart">
-        <i data-lucide="shopping-bag"></i><span>السلة (${cartCount})</span>
+    <!-- تبويبات الحساب الأفقية -->
+    <div class="pills-strip" role="tablist" aria-label="أقسام الحساب">
+      <button type="button" class="pill-btn ${hubState.tab === "cart" ? "active" : ""}" data-hub-tab="cart" role="tab">
+        <i data-lucide="shopping-bag"></i>
+        <span>السلة (<span class="tabular-nums">${cartCount}</span>)</span>
       </button>
-      <button type="button" class="pill-btn ${hubState.tab === "orders" ? "active" : ""}" data-hub-tab="orders">
-        <i data-lucide="receipt"></i><span>طلباتي (${hubState.orders.length})</span>
+      <button type="button" class="pill-btn ${hubState.tab === "orders" ? "active" : ""}" data-hub-tab="orders" role="tab">
+        <i data-lucide="receipt"></i>
+        <span>طلباتي (<span id="hub-orders-tab-count" class="tabular-nums">${hubState.orders.length}</span>)</span>
       </button>
-      <button type="button" class="pill-btn ${hubState.tab === "favorites" ? "active" : ""}" data-hub-tab="favorites">
-        <i data-lucide="heart"></i><span>المفضلة</span>
+      <button type="button" class="pill-btn ${hubState.tab === "favorites" ? "active" : ""}" data-hub-tab="favorites" role="tab">
+        <i data-lucide="heart"></i>
+        <span>المفضلة</span>
       </button>
       ${Store.linkedAuthor ? `
-        <button type="button" class="pill-btn ${hubState.tab === "author" ? "active" : ""}" data-hub-tab="author">
-          <i data-lucide="feather"></i><span>لوحة المؤلف</span>
+        <button type="button" class="pill-btn ${hubState.tab === "author" ? "active" : ""}" data-hub-tab="author" role="tab">
+          <i data-lucide="feather"></i>
+          <span>لوحة المؤلف</span>
         </button>
       ` : ""}
-      <button type="button" class="pill-btn ${hubState.tab === "support" ? "active" : ""}" data-hub-tab="support">
-        <i data-lucide="life-buoy"></i><span>الدعم</span>
+      <button type="button" class="pill-btn ${hubState.tab === "support" ? "active" : ""}" data-hub-tab="support" role="tab">
+        <i data-lucide="life-buoy"></i>
+        <span>الدعم</span>
       </button>
-      <button type="button" class="pill-btn ${hubState.tab === "settings" ? "active" : ""}" data-hub-tab="settings">
-        <i data-lucide="settings"></i><span>الإعدادات</span>
+      <button type="button" class="pill-btn ${hubState.tab === "settings" ? "active" : ""}" data-hub-tab="settings" role="tab">
+        <i data-lucide="settings"></i>
+        <span>الإعدادات</span>
       </button>
     </div>
 
@@ -242,21 +296,44 @@ function renderHub(container, ctx) {
 
   container.querySelector("#btn-hub-upgrade")?.addEventListener("click", () => ctx.navigate("subscriptions"));
 
-  container.querySelector("#btn-hub-login")?.addEventListener("click", async () => {
-    try {
-      await loginWithGoogle();
-      showToast("نورتنا! تم تسجيل الدخول بنجاح.", "success");
-    } catch (err) {
-      showToast(err?.message || "تعذر الدخول حالياً.", "danger");
-    }
-  });
+  const loginBtn = container.querySelector("#btn-hub-login");
+  loginBtn?.addEventListener("click", () =>
+    runButtonAction(
+      loginBtn,
+      async () => {
+        try {
+          await loginWithGoogle();
+          showToast("أهلاً بك! تم تسجيل الدخول بنجاح.", "success");
+          return true;
+        } catch (err) {
+          showToast(err?.message || "تعذر الدخول حالياً.", "danger");
+          return false;
+        }
+      },
+      { loadingText: "جاري الدخول...", doneText: "تم الدخول", restoreAfter: false }
+    )
+  );
 
-  container.querySelector("#btn-hub-logout")?.addEventListener("click", async () => {
-    const ok = await confirmAction({ title: "تسجيل الخروج", message: "متأكد عايز تسجّل خروج من حسابك؟" });
+  const logoutBtn = container.querySelector("#btn-hub-logout");
+  logoutBtn?.addEventListener("click", async () => {
+    const ok = await confirmAction({
+      title: "تسجيل الخروج",
+      message: "هل أنت متأكد من تسجيل الخروج من حسابك؟",
+      confirmText: "نعم، خروج",
+      icon: "log-out"
+    });
     if (!ok) return;
-    hubState.manualCoupon = null;
-    await logoutUser();
-    showToast("تم تسجيل الخروج.", "info");
+
+    runButtonAction(
+      logoutBtn,
+      async () => {
+        hubState.manualCoupon = null;
+        await logoutUser();
+        showToast("تم تسجيل الخروج.", "info");
+        return true;
+      },
+      { loadingText: "جاري الخروج...", doneText: "تم", burst: false, restoreAfter: false }
+    );
   });
 
   if (hubState.tab === "cart") bindCartEvents(container, ctx);
@@ -278,10 +355,13 @@ function renderCartTab() {
   if (Store.cart.length === 0) {
     return `
       <section class="glass-card empty-state">
-        <i data-lucide="shopping-bag"></i>
-        <h3>سلتك فاضية دلوقتي!</h3>
-        <p style="margin:6px 0 16px;">خد لك لفة في أحدث الروايات والباكجات وضيف اللي يعجبك هنا.</p>
-        <button type="button" class="btn btn-primary" id="btn-empty-go-cat">لفّ في المكتبة</button>
+        <i data-lucide="shopping-bag" class="icon-float"></i>
+        <h3>سلتك فارغة حالياً</h3>
+        <p style="margin:6px 0 16px;">تصفح أحدث الروايات والكتب والباكجات وأضف ما يعجبك هنا.</p>
+        <button type="button" class="btn btn-primary" id="btn-empty-go-cat">
+          <i data-lucide="book-open"></i>
+          <span>لفّ في المكتبة</span>
+        </button>
       </section>
     `;
   }
@@ -294,76 +374,105 @@ function renderCartTab() {
     <div class="two-col-grid">
       <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:10px;">
         <div class="section-header" style="margin-bottom:4px;">
-          <h2 class="section-title"><i data-lucide="shopping-bag"></i><span>محتويات السلة</span></h2>
+          <h2 class="section-title">
+            <i data-lucide="shopping-bag"></i>
+            <span>محتويات السلة (${Store.cart.length})</span>
+          </h2>
           <button type="button" class="btn btn-danger btn-sm" id="btn-clear-cart">
-            <i data-lucide="trash-2"></i><span>تفريغ</span>
+            <i data-lucide="trash-2"></i>
+            <span>تفريغ السلة</span>
           </button>
         </div>
 
-        ${Store.cart.map((it) => `
-          <div style="display:flex;align-items:center;gap:11px;padding:10px;border-radius:var(--radius-md);background:rgba(255,255,255,0.82);border:1px solid var(--glass-border);">
-            ${it.image
-              ? `<img src="${escapeHtml(it.image)}" style="width:50px;height:66px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" />`
-              : `<div style="width:50px;height:66px;border-radius:10px;background:var(--bg-paper-alt);display:flex;align-items:center;justify-content:center;color:var(--brand-500);"><i data-lucide="book"></i></div>`
-            }
-            <div style="flex:1;min-width:0;">
-              <strong style="display:block;font-size:0.93rem;">${escapeHtml(it.title)}</strong>
-              <span class="price-tag">${formatCurrency(it.unitPrice, currency)}</span>
+        ${Store.cart.map((it) => {
+          const lineTotal = Number(it.unitPrice || 0) * Number(it.qty || 1);
+          return `
+            <div style="display:flex;align-items:center;gap:12px;padding:11px;border-radius:var(--radius-md);background:rgba(255,255,255,0.88);border:1px solid var(--glass-border);">
+              ${it.image
+                ? `<img src="${escapeHtml(it.image)}" style="width:52px;height:70px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" />`
+                : `<div style="width:52px;height:70px;border-radius:10px;background:var(--bg-paper-alt);display:flex;align-items:center;justify-content:center;color:var(--brand-500);flex-shrink:0;"><i data-lucide="book"></i></div>`
+              }
+              <div style="flex:1;min-width:0;">
+                <strong style="display:block;font-size:0.93rem;line-height:1.4;">${escapeHtml(it.title)}</strong>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;">
+                  <span class="price-tag">${formatCurrency(it.unitPrice, currency)}</span>
+                  ${Number(it.qty || 1) > 1 ? `<small class="text-muted tabular-nums">المجموع: ${formatCurrency(lineTotal, currency)}</small>` : ""}
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <button type="button" class="icon-only-btn" data-qty-d="-1" data-ck="${escapeHtml(it.cartKey)}" aria-label="إنقاص الكمية">
+                  <i data-lucide="minus"></i>
+                </button>
+                <strong class="tabular-nums" style="min-width:24px;text-align:center;">${it.qty || 1}</strong>
+                <button type="button" class="icon-only-btn" data-qty-d="1" data-ck="${escapeHtml(it.cartKey)}" aria-label="زيادة الكمية">
+                  <i data-lucide="plus"></i>
+                </button>
+                <button type="button" class="icon-only-btn" style="color:var(--danger);" data-rm-ck="${escapeHtml(it.cartKey)}" aria-label="حذف من السلة" title="حذف">
+                  <i data-lucide="trash-2"></i>
+                </button>
+              </div>
             </div>
-            <div style="display:flex;align-items:center;gap:5px;">
-              <button type="button" class="icon-only-btn" data-qty-d="-1" data-ck="${escapeHtml(it.cartKey)}" aria-label="إنقاص"><i data-lucide="minus"></i></button>
-              <strong style="min-width:22px;text-align:center;">${it.qty || 1}</strong>
-              <button type="button" class="icon-only-btn" data-qty-d="1" data-ck="${escapeHtml(it.cartKey)}" aria-label="زيادة"><i data-lucide="plus"></i></button>
-              <button type="button" class="icon-only-btn" style="color:var(--danger);" data-rm-ck="${escapeHtml(it.cartKey)}" aria-label="حذف"><i data-lucide="x"></i></button>
-            </div>
-          </div>
-        `).join("")}
+          `;
+        }).join("")}
       </section>
 
       <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;">
-        <h2 class="section-title"><i data-lucide="receipt"></i><span>ملخص الحساب والخصم</span></h2>
+        <h2 class="section-title">
+          <i data-lucide="receipt"></i>
+          <span>ملخص الحساب والخصم</span>
+        </h2>
 
         ${isAuto ? `
-          <div style="padding:10px 13px;border-radius:var(--radius-md);background:var(--success-soft);color:var(--success);font-size:0.85rem;display:flex;align-items:center;gap:8px;">
-            <i data-lucide="sparkles" style="width:17px;height:17px;flex-shrink:0;"></i>
-            <span>${escapeHtml(effectiveCoupon.autoMessage || `هدية ليك! اتفعّل خصم تلقائي بقيمة ${formatCurrency(calc.discount, currency)} على طلبك.`)}</span>
+          <div style="padding:11px 13px;border-radius:var(--radius-md);background:var(--success-soft);color:var(--success);font-size:0.85rem;display:flex;align-items:center;gap:8px;">
+            <i data-lucide="sparkles" class="icon-sparkle" style="width:17px;height:17px;flex-shrink:0;"></i>
+            <span>${escapeHtml(effectiveCoupon.autoMessage || `تم تفعيل خصم تلقائي بقيمة ${formatCurrency(calc.discount, currency)} على طلبك.`)}</span>
           </div>
         ` : ""}
 
         <div class="form-group">
-          <label class="form-label">معاك كوبون خصم؟ (كوبون واحد لكل طلب)</label>
+          <label class="form-label" for="cart-cp-inp">
+            <i data-lucide="ticket-percent"></i>
+            <span>كوبون خصم (كوبون واحد لكل طلب)</span>
+          </label>
           <div style="display:flex;gap:8px;">
             <input type="text" id="cart-cp-inp" class="form-control ltr-text" placeholder="اكتب رمز الكوبون..." />
-            <button type="button" id="btn-cart-cp-go" class="btn btn-dark">تطبيق</button>
+            <button type="button" id="btn-cart-cp-go" class="btn btn-dark">
+              <i data-lucide="check"></i>
+              <span>تطبيق</span>
+            </button>
           </div>
           ${hubState.manualCoupon ? `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:var(--radius-sm);background:var(--success-soft);color:var(--success);font-size:0.83rem;">
-              <span>مفعّل: <strong>${escapeHtml(hubState.manualCoupon.code)}</strong></span>
+              <span style="display:inline-flex;align-items:center;gap:5px;">
+                <i data-lucide="check-circle-2" style="width:15px;height:15px;"></i>
+                <span>مفعّل: <strong>${escapeHtml(hubState.manualCoupon.code)}</strong></span>
+              </span>
               <button type="button" class="link-btn" id="btn-rm-cp" style="color:var(--danger);">إزالة</button>
             </div>
           ` : ""}
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:8px;padding:13px;border-radius:var(--radius-md);background:rgba(255,255,255,0.8);border:1px solid var(--glass-border);">
+        <div style="display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:var(--radius-md);background:rgba(255,255,255,0.88);border:1px solid var(--glass-border);">
           <div style="display:flex;justify-content:space-between;">
-            <span class="text-muted">المجموع</span>
-            <strong>${formatCurrency(calc.subtotal, currency)}</strong>
+            <span class="text-muted">المجموع الفرعي</span>
+            <strong class="tabular-nums">${formatCurrency(calc.subtotal, currency)}</strong>
           </div>
           ${calc.discount > 0 ? `
             <div style="display:flex;justify-content:space-between;color:var(--success);">
               <span>التوفير (${escapeHtml(effectiveCoupon?.code || "خصم")})</span>
-              <strong>- ${formatCurrency(calc.discount, currency)}</strong>
+              <strong class="tabular-nums">- ${formatCurrency(calc.discount, currency)}</strong>
             </div>
           ` : ""}
-          <div style="display:flex;justify-content:space-between;font-size:1.15rem;padding-top:8px;border-top:1px solid var(--glass-border);">
+          <div style="display:flex;justify-content:space-between;font-size:1.15rem;padding-top:9px;border-top:1px solid var(--glass-border);">
             <strong>الإجمالي النهائي</strong>
-            <strong class="text-brand">${formatCurrency(calc.total, currency)}</strong>
+            <strong class="text-brand tabular-nums">${formatCurrency(calc.total, currency)}</strong>
           </div>
         </div>
 
         <button type="button" id="btn-open-checkout" class="btn btn-primary btn-lg btn-block">
           <i data-lucide="file-check-2"></i>
-          <span>كمّل الطلب وطلّع الفاتورة</span>
+          <span>إكمال الطلب وإصدار الفاتورة</span>
+          <i data-lucide="arrow-left"></i>
         </button>
       </section>
     </div>
@@ -374,25 +483,68 @@ function bindCartEvents(container, ctx) {
   container.querySelector("#btn-empty-go-cat")?.addEventListener("click", () => ctx.navigate("catalog"));
 
   container.querySelectorAll("[data-qty-d]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      await updateCartQty(btn.getAttribute("data-ck"), Number(btn.getAttribute("data-qty-d")));
-      renderHub(container, ctx);
+    btn.addEventListener("click", () => {
+      const ck = btn.getAttribute("data-ck");
+      const delta = Number(btn.getAttribute("data-qty-d"));
+      runButtonAction(
+        btn,
+        async () => {
+          const res = await updateCartQty(ck, delta);
+          if (res?.busy) return false;
+          renderHub(container, ctx);
+          return true;
+        },
+        { iconOnly: true, burst: false, restoreAfter: false }
+      );
     });
   });
 
   container.querySelectorAll("[data-rm-ck]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      await removeFromCart(btn.getAttribute("data-rm-ck"));
-      renderHub(container, ctx);
+      const ck = btn.getAttribute("data-rm-ck");
+      const target = Store.cart.find((c) => c.cartKey === ck);
+      const ok = await confirmAction({
+        title: "إزالة منتج من السلة",
+        message: `هل أنت متأكد من إزالة «${target?.title || "هذا المنتج"}» من السلة؟`,
+        confirmText: "نعم، إزالة",
+        danger: true
+      });
+      if (!ok) return;
+
+      runButtonAction(
+        btn,
+        async () => {
+          await removeFromCart(ck);
+          showToast("تمت إزالة المنتج من السلة.", "info", 2200);
+          renderHub(container, ctx);
+          return true;
+        },
+        { iconOnly: true, burst: false, restoreAfter: false }
+      );
     });
   });
 
-  container.querySelector("#btn-clear-cart")?.addEventListener("click", async () => {
-    const ok = await confirmAction({ title: "تفريغ السلة", message: "تمسح كل الكتب اللي في السلة؟", danger: true });
+  const clearBtn = container.querySelector("#btn-clear-cart");
+  clearBtn?.addEventListener("click", async () => {
+    const ok = await confirmAction({
+      title: "تفريغ السلة بالكامل",
+      message: "هل أنت متأكد من حذف جميع المنتجات الموجودة في السلة؟",
+      confirmText: "نعم، فرّغ السلة",
+      danger: true
+    });
     if (!ok) return;
-    hubState.manualCoupon = null;
-    await clearCart();
-    renderHub(container, ctx);
+
+    runButtonAction(
+      clearBtn,
+      async () => {
+        hubState.manualCoupon = null;
+        await clearCart();
+        showToast("تم تفريغ السلة.", "info", 2200);
+        renderHub(container, ctx);
+        return true;
+      },
+      { loadingText: "جاري التفريغ...", doneText: "تم", burst: false, restoreAfter: false }
+    );
   });
 
   container.querySelector("#btn-rm-cp")?.addEventListener("click", () => {
@@ -400,70 +552,122 @@ function bindCartEvents(container, ctx) {
     renderHub(container, ctx);
   });
 
-  container.querySelector("#btn-cart-cp-go")?.addEventListener("click", async () => {
-    const raw = container.querySelector("#cart-cp-inp").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
-    if (!raw) return showToast("اكتب رمز الكوبون الأول.", "warning");
+  const cpBtn = container.querySelector("#btn-cart-cp-go");
+  const cpInput = container.querySelector("#cart-cp-inp");
 
-    const snap = await getDoc(doc(db, "coupons", raw)).catch(() => null);
-    if (!snap?.exists()) return showToast("الكوبون ده مش صحيح.", "danger");
-    const candidate = { code: snap.id, ...snap.data() };
-    if (candidate.active === false || (candidate.expiresAt && Date.parse(candidate.expiresAt) <= Date.now())) {
-      return showToast("الكوبون ده منتهي أو موقوف.", "danger");
-    }
-    if (candidate.scope === "packages") return showToast("الكوبون ده خاص بباقات الاشتراك مش بالكتب.", "warning");
+  const applyCartCoupon = () =>
+    runButtonAction(
+      cpBtn,
+      async () => {
+        const raw = cpInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+        if (!raw) {
+          showToast("اكتب رمز الكوبون الأول.", "warning");
+          return false;
+        }
 
-    const test = calculateCartTotals(candidate);
-    if (test.minNotMet) return showToast(`الحد الأدنى للكوبون ${formatCurrency(candidate.minOrder, Store.settings.currency)}.`, "warning");
-    if (test.noMatchingBook) return showToast("الكوبون ده لكتاب محدد مش موجود في سلتك.", "warning");
+        const snap = await getDoc(doc(db, "coupons", raw)).catch(() => null);
+        if (!snap?.exists()) {
+          showToast("رمز الكوبون غير صحيح.", "danger");
+          return false;
+        }
+        const candidate = { code: snap.id, ...snap.data() };
+        if (
+          candidate.active === false ||
+          (candidate.expiresAt && Date.parse(candidate.expiresAt) <= Date.now())
+        ) {
+          showToast("الكوبون منتهي الصلاحية أو متوقف.", "danger");
+          return false;
+        }
+        if (
+          Number(candidate.maxUses || 0) > 0 &&
+          Number(candidate.usedCount || 0) >= Number(candidate.maxUses)
+        ) {
+          showToast("انتهى الحد الأقصى لاستخدام هذا الكوبون.", "danger");
+          return false;
+        }
+        if (candidate.scope === "packages") {
+          showToast("هذا الكوبون مخصص لباقات الاشتراك وليس للكتب.", "warning");
+          return false;
+        }
 
-    const current = getEffectiveCartCoupon();
-    if (current && current.code !== candidate.code) {
-      const curCalc = calculateCartTotals(current);
-      const currency = Store.settings.currency || "ر.س";
-      openModal({
-        title: "اختار الكوبون اللي يوفر لك أكتر",
-        icon: "ticket-percent",
-        bodyHtml: `
-          <p class="text-muted">تقدر تستخدم كوبون واحد بس في الطلب، قارن واختار الأحسن لك:</p>
-          <div class="two-col-grid">
-            <div class="glass-card section-card">
-              <span class="badge badge-neutral">الحالي</span>
-              <h3 class="ltr-text" style="margin:6px 0;">${escapeHtml(current.code)}</h3>
-              <p>توفير: <strong class="text-brand">${formatCurrency(curCalc.discount, currency)}</strong></p>
-              <button type="button" class="btn btn-ghost btn-block" id="btn-keep-cp" style="margin-top:8px;">خلّيني عليه</button>
-            </div>
-            <div class="glass-card section-card" style="border-color:var(--brand-500);">
-              <span class="badge badge-brand">الجديد</span>
-              <h3 class="ltr-text" style="margin:6px 0;">${escapeHtml(candidate.code)}</h3>
-              <p>توفير: <strong class="text-brand">${formatCurrency(test.discount, currency)}</strong></p>
-              <button type="button" class="btn btn-primary btn-block" id="btn-pick-new-cp" style="margin-top:8px;">اعتمد الجديد</button>
-            </div>
-          </div>
-        `
-      });
-      document.getElementById("btn-keep-cp").onclick = closeModal;
-      document.getElementById("btn-pick-new-cp").onclick = () => {
+        const test = calculateCartTotals(candidate);
+        if (test.minNotMet) {
+          showToast(
+            `الحد الأدنى للكوبون ${formatCurrency(candidate.minOrder, Store.settings.currency)}.`,
+            "warning"
+          );
+          return false;
+        }
+        if (test.noMatchingBook) {
+          showToast("هذا الكوبون لكتاب محدد غير موجود في سلتك حالياً.", "warning");
+          return false;
+        }
+
+        const current = getEffectiveCartCoupon();
+        if (current && current.code !== candidate.code) {
+          const curCalc = calculateCartTotals(current);
+          const currency = Store.settings.currency || "ر.س";
+          openModal({
+            title: "اختر الكوبون الأنسب لك",
+            icon: "ticket-percent",
+            bodyHtml: `
+              <p class="text-muted">يمكن استخدام كوبون واحد فقط في الطلب، قارن واختر الأفضل لك:</p>
+              <div class="two-col-grid">
+                <div class="glass-card section-card">
+                  <span class="badge badge-neutral">الكوبون الحالي</span>
+                  <h3 class="ltr-text" style="margin:6px 0;">${escapeHtml(current.code)}</h3>
+                  <p>قيمة التوفير: <strong class="text-brand tabular-nums">${formatCurrency(curCalc.discount, currency)}</strong></p>
+                  <button type="button" class="btn btn-ghost btn-block" id="btn-keep-cp" style="margin-top:10px;">
+                    <i data-lucide="check"></i><span>الإبقاء عليه</span>
+                  </button>
+                </div>
+                <div class="glass-card section-card" style="border-color:var(--brand-500);">
+                  <span class="badge badge-brand">الكوبون الجديد</span>
+                  <h3 class="ltr-text" style="margin:6px 0;">${escapeHtml(candidate.code)}</h3>
+                  <p>قيمة التوفير: <strong class="text-brand tabular-nums">${formatCurrency(test.discount, currency)}</strong></p>
+                  <button type="button" class="btn btn-primary btn-block" id="btn-pick-new-cp" style="margin-top:10px;">
+                    <i data-lucide="sparkles"></i><span>اعتماد الجديد</span>
+                  </button>
+                </div>
+              </div>
+            `
+          });
+          document.getElementById("btn-keep-cp").onclick = closeModal;
+          document.getElementById("btn-pick-new-cp").onclick = () => {
+            hubState.manualCoupon = candidate;
+            closeModal();
+            showToast(`تم تطبيق كوبون ${candidate.code}.`, "success");
+            renderHub(container, ctx);
+          };
+          return true;
+        }
+
         hubState.manualCoupon = candidate;
-        closeModal();
-        showToast(`اتطبّق كوبون ${candidate.code}!`, "success");
-        renderHub(container, ctx);
-      };
-      return;
-    }
+        showToast(`تم تطبيق خصم ${candidate.code} بنجاح.`, "success");
+        setTimeout(() => renderHub(container, ctx), 350);
+        return true;
+      },
+      { loadingText: "جاري التحقق...", doneText: "تم", burst: true }
+    );
 
-    hubState.manualCoupon = candidate;
-    showToast(`اتطبّق خصم ${candidate.code}!`, "success");
-    renderHub(container, ctx);
+  cpBtn?.addEventListener("click", applyCartCoupon);
+  cpInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      applyCartCoupon();
+    }
   });
 
   container.querySelector("#btn-open-checkout")?.addEventListener("click", () => {
-    if (!Store.user) return ctx.promptLogin("سجّل دخولك بجوجل عشان نطلع لك الفاتورة وتتابع توصيل طلبك لحظة بلحظة.");
+    if (!Store.user) {
+      return ctx.promptLogin("سجّل دخولك بجوجل عشان نطلع لك الفاتورة وتتابع توصيل طلبك لحظة بلحظة.");
+    }
     openCheckoutModal(container, ctx);
   });
 }
 
 /**
- * نافذة إتمام الطلب: تحديد GPS تلقائي أو لصق رابط موقع + حفظ تلقائي مؤقت للمسودة
+ * نافذة إتمام الطلب: تحديد GPS تلقائي أو لصق رابط موقع + حفظ تلقائي للمسودة + تأكيد وحماية من التكرار
  */
 function openCheckoutModal(container, ctx) {
   const effectiveCoupon = getEffectiveCartCoupon();
@@ -478,37 +682,57 @@ function openCheckoutModal(container, ctx) {
     bodyHtml: `
       <div id="chk-form-root" class="form-grid">
         <div class="form-group full-span">
-          <label class="form-label">الاسم الكامل للمستلم *</label>
+          <label class="form-label" for="chk-name">
+            <i data-lucide="user-round"></i>
+            <span>الاسم الكامل للمستلم *</span>
+          </label>
           <input type="text" id="chk-name" class="form-control" value="${escapeHtml(Store.user?.displayName || "")}" />
         </div>
+
         <div class="form-group full-span">
-          <label class="form-label">رقم الجوال / واتساب *</label>
+          <label class="form-label" for="chk-phone">
+            <i data-lucide="phone"></i>
+            <span>رقم الجوال / واتساب *</span>
+          </label>
           <input type="tel" id="chk-phone" class="form-control ltr-text" placeholder="9665XXXXXXXX" />
         </div>
+
         <div class="form-group full-span">
-          <label class="form-label">المدينة والعنوان التفصيلي *</label>
+          <label class="form-label" for="chk-address">
+            <i data-lucide="home"></i>
+            <span>المدينة والعنوان التفصيلي *</span>
+          </label>
           <textarea id="chk-address" class="form-control" placeholder="المدينة، الحي، الشارع، وأقرب معلم..."></textarea>
         </div>
 
         <div class="form-group full-span">
-          <label class="form-label">موقع التوصيل على الخريطة</label>
+          <label class="form-label" for="chk-maps-link">
+            <i data-lucide="map-pin"></i>
+            <span>موقع التوصيل على الخريطة (اختياري)</span>
+          </label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <input type="url" id="chk-maps-link" class="form-control ltr-text" style="flex:1;min-width:190px;" placeholder="الصق رابط الموقع هنا أو اضغط تحديد تلقائي..." />
             <button type="button" id="btn-auto-gps" class="btn btn-ghost">
-              <i data-lucide="locate-fixed"></i><span>تحديد موقعي</span>
+              <i data-lucide="locate-fixed"></i>
+              <span>تحديد موقعي</span>
             </button>
           </div>
           <small id="chk-gps-st" class="text-muted"></small>
         </div>
 
-        <div class="form-group full-span" style="padding:12px;border-radius:var(--radius-md);background:var(--bg-paper);display:flex;justify-content:space-between;">
-          <span>الإجمالي عند الاستلام:</span>
-          <strong class="text-brand" style="font-size:1.12rem;">${formatCurrency(calc.total, currency)}</strong>
+        <div class="form-group full-span" style="padding:13px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:center;">
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <i data-lucide="wallet" style="width:16px;height:16px;color:var(--brand-500);"></i>
+            <span>الإجمالي عند الاستلام:</span>
+          </span>
+          <strong class="text-brand tabular-nums" style="font-size:1.15rem;">${formatCurrency(calc.total, currency)}</strong>
         </div>
       </div>
     `,
     footerHtml: `
-      <button type="button" class="btn btn-ghost" id="btn-chk-c">إلغاء</button>
+      <button type="button" class="btn btn-ghost" id="btn-chk-c">
+        <i data-lucide="x"></i><span>إلغاء</span>
+      </button>
       <button type="button" class="btn btn-primary" id="btn-chk-go">
         <i data-lucide="check-circle"></i><span>اعتماد وإصدار الفاتورة</span>
       </button>
@@ -517,85 +741,107 @@ function openCheckoutModal(container, ctx) {
 
   bindFormDraft(draftKey, document.getElementById("chk-form-root"));
 
-  document.getElementById("btn-auto-gps").onclick = () => {
+  const gpsBtn = document.getElementById("btn-auto-gps");
+  gpsBtn.onclick = () => {
     const st = document.getElementById("chk-gps-st");
     if (!navigator.geolocation) {
-      st.textContent = "المتصفح مش بيدعم تحديد الموقع التلقائي.";
+      st.textContent = "المتصفح لا يدعم تحديد الموقع التلقائي.";
       return;
     }
-    st.textContent = "جاري التقاط موقعك...";
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        gps.lat = Number(pos.coords.latitude.toFixed(6));
-        gps.lng = Number(pos.coords.longitude.toFixed(6));
-        const url = `https://maps.google.com/?q=${gps.lat},${gps.lng}`;
-        document.getElementById("chk-maps-link").value = url;
-        st.innerHTML = `<span style="color:var(--success);font-weight:600;">اتحدد موقعك بنجاح!</span>`;
-      },
-      () => { st.textContent = "تعذر التقاط الموقع — تقدر تلصق رابط الموقع في الخانة مباشرة."; },
-      { enableHighAccuracy: true, timeout: 10000 }
+
+    runButtonAction(
+      gpsBtn,
+      () =>
+        new Promise((resolve) => {
+          st.textContent = "جاري التقاط موقعك الحالي...";
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              gps.lat = Number(pos.coords.latitude.toFixed(6));
+              gps.lng = Number(pos.coords.longitude.toFixed(6));
+              const url = `https://maps.google.com/?q=${gps.lat},${gps.lng}`;
+              document.getElementById("chk-maps-link").value = url;
+              st.innerHTML = `<span style="color:var(--success);font-weight:700;">تم تحديد موقعك بنجاح وإضافته للطلب.</span>`;
+              resolve(true);
+            },
+            () => {
+              st.textContent = "تعذر التقاط الموقع — يمكنك لصق رابط الموقع يدوياً في الخانة.";
+              resolve(false);
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+          );
+        }),
+      { loadingText: "جاري التحديد...", doneText: "تم التحديد", doneIcon: "map-pin", burst: true }
     );
   };
 
   document.getElementById("btn-chk-c").onclick = closeModal;
-  document.getElementById("btn-chk-go").onclick = async () => {
+  const submitBtn = document.getElementById("btn-chk-go");
+  submitBtn.onclick = async () => {
     const name = document.getElementById("chk-name").value.trim();
     const phone = document.getElementById("chk-phone").value.trim();
     const address = document.getElementById("chk-address").value.trim();
     const mapsUrl = document.getElementById("chk-maps-link").value.trim();
 
-    if (!name || !phone || !address) return showToast("كمّل الاسم ورقم الجوال والعنوان.", "warning");
+    if (!name || phone.replace(/[^\d]/g, "").length < 7 || !address) {
+      return showToast("يرجى إكمال الاسم ورقم الجوال الصحيح والعنوان التفصيلي.", "warning");
+    }
 
     const ok = await confirmAction({
-      title: "اعتماد الطلب",
-      message: `إصدار الفاتورة بقيمة ${formatCurrency(calc.total, currency)} (الدفع عند الاستلام)؟`
+      title: "تأكيد اعتماد الطلب",
+      message: `هل أنت متأكد من إصدار الفاتورة بقيمة ${formatCurrency(calc.total, currency)}؟`,
+      confirmText: "نعم، اعتمد الطلب",
+      icon: "file-check-2"
     });
     if (!ok) return;
 
-    const btn = document.getElementById("btn-chk-go");
-    btn.disabled = true;
+    runButtonAction(
+      submitBtn,
+      async () => {
+        const orderNumber = generateLongInvoiceCode("SFQ");
+        const payload = {
+          orderNumber,
+          userId: Store.user.uid,
+          userEmail: (Store.user.email || "").toLowerCase(),
+          status: "pending_whatsapp",
+          paymentMode: Store.runtime.paymentModeWeb || "whatsapp_cod",
+          items: Store.cart.map((i) => ({
+            id: i.id,
+            type: i.type,
+            title: i.title,
+            unitPrice: Number(i.unitPrice || 0),
+            qty: Number(i.qty || 1),
+            image: i.image || ""
+          })),
+          subtotal: calc.subtotal,
+          discount: calc.discount,
+          couponCode: calc.discount > 0 ? (effectiveCoupon?.code || "") : "",
+          total: calc.total,
+          customer: { name, phone, address },
+          location: { address, mapsUrl, ...gps },
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        };
 
-    const orderNumber = generateLongInvoiceCode("SFQ");
-    const payload = {
-      orderNumber,
-      userId: Store.user.uid,
-      userEmail: (Store.user.email || "").toLowerCase(),
-      status: "pending_whatsapp",
-      paymentMode: Store.runtime.paymentModeWeb || "whatsapp_cod",
-      items: Store.cart.map((i) => ({
-        id: i.id,
-        type: i.type,
-        title: i.title,
-        unitPrice: Number(i.unitPrice || 0),
-        qty: Number(i.qty || 1),
-        image: i.image || ""
-      })),
-      subtotal: calc.subtotal,
-      discount: calc.discount,
-      couponCode: calc.discount > 0 ? (effectiveCoupon?.code || "") : "",
-      total: calc.total,
-      customer: { name, phone, address },
-      location: { address, mapsUrl, ...gps },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    };
-
-    try {
-      const ref = await addDoc(collection(db, "orders"), payload);
-      if (calc.discount > 0 && effectiveCoupon?.code) {
-        updateDoc(doc(db, "coupons", effectiveCoupon.code), { usedCount: increment(1) }).catch(() => {});
-      }
-      clearFormDraft(draftKey);
-      hubState.manualCoupon = null;
-      await clearCart();
-      hubState.tab = "orders";
-      closeModal();
-      renderHub(container, ctx);
-      openOrderInvoiceModal({ id: ref.id, ...payload, createdAt: new Date() });
-    } catch (err) {
-      btn.disabled = false;
-      showToast(err?.message || "تعذر حفظ الطلب.", "danger");
-    }
+        try {
+          const ref = await addDoc(collection(db, "orders"), payload);
+          if (calc.discount > 0 && effectiveCoupon?.code) {
+            updateDoc(doc(db, "coupons", effectiveCoupon.code), { usedCount: increment(1) }).catch(() => {});
+          }
+          clearFormDraft(draftKey);
+          hubState.manualCoupon = null;
+          await clearCart();
+          hubState.tab = "orders";
+          closeModal();
+          renderHub(container, ctx);
+          openOrderInvoiceModal({ id: ref.id, ...payload, createdAt: new Date() });
+          return true;
+        } catch (err) {
+          showToast(err?.message || "تعذر حفظ الطلب حالياً.", "danger");
+          return false;
+        }
+      },
+      { loadingText: "جاري إصدار الفاتورة...", doneText: "تم الإصدار", restoreAfter: false }
+    );
   };
 }
 
@@ -617,7 +863,9 @@ function buildWhatsAppLink(order) {
     lines.push(`${idx + 1}. ${it.title} × ${it.qty || 1} = ${formatCurrency((it.unitPrice || 0) * (it.qty || 1), currency)}`);
   });
   lines.push("----------------");
-  if (order.discount > 0) lines.push(`الخصم (${order.couponCode || "تلقائي"}): -${formatCurrency(order.discount, currency)}`);
+  if (order.discount > 0) {
+    lines.push(`الخصم (${order.couponCode || "تلقائي"}): -${formatCurrency(order.discount, currency)}`);
+  }
   lines.push(`الإجمالي النهائي: ${formatCurrency(order.total || 0, currency)}`);
   return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join("\n"))}`;
 }
@@ -631,10 +879,15 @@ function openOrderInvoiceModal(order) {
     title: `فاتورتك ${code}`,
     icon: "check-circle-2",
     bodyHtml: `
-      <div style="text-align:center;">
-        <p style="font-weight:700;font-size:1rem;">ألف مبروك! اتحفظ طلبك بنجاح</p>
-        <p class="text-muted" style="margin-top:6px;">أكّد طلبك على واتساب دلوقتي عشان نجهزه ونوصله لك في أسرع وقت:</p>
-        <div style="font-size:1.35rem;font-weight:800;color:var(--brand-600);margin:12px 0;">${formatCurrency(order.total || 0, currency)}</div>
+      <div style="text-align:center;padding:6px 0;">
+        <div style="width:56px;height:56px;border-radius:18px;background:var(--success-soft);color:var(--success);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;">
+          <i data-lucide="check-circle-2" style="width:28px;height:28px;"></i>
+        </div>
+        <p style="font-weight:700;font-size:1.05rem;">تم حفظ طلبك وإصدار الفاتورة بنجاح</p>
+        <p class="text-muted" style="margin-top:6px;font-size:0.9rem;">أكّد طلبك على واتساب دلوقتي عشان نجهزه ونوصله لك في أسرع وقت:</p>
+        <div class="tabular-nums" style="font-size:1.4rem;font-weight:800;color:var(--brand-600);margin:12px 0;">
+          ${formatCurrency(order.total || 0, currency)}
+        </div>
       </div>
 
       ${waUrl ? `
@@ -645,47 +898,99 @@ function openOrderInvoiceModal(order) {
       ` : ""}
 
       <button type="button" id="btn-ord-pdf-now" class="btn btn-ghost btn-block">
-        <i data-lucide="printer"></i><span>احفظ الفاتورة الرسمية PDF</span>
+        <i data-lucide="printer"></i>
+        <span>حفظ الفاتورة الرسمية PDF</span>
       </button>
     `
   });
 
   document.getElementById("btn-wa-send-order")?.addEventListener("click", () => {
-    updateDoc(doc(db, "orders", order.id), { whatsappSentAt: serverTimestamp(), updatedAt: serverTimestamp() }).catch(() => {});
+    updateDoc(doc(db, "orders", order.id), {
+      whatsappSentAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }).catch(() => {});
   });
 
-  document.getElementById("btn-ord-pdf-now")?.addEventListener("click", () => {
-    printInvoiceDocument(buildClientOrderPdfHtml(order));
+  const pdfBtn = document.getElementById("btn-ord-pdf-now");
+  pdfBtn?.addEventListener("click", () => {
+    runButtonAction(
+      pdfBtn,
+      async () => {
+        printInvoiceDocument(buildClientOrderPdfHtml(order));
+        return true;
+      },
+      { loadingText: "جاري التجهيز...", doneText: "جاهزة للطباعة", doneDuration: 700, burst: false }
+    );
   });
 }
 
 /* ============================================================================
- * 2. طلباتي مع شريط تتبع الحالة اللحظي
+ * 2. طلباتي: شريط التتبع اللحظي المتصل + كافة تفاصيل الطلب منظمة للعميل
  * ========================================================================== */
 
 function renderOrdersTab() {
-  if (!Store.user) return `<section class="glass-card empty-state"><i data-lucide="lock"></i><p>سجّل دخولك عشان تتابع طلباتك وفواتيرك لحظة بلحظة.</p></section>`;
-  if (hubState.orders.length === 0) return `<section class="glass-card empty-state"><i data-lucide="receipt"></i><p>لسّه ما طلبتش حاجة من المتجر.</p></section>`;
+  if (!Store.user) {
+    return `
+      <section class="glass-card empty-state">
+        <i data-lucide="lock"></i>
+        <p>سجّل دخولك عشان تتابع طلباتك وفواتيرك لحظة بلحظة.</p>
+      </section>
+    `;
+  }
+  if (hubState.orders.length === 0) {
+    return `
+      <section class="glass-card empty-state">
+        <i data-lucide="receipt"></i>
+        <p>لم تقم بأي طلب من المتجر حتى الآن.</p>
+      </section>
+    `;
+  }
 
   const currency = Store.settings.currency || "ر.س";
 
   return `
-    <div style="display:flex;flex-direction:column;gap:14px;">
+    <div style="display:flex;flex-direction:column;gap:16px;">
       ${hubState.orders.map((ord) => {
-        const st = ORDER_STATUS_META[ord.status] || { label: ord.status || "جديد", cls: "badge-neutral", idx: 0 };
+        const st = ORDER_STATUS_META[ord.status] || {
+          label: ord.status || "جديد",
+          cls: "badge-neutral",
+          icon: "clock",
+          idx: 0
+        };
         const code = String(ord.orderNumber || ord.id.slice(0, 12)).replace(/^#/, "");
         const waUrl = buildWhatsAppLink(ord);
+        const mapsUrl = ord.location?.mapsUrl || "";
+        const payLabel = PAYMENT_MODE_LABELS[ord.paymentMode] || "الدفع عند الاستلام";
+
         return `
-          <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:10px;">
+          <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;">
+            <!-- رأس بطاقة الطلب -->
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <div>
-                <strong class="ltr-text" style="font-size:1.05rem;">${escapeHtml(code)}</strong>
-                <div class="text-muted" style="font-size:0.78rem;">${formatDateArabic(ord.createdAt)}</div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <i data-lucide="receipt" style="width:18px;height:18px;color:var(--brand-500);"></i>
+                <strong class="ltr-text" style="font-size:1.06rem;">${escapeHtml(code)}</strong>
+                <button
+                  type="button"
+                  class="icon-only-btn"
+                  style="width:28px;height:28px;"
+                  data-copy-ord="${escapeHtml(code)}"
+                  aria-label="نسخ رقم الفاتورة"
+                  title="نسخ رقم الفاتورة"
+                >
+                  <i data-lucide="copy" style="width:13px;height:13px;"></i>
+                </button>
+                <span class="text-muted" style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;">
+                  <i data-lucide="calendar" style="width:12px;height:12px;"></i>
+                  <span>${formatDateArabic(ord.createdAt)}</span>
+                </span>
               </div>
-              <span class="badge ${st.cls}">${st.label}</span>
+              <span class="badge ${st.cls}">
+                <i data-lucide="${st.icon}"></i>
+                <span>${st.label}</span>
+              </span>
             </div>
 
-            <!-- شريط تتبع الحالة الاحترافي (يتحدّث لحظياً) -->
+            <!-- شريط تتبع الحالة المتصل (5 مراحل) -->
             ${st.idx >= 0 ? `
               <div class="order-stepper">
                 ${ORDER_STEPS.map((step, i) => `
@@ -697,25 +1002,117 @@ function renderOrdersTab() {
               </div>
             ` : ""}
 
-            <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
-              ${(ord.items || []).map((it) => `
-                <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius-sm);background:rgba(255,255,255,0.8);border:1px solid var(--glass-border);flex-shrink:0;">
-                  ${it.image ? `<img src="${escapeHtml(it.image)}" style="width:34px;height:46px;border-radius:6px;object-fit:cover;" alt="" />` : ""}
-                  <div style="font-size:0.82rem;"><strong>${escapeHtml(it.title)}</strong><div class="text-muted">× ${it.qty || 1}</div></div>
+            <!-- تفاصيل المستلم والتوصيل والدفع كاملة ومنظمة بالأيقونات -->
+            <div class="detail-meta-grid">
+              <div class="detail-meta-item">
+                <i data-lucide="user-round"></i>
+                <div>
+                  <small>اسم المستلم</small>
+                  <strong>${escapeHtml(ord.customer?.name || "—")}</strong>
                 </div>
-              `).join("")}
+              </div>
+
+              <div class="detail-meta-item">
+                <i data-lucide="phone"></i>
+                <div>
+                  <small>رقم التواصل</small>
+                  <strong class="ltr-text">${escapeHtml(ord.customer?.phone || "—")}</strong>
+                </div>
+              </div>
+
+              <div class="detail-meta-item">
+                <i data-lucide="credit-card"></i>
+                <div>
+                  <small>طريقة الدفع</small>
+                  <strong>${escapeHtml(payLabel)}</strong>
+                </div>
+              </div>
+
+              <div class="detail-meta-item" style="grid-column:1/-1;">
+                <i data-lucide="map-pin"></i>
+                <div style="flex:1;">
+                  <small>عنوان التوصيل</small>
+                  <strong>${escapeHtml(ord.location?.address || ord.customer?.address || "—")}</strong>
+                  ${mapsUrl ? `
+                    <a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener" class="link-btn" style="color:var(--brand-600);display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:0.8rem;">
+                      <i data-lucide="navigation" style="width:13px;height:13px;"></i>
+                      <span>عرض موقع التوصيل على خرائط جوجل</span>
+                      <i data-lucide="external-link" style="width:12px;height:12px;"></i>
+                    </a>
+                  ` : ""}
+                </div>
+              </div>
             </div>
 
-            ${ord.adminNote ? `<div class="badge badge-info" style="width:fit-content;">تحديث الدار: ${escapeHtml(ord.adminNote)}</div>` : ""}
+            <!-- جدول تفصيلي لبنود الطلب -->
+            <div class="order-lines-list">
+              ${(ord.items || []).map((it) => {
+                const qty = Number(it.qty || 1);
+                const unit = Number(it.unitPrice || 0);
+                return `
+                  <div class="order-line-row">
+                    <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                      ${it.image
+                        ? `<img src="${escapeHtml(it.image)}" style="width:36px;height:48px;border-radius:7px;object-fit:cover;flex-shrink:0;" alt="" />`
+                        : `<div style="width:36px;height:48px;border-radius:7px;background:var(--bg-paper-alt);color:var(--brand-500);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i data-lucide="book" style="width:16px;height:16px;"></i></div>`
+                      }
+                      <div style="min-width:0;">
+                        <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</strong>
+                        <small class="text-muted tabular-nums">${formatCurrency(unit, currency)} × ${qty}</small>
+                      </div>
+                    </div>
+                    <strong class="tabular-nums" style="flex-shrink:0;">${formatCurrency(unit * qty, currency)}</strong>
+                  </div>
+                `;
+              }).join("")}
+            </div>
 
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--glass-border);">
-              <strong class="text-brand">${formatCurrency(ord.total || 0, currency)}</strong>
-              <div style="display:flex;gap:7px;flex-wrap:wrap;">
-                ${ord.status === "pending_whatsapp" && waUrl ? `<a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-success btn-sm"><i data-lucide="message-circle"></i><span>تأكيد واتساب</span></a>` : ""}
-                <button type="button" class="btn btn-ghost btn-sm" data-pdf-o="${ord.id}"><i data-lucide="printer"></i><span>PDF</span></button>
-                <button type="button" class="btn btn-ghost btn-sm" data-reord="${ord.id}"><i data-lucide="rotate-ccw"></i><span>اطلبه تاني</span></button>
-                ${ord.status === "pending_whatsapp" ? `<button type="button" class="btn btn-danger btn-sm" data-cncl="${ord.id}">إلغاء</button>` : ""}
+            <!-- ملخص المبالغ والخصم -->
+            <div class="order-summary-strip">
+              <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+                <span class="text-muted">المجموع الفرعي: <strong class="tabular-nums" style="color:var(--ink-900);">${formatCurrency(ord.subtotal || ord.total || 0, currency)}</strong></span>
+                ${Number(ord.discount || 0) > 0 ? `
+                  <span class="text-success" style="display:inline-flex;align-items:center;gap:4px;">
+                    <i data-lucide="ticket-percent" style="width:14px;height:14px;"></i>
+                    <span>خصم (${escapeHtml(ord.couponCode || "تلقائي")}): <strong class="tabular-nums">- ${formatCurrency(ord.discount, currency)}</strong></span>
+                  </span>
+                ` : ""}
               </div>
+              <strong class="text-brand tabular-nums" style="font-size:1.08rem;">الإجمالي: ${formatCurrency(ord.total || 0, currency)}</strong>
+            </div>
+
+            ${ord.adminNote ? `
+              <div class="ticket-reply-box">
+                <strong style="display:inline-flex;align-items:center;gap:6px;">
+                  <i data-lucide="message-square-reply" style="width:15px;height:15px;"></i>
+                  <span>تحديث الإدارة:</span>
+                </strong>
+                <p style="margin-top:3px;line-height:1.7;">${escapeHtml(ord.adminNote)}</p>
+              </div>
+            ` : ""}
+
+            <!-- أزرار التحكم بالطلب -->
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--glass-border);">
+              ${ord.status === "pending_whatsapp" && waUrl ? `
+                <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                  <i data-lucide="message-circle"></i>
+                  <span>تأكيد واتساب</span>
+                </a>
+              ` : ""}
+              <button type="button" class="btn btn-primary btn-sm" data-pdf-o="${escapeHtml(ord.id)}">
+                <i data-lucide="printer"></i>
+                <span>فاتورة PDF</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" data-reord="${escapeHtml(ord.id)}">
+                <i data-lucide="rotate-ccw"></i>
+                <span>اطلبه تاني</span>
+              </button>
+              ${ord.status === "pending_whatsapp" ? `
+                <button type="button" class="btn btn-danger btn-sm" data-cncl="${escapeHtml(ord.id)}">
+                  <i data-lucide="x-circle"></i>
+                  <span>إلغاء الطلب</span>
+                </button>
+              ` : ""}
             </div>
           </article>
         `;
@@ -725,10 +1122,27 @@ function renderOrdersTab() {
 }
 
 function bindOrdersEvents(container, ctx) {
+  container.querySelectorAll("[data-copy-ord]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const code = btn.getAttribute("data-copy-ord");
+      await navigator.clipboard?.writeText(code).catch(() => {});
+      triggerActionBurst(btn, "#16A34A");
+      showToast("تم نسخ رقم الفاتورة.", "success", 2200);
+    });
+  });
+
   container.querySelectorAll("[data-pdf-o]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const ord = hubState.orders.find((o) => o.id === btn.getAttribute("data-pdf-o"));
-      if (ord) printInvoiceDocument(buildClientOrderPdfHtml(ord));
+      if (!ord) return;
+      runButtonAction(
+        btn,
+        async () => {
+          printInvoiceDocument(buildClientOrderPdfHtml(ord));
+          return true;
+        },
+        { loadingText: "جاري التجهيز...", doneText: "جاهزة", doneDuration: 700, burst: false }
+      );
     });
   });
 
@@ -736,19 +1150,52 @@ function bindOrdersEvents(container, ctx) {
     btn.addEventListener("click", async () => {
       const ord = hubState.orders.find((o) => o.id === btn.getAttribute("data-reord"));
       if (!ord) return;
-      for (const it of (ord.items || [])) await addToCart(it);
-      hubState.tab = "cart";
-      showToast("رجّعنا المنتجات لسلتك!", "success");
-      renderHub(container, ctx);
+
+      const ok = await confirmAction({
+        title: "إعادة إضافة منتجات الطلب",
+        message: `هل تريد إضافة منتجات الطلب (${ord.items?.length || 0} بنود) إلى السلة مجدداً؟`,
+        confirmText: "نعم، أضفها للسلة",
+        icon: "rotate-ccw"
+      });
+      if (!ok) return;
+
+      runButtonAction(
+        btn,
+        async () => {
+          for (const it of ord.items || []) await addToCart(it);
+          hubState.tab = "cart";
+          showToast("تمت إعادة منتجات الطلب إلى السلة.", "success");
+          renderHub(container, ctx);
+          return true;
+        },
+        { loadingText: "جاري الإضافة...", doneText: "تمت الإضافة", restoreAfter: false }
+      );
     });
   });
 
   container.querySelectorAll("[data-cncl]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const ok = await confirmAction({ title: "إلغاء الطلب", message: "متأكد عايز تلغي الطلب ده؟", danger: true });
+      const ok = await confirmAction({
+        title: "إلغاء الطلب",
+        message: "هل أنت متأكد من إلغاء هذا الطلب نهائياً؟",
+        confirmText: "نعم، ألغِ الطلب",
+        danger: true
+      });
       if (!ok) return;
-      await updateDoc(doc(db, "orders", btn.getAttribute("data-cncl")), { status: "cancelled", updatedAt: serverTimestamp() });
-      showToast("تم إلغاء الطلب.", "info");
+
+      const ordId = btn.getAttribute("data-cncl");
+      runButtonAction(
+        btn,
+        async () => {
+          await updateDoc(doc(db, "orders", ordId), {
+            status: "cancelled",
+            updatedAt: serverTimestamp()
+          });
+          showToast("تم إلغاء الطلب.", "info");
+          return true;
+        },
+        { loadingText: "جاري الإلغاء...", doneText: "تم الإلغاء", burst: false, restoreAfter: false }
+      );
     });
   });
 }
@@ -758,27 +1205,58 @@ function bindOrdersEvents(container, ctx) {
  * ========================================================================== */
 
 function renderFavoritesTab() {
-  if (!Store.user) return `<section class="glass-card empty-state"><i data-lucide="heart"></i><p>سجّل دخولك عشان تحفظ كتبك المفضلة.</p></section>`;
+  if (!Store.user) {
+    return `
+      <section class="glass-card empty-state">
+        <i data-lucide="heart"></i>
+        <p>سجّل دخولك عشان تحفظ كتبك المفضلة وتتابع المؤلفين.</p>
+      </section>
+    `;
+  }
   const favBooks = Store.books.filter((b) => Store.favorites.has(b.id));
   const followed = Store.authors.filter((a) => Store.followedAuthors.has(a.id));
 
   return `
     <div style="display:flex;flex-direction:column;gap:20px;">
       <section>
-        <h2 class="section-title" style="margin-bottom:10px;"><i data-lucide="heart"></i><span>كتبي المفضلة (${favBooks.length})</span></h2>
-        ${favBooks.length === 0 ? `<div class="glass-card empty-state"><p>لسّه ما ضفتش كتب للمفضلة.</p></div>` : `<div class="books-grid">${favBooks.map(buildBookCardHtml).join("")}</div>`}
+        <h2 class="section-title" style="margin-bottom:10px;">
+          <i data-lucide="heart"></i>
+          <span>كتبي المفضلة (${favBooks.length})</span>
+        </h2>
+        ${favBooks.length === 0 ? `
+          <div class="glass-card empty-state">
+            <i data-lucide="book-heart"></i>
+            <p>لم تُضف أي كتب إلى المفضلة بعد.</p>
+          </div>
+        ` : `<div class="books-grid">${favBooks.map(buildBookCardHtml).join("")}</div>`}
       </section>
+
       <section>
-        <h2 class="section-title" style="margin-bottom:10px;"><i data-lucide="feather"></i><span>مؤلفون بتابعهم (${followed.length})</span></h2>
-        ${followed.length === 0 ? `<div class="glass-card empty-state"><p>لسّه ما بتابعش أي مؤلف.</p></div>` : `
+        <h2 class="section-title" style="margin-bottom:10px;">
+          <i data-lucide="feather"></i>
+          <span>مؤلفون أتابعهم (${followed.length})</span>
+        </h2>
+        ${followed.length === 0 ? `
+          <div class="glass-card empty-state">
+            <i data-lucide="users"></i>
+            <p>لا تتابع أي مؤلف حالياً.</p>
+          </div>
+        ` : `
           <div class="cards-grid">
             ${followed.map((a) => `
-              <article class="glass-card section-card" style="display:flex;align-items:center;gap:12px;cursor:pointer;padding:13px;" data-go-au="${a.id}">
-                ${a.avatarUrl ? `<img src="${escapeHtml(a.avatarUrl)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;" alt="" />` : `<div style="width:48px;height:48px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;font-weight:800;">${escapeHtml((a.name || "م").charAt(0))}</div>`}
-                <div>
-                  <strong style="display:flex;align-items:center;gap:4px;">${escapeHtml(a.name)} ${(a.isVerified || a.linkedEmail) ? verifiedBadgeHtml() : ""}</strong>
-                  <small class="text-muted">${a.followersCount || 0} متابع</small>
+              <article class="glass-card section-card" style="display:flex;align-items:center;gap:12px;cursor:pointer;padding:13px;" data-go-au="${escapeHtml(a.id)}">
+                ${a.avatarUrl
+                  ? `<img src="${escapeHtml(a.avatarUrl)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="" />`
+                  : `<div style="width:48px;height:48px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${escapeHtml((a.name || "م").charAt(0))}</div>`
+                }
+                <div style="min-width:0;flex:1;">
+                  <strong style="display:flex;align-items:center;gap:4px;">
+                    <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</span>
+                    ${(a.isVerified || a.linkedEmail) ? verifiedBadgeHtml() : ""}
+                  </strong>
+                  <small class="text-muted tabular-nums">${a.followersCount || 0} متابع</small>
                 </div>
+                <i data-lucide="arrow-left" style="width:16px;height:16px;color:var(--text-muted);flex-shrink:0;"></i>
               </article>
             `).join("")}
           </div>
@@ -796,7 +1274,7 @@ function bindFavoritesEvents(container, ctx) {
 }
 
 /* ============================================================================
- * 4. لوحة المؤلف المرتبط (البنر بأسلوب X + نشر المقتطفات + الإحصائيات)
+ * 4. لوحة المؤلف المرتبط (البنر بأسلوب X + المقتطفات + الأيقونات الأصلية)
  * ========================================================================== */
 
 function renderAuthorPanelTab() {
@@ -808,28 +1286,65 @@ function renderAuthorPanelTab() {
   return `
     <div style="display:flex;flex-direction:column;gap:16px;">
       <div class="cards-grid">
-        <div class="glass-card section-card"><small class="text-muted">أعمالك</small><strong style="display:block;font-size:1.6rem;color:var(--brand-600);">${myBooks.length}</strong></div>
-        <div class="glass-card section-card"><small class="text-muted">القراءات</small><strong style="display:block;font-size:1.6rem;">${reads}</strong></div>
-        <div class="glass-card section-card"><small class="text-muted">المتابعون</small><strong style="display:block;font-size:1.6rem;">${au.followersCount || 0}</strong></div>
+        <div class="glass-card section-card" style="display:flex;align-items:center;gap:12px;">
+          <div style="width:44px;height:44px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;">
+            <i data-lucide="book-open"></i>
+          </div>
+          <div>
+            <small class="text-muted">أعمالك المنشورة</small>
+            <strong class="tabular-nums" style="display:block;font-size:1.55rem;color:var(--brand-600);">${myBooks.length}</strong>
+          </div>
+        </div>
+
+        <div class="glass-card section-card" style="display:flex;align-items:center;gap:12px;">
+          <div style="width:44px;height:44px;border-radius:14px;background:var(--info-soft);color:var(--info);display:flex;align-items:center;justify-content:center;">
+            <i data-lucide="eye"></i>
+          </div>
+          <div>
+            <small class="text-muted">إجمالي القراءات</small>
+            <strong class="tabular-nums" style="display:block;font-size:1.55rem;">${reads}</strong>
+          </div>
+        </div>
+
+        <div class="glass-card section-card" style="display:flex;align-items:center;gap:12px;">
+          <div style="width:44px;height:44px;border-radius:14px;background:var(--success-soft);color:var(--success);display:flex;align-items:center;justify-content:center;">
+            <i data-lucide="users"></i>
+          </div>
+          <div>
+            <small class="text-muted">المتابعون</small>
+            <strong class="tabular-nums" style="display:block;font-size:1.55rem;">${au.followersCount || 0}</strong>
+          </div>
+        </div>
       </div>
 
       <!-- نشر مقتطف أو تحديث جديد للقراء -->
       <section class="glass-card section-card">
-        <h2 class="section-title" style="margin-bottom:10px;"><i data-lucide="quote"></i><span>انشر مقتطفاً أو تحديثاً لقرائك</span></h2>
+        <h2 class="section-title" style="margin-bottom:10px;">
+          <i data-lucide="quote"></i>
+          <span>انشر مقتطفاً أو تحديثاً لقرائك</span>
+        </h2>
         <textarea id="au-new-snippet" class="form-control" placeholder="شارك قراءك خاطرة أدبية أو موعد إصدارك القادم..."></textarea>
-        <div style="margin-top:8px;display:flex;justify-content:flex-end;">
-          <button type="button" id="btn-pub-snippet" class="btn btn-primary btn-sm"><i data-lucide="send"></i><span>نشر المقتطف</span></button>
+        <div style="margin-top:9px;display:flex;justify-content:flex-end;">
+          <button type="button" id="btn-pub-snippet" class="btn btn-primary btn-sm">
+            <i data-lucide="send"></i>
+            <span>نشر المقتطف</span>
+          </button>
         </div>
 
         ${hubState.mySnippets.length > 0 ? `
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
             ${hubState.mySnippets.map((sn) => `
-              <div style="padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg-paper);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+              <div style="padding:11px 13px;border-radius:var(--radius-sm);background:var(--bg-paper);border:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
                 <div>
-                  <p style="font-size:0.88rem;">${escapeHtml(sn.text || "")}</p>
-                  <small class="text-muted">${formatDateArabic(sn.createdAt)} ${sn.hiddenByAdmin ? "• (مخفي من الإدارة)" : ""}</small>
+                  <p style="font-size:0.89rem;line-height:1.7;">${escapeHtml(sn.text || "")}</p>
+                  <small class="text-muted" style="display:inline-flex;align-items:center;gap:5px;margin-top:4px;">
+                    <i data-lucide="calendar" style="width:12px;height:12px;"></i>
+                    <span>${formatDateArabic(sn.createdAt)}${sn.hiddenByAdmin ? " • (مخفي من الإدارة)" : ""}</span>
+                  </small>
                 </div>
-                <button type="button" class="icon-only-btn" style="color:var(--danger);" data-del-mysnip="${sn.id}"><i data-lucide="trash-2"></i></button>
+                <button type="button" class="icon-only-btn" style="color:var(--danger);" data-del-mysnip="${escapeHtml(sn.id)}" aria-label="حذف المقتطف">
+                  <i data-lucide="trash-2"></i>
+                </button>
               </div>
             `).join("")}
           </div>
@@ -838,19 +1353,84 @@ function renderAuthorPanelTab() {
 
       <!-- تحديث صورة وبنر ونبذة وحسابات المؤلف -->
       <section class="glass-card section-card">
-        <h2 class="section-title" style="margin-bottom:12px;"><i data-lucide="user-cog"></i><span>تعديل صفحتك كمؤلف</span></h2>
+        <h2 class="section-title" style="margin-bottom:12px;">
+          <i data-lucide="user-cog"></i>
+          <span>تعديل صفحتك كمؤلف</span>
+        </h2>
+
         <div class="form-grid">
-          <div class="form-group full-span"><label class="form-label">الاسم الرسمي (مُقفل من الإدارة)</label><input type="text" class="form-control" value="${escapeHtml(au.name)}" readonly /></div>
-          <div class="form-group"><label class="form-label">تغيير الصورة الشخصية</label><input type="file" id="my-au-av" accept="image/*" class="form-control" /><small id="my-au-av-st" class="text-muted"></small></div>
-          <div class="form-group"><label class="form-label">تغيير خلفية البنر (أسلوب X)</label><input type="file" id="my-au-bn" accept="image/*" class="form-control" /><small id="my-au-bn-st" class="text-muted"></small></div>
-          <div class="form-group full-span"><label class="form-label">النبذة التعريفية</label><textarea id="my-au-bio" class="form-control">${escapeHtml(au.bio || "")}</textarea></div>
-          <div class="form-group"><label class="form-label">فيسبوك</label><input type="url" id="my-au-fb" class="form-control ltr-text" value="${escapeHtml(socials.facebook || "")}" /></div>
-          <div class="form-group"><label class="form-label">إنستغرام</label><input type="url" id="my-au-ig" class="form-control ltr-text" value="${escapeHtml(socials.instagram || "")}" /></div>
-          <div class="form-group"><label class="form-label">إكس (X)</label><input type="url" id="my-au-x" class="form-control ltr-text" value="${escapeHtml(socials.x || "")}" /></div>
-          <div class="form-group"><label class="form-label">تيك توك</label><input type="url" id="my-au-tt" class="form-control ltr-text" value="${escapeHtml(socials.tiktok || "")}" /></div>
+          <div class="form-group full-span">
+            <label class="form-label">
+              <i data-lucide="lock"></i>
+              <span>الاسم الرسمي (مُقفل من الإدارة)</span>
+            </label>
+            <input type="text" class="form-control" value="${escapeHtml(au.name)}" readonly />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="my-au-av">
+              <i data-lucide="image"></i>
+              <span>تغيير الصورة الشخصية</span>
+            </label>
+            <input type="file" id="my-au-av" accept="image/*" class="form-control" />
+            <small id="my-au-av-st" class="text-muted"></small>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="my-au-bn">
+              <i data-lucide="image-plus"></i>
+              <span>تغيير خلفية البنر (أسلوب X)</span>
+            </label>
+            <input type="file" id="my-au-bn" accept="image/*" class="form-control" />
+            <small id="my-au-bn-st" class="text-muted"></small>
+          </div>
+
+          <div class="form-group full-span">
+            <label class="form-label" for="my-au-bio">
+              <i data-lucide="align-right"></i>
+              <span>النبذة التعريفية</span>
+            </label>
+            <textarea id="my-au-bio" class="form-control">${escapeHtml(au.bio || "")}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="my-au-fb">
+              ${getSocialMeta("facebook").iconHtml}
+              <span>فيسبوك</span>
+            </label>
+            <input type="url" id="my-au-fb" class="form-control ltr-text" value="${escapeHtml(socials.facebook || "")}" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="my-au-ig">
+              ${getSocialMeta("instagram").iconHtml}
+              <span>إنستغرام</span>
+            </label>
+            <input type="url" id="my-au-ig" class="form-control ltr-text" value="${escapeHtml(socials.instagram || "")}" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="my-au-x">
+              ${getSocialMeta("x").iconHtml}
+              <span>إكس (X)</span>
+            </label>
+            <input type="url" id="my-au-x" class="form-control ltr-text" value="${escapeHtml(socials.x || "")}" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="my-au-tt">
+              ${getSocialMeta("tiktok").iconHtml}
+              <span>تيك توك</span>
+            </label>
+            <input type="url" id="my-au-tt" class="form-control ltr-text" value="${escapeHtml(socials.tiktok || "")}" />
+          </div>
         </div>
-        <div style="margin-top:12px;display:flex;justify-content:flex-end;">
-          <button type="button" id="btn-save-my-au" class="btn btn-primary">حفظ التعديلات</button>
+
+        <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+          <button type="button" id="btn-save-my-au" class="btn btn-primary">
+            <i data-lucide="save"></i>
+            <span>حفظ التعديلات</span>
+          </button>
         </div>
       </section>
     </div>
@@ -863,111 +1443,263 @@ function bindAuthorEvents(container, ctx) {
   let avatarKey = au.avatarKey || "";
   let bannerUrl = au.bannerUrl || "";
   let bannerKey = au.bannerKey || "";
+  let uploadingCount = 0;
 
-  container.querySelector("#btn-pub-snippet")?.addEventListener("click", async () => {
-    const text = container.querySelector("#au-new-snippet").value.trim();
+  const pubBtn = container.querySelector("#btn-pub-snippet");
+  pubBtn?.addEventListener("click", async () => {
+    const inp = container.querySelector("#au-new-snippet");
+    const text = inp.value.trim();
     if (!text) return showToast("اكتب المقتطف الأول.", "warning");
-    await addDoc(collection(db, "author_snippets"), {
-      authorId: au.id,
-      authorName: au.name,
-      authorEmail: (Store.user.email || "").toLowerCase(),
-      text,
-      hiddenByAdmin: false,
-      createdAt: serverTimestamp()
+
+    const ok = await confirmAction({
+      title: "نشر المقتطف",
+      message: "هل أنت متأكد من نشر هذا المقتطف في صفحتك العامة للقراء؟",
+      confirmText: "نعم، انشر المقتطف",
+      icon: "quote"
     });
-    showToast("اتنشر مقتطفك في صفحتك!", "success");
-    await loadMySnippets();
-    renderHub(container, ctx);
+    if (!ok) return;
+
+    runButtonAction(
+      pubBtn,
+      async () => {
+        await addDoc(collection(db, "author_snippets"), {
+          authorId: au.id,
+          authorName: au.name,
+          authorEmail: (Store.user.email || "").toLowerCase(),
+          text,
+          hiddenByAdmin: false,
+          createdAt: serverTimestamp()
+        });
+        inp.value = "";
+        showToast("تم نشر مقتطفك في صفحتك بنجاح.", "success");
+        await loadMySnippets();
+        renderHub(container, ctx);
+        return true;
+      },
+      { loadingText: "جاري النشر...", doneText: "تم النشر", restoreAfter: false }
+    );
   });
 
   container.querySelectorAll("[data-del-mysnip]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const ok = await confirmAction({ title: "حذف المقتطف", message: "تمسح المقتطف ده؟", danger: true });
+      const ok = await confirmAction({
+        title: "حذف المقتطف",
+        message: "هل أنت متأكد من حذف هذا المقتطف نهائياً؟",
+        confirmText: "نعم، احذف",
+        danger: true
+      });
       if (!ok) return;
-      await deleteDoc(doc(db, "author_snippets", btn.getAttribute("data-del-mysnip")));
-      await loadMySnippets();
-      renderHub(container, ctx);
+
+      const sId = btn.getAttribute("data-del-mysnip");
+      runButtonAction(
+        btn,
+        async () => {
+          await deleteDoc(doc(db, "author_snippets", sId));
+          showToast("تم حذف المقتطف.", "info", 2200);
+          await loadMySnippets();
+          renderHub(container, ctx);
+          return true;
+        },
+        { iconOnly: true, burst: false, restoreAfter: false }
+      );
     });
   });
 
   container.querySelector("#my-au-av")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > MAX_AUTHOR_IMAGE_BYTES) {
+      e.target.value = "";
+      return showToast("يرجى اختيار صورة صالحة بحجم أقل من 8 ميجابايت.", "warning");
+    }
     const st = container.querySelector("#my-au-av-st");
-    st.textContent = "جاري الرفع...";
+    uploadingCount++;
+    st.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-600);"><span class="btn-spinner"></span><span>جاري رفع الصورة...</span></span>`;
     try {
       const res = await uploadAuthorMedia(file);
       avatarUrl = res.url;
       avatarKey = res.key;
-      st.textContent = "اترفعت الصورة، اضغط حفظ التعديلات.";
-    } catch (err) { st.textContent = err.message; }
+      st.innerHTML = `<span style="color:var(--success);font-weight:700;">تم رفع الصورة، اضغط «حفظ التعديلات» لاعتمادها.</span>`;
+    } catch (err) {
+      st.textContent = err.message;
+      showToast(err.message, "danger");
+    } finally {
+      uploadingCount = Math.max(0, uploadingCount - 1);
+    }
   });
 
   container.querySelector("#my-au-bn")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > MAX_AUTHOR_IMAGE_BYTES) {
+      e.target.value = "";
+      return showToast("يرجى اختيار صورة بنر صالحة بحجم أقل من 8 ميجابايت.", "warning");
+    }
     const st = container.querySelector("#my-au-bn-st");
-    st.textContent = "جاري رفع البنر...";
+    uploadingCount++;
+    st.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-600);"><span class="btn-spinner"></span><span>جاري رفع البنر...</span></span>`;
     try {
       const res = await uploadAuthorMedia(file);
       bannerUrl = res.url;
       bannerKey = res.key;
-      st.textContent = "اترفع البنر، اضغط حفظ التعديلات.";
-    } catch (err) { st.textContent = err.message; }
+      st.innerHTML = `<span style="color:var(--success);font-weight:700;">تم رفع البنر، اضغط «حفظ التعديلات» لاعتماده.</span>`;
+    } catch (err) {
+      st.textContent = err.message;
+      showToast(err.message, "danger");
+    } finally {
+      uploadingCount = Math.max(0, uploadingCount - 1);
+    }
   });
 
-  container.querySelector("#btn-save-my-au")?.addEventListener("click", async () => {
-    const updates = {
-      avatarUrl,
-      avatarKey,
-      bannerUrl,
-      bannerKey,
-      bio: container.querySelector("#my-au-bio").value.trim(),
-      socialLinks: {
-        facebook: container.querySelector("#my-au-fb").value.trim(),
-        instagram: container.querySelector("#my-au-ig").value.trim(),
-        x: container.querySelector("#my-au-x").value.trim(),
-        tiktok: container.querySelector("#my-au-tt").value.trim()
+  const saveAuBtn = container.querySelector("#btn-save-my-au");
+  saveAuBtn?.addEventListener("click", async () => {
+    if (uploadingCount > 0) {
+      return showToast("انتظر لحظة حتى يكتمل رفع الصور.", "warning");
+    }
+
+    const ok = await confirmAction({
+      title: "حفظ تعديلات صفحة المؤلف",
+      message: "هل أنت متأكد من حفظ وتحديث بيانات صفحتك العامة؟",
+      confirmText: "نعم، احفظ التعديلات",
+      icon: "save"
+    });
+    if (!ok) return;
+
+    runButtonAction(
+      saveAuBtn,
+      async () => {
+        const updates = {
+          avatarUrl,
+          avatarKey,
+          bannerUrl,
+          bannerKey,
+          bio: container.querySelector("#my-au-bio").value.trim(),
+          socialLinks: {
+            facebook: container.querySelector("#my-au-fb").value.trim(),
+            instagram: container.querySelector("#my-au-ig").value.trim(),
+            x: container.querySelector("#my-au-x").value.trim(),
+            tiktok: container.querySelector("#my-au-tt").value.trim()
+          },
+          updatedAt: serverTimestamp()
+        };
+        await updateDoc(doc(db, "authors", au.id), updates);
+        Object.assign(au, updates);
+        notifyStore();
+        showToast("تم تحديث صفحتك كمؤلف بنجاح.", "success");
+        return true;
       },
-      updatedAt: serverTimestamp()
-    };
-    await updateDoc(doc(db, "authors", au.id), updates);
-    Object.assign(au, updates);
-    notifyStore();
-    showToast("اتحدثت صفحتك بنجاح!", "success");
+      { loadingText: "جاري الحفظ...", doneText: "تم الحفظ", burst: true }
+    );
   });
 }
 
 /* ============================================================================
- * 5. الدعم الفني والإعدادات
+ * 5. الدعم الفني (مع عرض كامل لنص التذكرة ورد الإدارة) والإعدادات
  * ========================================================================== */
 
 function renderSupportTab() {
-  if (!Store.user) return `<section class="glass-card empty-state"><i data-lucide="life-buoy"></i><p>سجّل دخولك عشان تقدر تبعت تذكرة دعم فني وتتابع الرد.</p></section>`;
+  if (!Store.user) {
+    return `
+      <section class="glass-card empty-state">
+        <i data-lucide="life-buoy"></i>
+        <p>سجّل دخولك عشان تقدر تبعت تذكرة دعم فني وتتابع الرد.</p>
+      </section>
+    `;
+  }
   const wa = normalizeWhatsAppNumber(Store.settings.supportWhatsapp || "");
 
   return `
     <div class="two-col-grid">
       <section class="glass-card section-card">
-        <h2 class="section-title" style="margin-bottom:12px;"><i data-lucide="message-square-plus"></i><span>كلمنا لو محتاج مساعدة</span></h2>
-        <div class="form-group" style="margin-bottom:8px;"><label class="form-label">الموضوع *</label><input type="text" id="sup-sub" class="form-control" /></div>
-        <div class="form-group" style="margin-bottom:10px;"><label class="form-label">التفاصيل *</label><textarea id="sup-msg" class="form-control"></textarea></div>
+        <h2 class="section-title" style="margin-bottom:12px;">
+          <i data-lucide="message-square-plus"></i>
+          <span>تواصل مع الدعم الفني</span>
+        </h2>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label" for="sup-sub">
+            <i data-lucide="tag"></i>
+            <span>الموضوع *</span>
+          </label>
+          <input type="text" id="sup-sub" class="form-control" placeholder="مثال: استفسار عن طلب أو اشتراك..." />
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="form-label" for="sup-msg">
+            <i data-lucide="align-right"></i>
+            <span>التفاصيل *</span>
+          </label>
+          <textarea id="sup-msg" class="form-control" placeholder="اشرح استفسارك أو مشكلتك بالتفصيل..."></textarea>
+        </div>
+
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="btn-sup-send" class="btn btn-primary">إرسال</button>
-          ${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener" class="btn btn-success"><i data-lucide="message-circle"></i><span>واتساب الدعم</span></a>` : ""}
+          <button type="button" id="btn-sup-send" class="btn btn-primary">
+            <i data-lucide="send"></i>
+            <span>إرسال التذكرة</span>
+          </button>
+          ${wa ? `
+            <a href="https://wa.me/${wa}" target="_blank" rel="noopener" class="btn btn-success">
+              <i data-lucide="message-circle"></i>
+              <span>واتساب الدعم</span>
+            </a>
+          ` : ""}
         </div>
       </section>
 
       <section class="glass-card section-card">
-        <h2 class="section-title" style="margin-bottom:12px;"><i data-lucide="inbox"></i><span>تذاكرك (${hubState.tickets.length})</span></h2>
-        ${hubState.tickets.length === 0 ? `<p class="text-muted">مفيش تذاكر سابقة.</p>` : `
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${hubState.tickets.map((t) => `
-              <div style="padding:11px;border-radius:var(--radius-sm);background:var(--bg-paper);display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <div><strong>${escapeHtml(t.subject)}</strong><div class="text-muted" style="font-size:0.78rem;">${formatDateArabic(t.updatedAt || t.createdAt)}</div></div>
-                <span class="badge ${t.status === "answered" ? "badge-success" : "badge-warning"}">${t.status === "answered" ? "تم الرد" : t.status === "closed" ? "مغلقة" : "قيد المراجعة"}</span>
-              </div>
-            `).join("")}
+        <h2 class="section-title" style="margin-bottom:12px;">
+          <i data-lucide="inbox"></i>
+          <span>تذاكرك (${hubState.tickets.length})</span>
+        </h2>
+        ${hubState.tickets.length === 0 ? `
+          <div class="empty-state" style="padding:20px 10px;">
+            <i data-lucide="inbox"></i>
+            <p>لا توجد تذاكر دعم سابقة.</p>
+          </div>
+        ` : `
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            ${hubState.tickets.map((t) => {
+              const replyText = t.adminReply || t.reply || t.response || "";
+              const stLabel =
+                t.status === "answered" ? "تم الرد" : t.status === "closed" ? "مغلقة" : "قيد المراجعة";
+              const stCls =
+                t.status === "answered" ? "badge-success" : t.status === "closed" ? "badge-neutral" : "badge-warning";
+              const stIcon =
+                t.status === "answered" ? "check-circle-2" : t.status === "closed" ? "lock" : "clock";
+
+              return `
+                <article class="ticket-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong style="font-size:0.95rem;">${escapeHtml(t.subject || "تذكرة دعم")}</strong>
+                    <span class="badge ${stCls}">
+                      <i data-lucide="${stIcon}"></i>
+                      <span>${stLabel}</span>
+                    </span>
+                  </div>
+
+                  <small class="text-muted" style="display:inline-flex;align-items:center;gap:4px;">
+                    <i data-lucide="calendar" style="width:12px;height:12px;"></i>
+                    <span>${formatDateArabic(t.updatedAt || t.createdAt)}</span>
+                  </small>
+
+                  ${t.message ? `
+                    <p style="font-size:0.86rem;color:var(--text-secondary);line-height:1.7;white-space:pre-line;">
+                      ${escapeHtml(t.message)}
+                    </p>
+                  ` : ""}
+
+                  ${replyText ? `
+                    <div class="ticket-reply-box">
+                      <strong style="display:inline-flex;align-items:center;gap:6px;">
+                        <i data-lucide="message-square-reply" style="width:15px;height:15px;"></i>
+                        <span>رد الدعم الفني:</span>
+                      </strong>
+                      <p style="margin-top:3px;white-space:pre-line;line-height:1.7;">${escapeHtml(replyText)}</p>
+                    </div>
+                  ` : ""}
+                </article>
+              `;
+            }).join("")}
           </div>
         `}
       </section>
@@ -976,23 +1708,44 @@ function renderSupportTab() {
 }
 
 function bindSupportEvents(container, ctx) {
-  container.querySelector("#btn-sup-send")?.addEventListener("click", async () => {
-    const subject = container.querySelector("#sup-sub").value.trim();
-    const message = container.querySelector("#sup-msg").value.trim();
-    if (!subject || !message) return showToast("اكتب الموضوع والتفاصيل.", "warning");
-    await addDoc(collection(db, "support_tickets"), {
-      userId: Store.user.uid,
-      userName: Store.user.displayName || "مستخدم",
-      userEmail: (Store.user.email || "").toLowerCase(),
-      subject,
-      message,
-      status: "open",
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
+  const sendBtn = container.querySelector("#btn-sup-send");
+  sendBtn?.addEventListener("click", async () => {
+    const subEl = container.querySelector("#sup-sub");
+    const msgEl = container.querySelector("#sup-msg");
+    const subject = subEl.value.trim();
+    const message = msgEl.value.trim();
+    if (!subject || !message) return showToast("يرجى كتابة الموضوع والتفاصيل.", "warning");
+
+    const ok = await confirmAction({
+      title: "إرسال تذكرة الدعم",
+      message: "هل أنت متأكد من إرسال هذه الرسالة إلى فريق الدعم الفني؟",
+      confirmText: "نعم، أرسل التذكرة",
+      icon: "send"
     });
-    showToast("وصلت رسالتك وهنرد عليك قريب!", "success");
-    await loadTickets();
-    renderHub(container, ctx);
+    if (!ok) return;
+
+    runButtonAction(
+      sendBtn,
+      async () => {
+        await addDoc(collection(db, "support_tickets"), {
+          userId: Store.user.uid,
+          userName: Store.user.displayName || "مستخدم",
+          userEmail: (Store.user.email || "").toLowerCase(),
+          subject,
+          message,
+          status: "open",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        subEl.value = "";
+        msgEl.value = "";
+        showToast("تم استلام تذكرتك، وسنرد عليك قريباً.", "success");
+        await loadTickets();
+        renderHub(container, ctx);
+        return true;
+      },
+      { loadingText: "جاري الإرسال...", doneText: "تم الإرسال", restoreAfter: false }
+    );
   });
 }
 
@@ -1001,25 +1754,41 @@ function renderSettingsTab() {
   const appName = Store.labels.appName || "ص";
   return `
     <div class="two-col-grid">
-      <section class="glass-card section-card ${vip ? "vip-shimmer-card" : ""}" style="display:flex;flex-direction:column;gap:10px;">
-        <h2 class="section-title"><i data-lucide="crown"></i><span>اشتراك تطبيق «${escapeHtml(appName)}»</span></h2>
-        <p class="text-muted" style="font-size:0.88rem;">
+      <section class="glass-card section-card ${vip ? "vip-shimmer-card" : ""}" style="display:flex;flex-direction:column;gap:12px;">
+        <h2 class="section-title">
+          <i data-lucide="crown" class="icon-pulse"></i>
+          <span>اشتراك تطبيق «${escapeHtml(appName)}»</span>
+        </h2>
+        <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
           ${vip
             ? `باقتك النشطة: <strong>${escapeHtml(Store.subscription?.packageName || "مفعّلة")}</strong> — صالحة حتى <strong>${Store.subscription?.expiresAt ? formatDateArabic(Store.subscription.expiresAt) : "مفتوح"}</strong>.`
-            : `اشترك في تطبيق «${escapeHtml(appName)}» وافتح كل الكتب الرقمية بدون حدود!`
+            : `اشترك في تطبيق «${escapeHtml(appName)}» وافتح كل الكتب الرقمية المحمية بدون حدود.`
           }
         </p>
         <button type="button" id="btn-set-go-subs" class="btn btn-primary btn-sm" style="width:fit-content;">
-          <span>${vip ? "رقّي اشتراكك" : "شوف الباقات واشترك"}</span>
+          <i data-lucide="crown"></i>
+          <span>${vip ? "إدارة وتمديد الاشتراك" : "استعرض الباقات واشترك"}</span>
+          <i data-lucide="arrow-left"></i>
         </button>
       </section>
 
       <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:8px;">
-        <h2 class="section-title"><i data-lucide="file-text"></i><span>الصفحات والسياسات</span></h2>
-        <button type="button" class="btn btn-ghost btn-block" data-hub-pg="about">عن الدار</button>
-        <button type="button" class="btn btn-ghost btn-block" data-hub-pg="privacy">سياسة الخصوصية</button>
-        <button type="button" class="btn btn-ghost btn-block" data-hub-pg="terms">شروط الاستخدام</button>
-        <button type="button" class="btn btn-ghost btn-block" data-hub-pg="shipping">الشحن والاستبدال</button>
+        <h2 class="section-title">
+          <i data-lucide="file-text"></i>
+          <span>الصفحات والسياسات الرسمية</span>
+        </h2>
+        <button type="button" class="btn btn-ghost btn-block" style="justify-content:flex-start;" data-hub-pg="about">
+          <i data-lucide="info"></i><span>عن الدار والمنصة</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-block" style="justify-content:flex-start;" data-hub-pg="privacy">
+          <i data-lucide="shield-check"></i><span>سياسة الخصوصية</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-block" style="justify-content:flex-start;" data-hub-pg="terms">
+          <i data-lucide="file-text"></i><span>شروط الاستخدام</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-block" style="justify-content:flex-start;" data-hub-pg="shipping">
+          <i data-lucide="truck"></i><span>سياسة الشحن والاستبدال</span>
+        </button>
       </section>
     </div>
   `;
@@ -1032,70 +1801,60 @@ function bindSettingsEvents(container, ctx) {
   });
 }
 
-/**
- * فاتورة PDF مؤسسية للعميل مع رابط موقع التوصيل القابل للضغط
- */
+/* ============================================================================
+ * 6. فاتورة PDF الرسمية للعميل (بانر أحمر + نصوص بيضاء للشعار الأبيض + أيقونات SVG)
+ * ========================================================================== */
+
 function buildClientOrderPdfHtml(order) {
   const currency = Store.settings.currency || "ر.س";
   const siteName = Store.labels.siteName || "دار صفقات كتابية للنشر والتوزيع";
   const brandColor = Store.branding.primaryColor || "#C62828";
+  const brandDark = Store.branding.primaryDark || "#991B1B";
   const logoUrl = Store.branding.logoUrl || "";
   const code = String(order.orderNumber || order.id.slice(0, 12)).replace(/^#/, "");
   const st = ORDER_STATUS_META[order.status] || { label: order.status || "جديد" };
   const mapsUrl = order.location?.mapsUrl || "";
+  const payLabel = PAYMENT_MODE_LABELS[order.paymentMode] || "الدفع عند الاستلام";
 
-  return `
-    <div dir="rtl" style="max-width:780px;margin:0 auto;border:1px solid #E5DFDD;border-radius:18px;overflow:hidden;font-family:'IBM Plex Sans Arabic',sans-serif;">
-      <div style="background:${brandColor};color:#fff;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;">
-        <div style="display:flex;align-items:center;gap:12px;">
-          ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" style="height:42px;width:auto;object-fit:contain;" />` : ""}
-          <div>
-            <h1 style="font-size:19px;margin:0;color:#fff;">${escapeHtml(siteName)}</h1>
-            <div style="font-size:12px;opacity:0.9;">فاتورة عميل رسمية معتمدة</div>
-          </div>
-        </div>
-        <div style="text-align:left;">
-          <div style="font-size:16px;font-weight:800;" dir="ltr">${escapeHtml(code)}</div>
-          <div style="font-size:12px;">${formatDateArabic(order.createdAt)}</div>
-          <div style="font-size:12px;font-weight:700;">${st.label}</div>
-        </div>
-      </div>
-
-      <div style="padding:22px 26px;">
-        <div style="background:#FAF7F5;border:1px solid #EFE7E4;border-radius:12px;padding:13px;margin-bottom:18px;font-size:13px;line-height:1.9;">
-          <strong>المستلم:</strong> ${escapeHtml(order.customer?.name || "—")} |
-          <strong>الجوال:</strong> <span dir="ltr">${escapeHtml(order.customer?.phone || "—")}</span><br/>
-          <strong>العنوان:</strong> ${escapeHtml(order.location?.address || order.customer?.address || "—")}
-          ${mapsUrl ? `<br/><a href="${escapeHtml(mapsUrl)}" style="color:${brandColor};font-weight:700;text-decoration:underline;">فتح موقع التوصيل على خرائط جوجل</a>` : ""}
-        </div>
-
-        <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:18px;">
-          <thead>
-            <tr style="background:#FAF7F5;border-bottom:2px solid ${brandColor};">
-              <th style="padding:10px;text-align:right;">المنتج</th>
-              <th style="padding:10px;text-align:center;">الكمية</th>
-              <th style="padding:10px;text-align:center;">السعر</th>
-              <th style="padding:10px;text-align:left;">الإجمالي</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${(order.items || []).map((it) => `
-              <tr style="border-bottom:1px solid #EFE7E4;">
-                <td style="padding:10px;">${escapeHtml(it.title)}</td>
-                <td style="padding:10px;text-align:center;">${it.qty || 1}</td>
-                <td style="padding:10px;text-align:center;">${formatCurrency(it.unitPrice || 0, currency)}</td>
-                <td style="padding:10px;text-align:left;font-weight:700;">${formatCurrency((it.unitPrice || 0) * (it.qty || 1), currency)}</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-
-        <div style="text-align:left;font-size:14px;line-height:1.9;border-top:2px solid #EFE7E4;padding-top:12px;">
-          <div>المجموع الفرعي: <strong>${formatCurrency(order.subtotal || order.total || 0, currency)}</strong></div>
-          ${order.discount > 0 ? `<div style="color:#15803D;">التوفير (${escapeHtml(order.couponCode || "تلقائي")}): <strong>-${formatCurrency(order.discount, currency)}</strong></div>` : ""}
-          <div style="font-size:18px;color:${brandColor};margin-top:4px;">الإجمالي النهائي: <strong>${formatCurrency(order.total || 0, currency)}</strong></div>
-        </div>
-      </div>
-    </div>
-  `;
+  return buildOfficialPdfTemplate({
+    siteName,
+    docSubtitle: "فاتورة عميل رسمية معتمدة",
+    logoUrl,
+    brandColor,
+    brandDark,
+    invoiceCode: code,
+    issueDate: formatDateArabic(order.createdAt),
+    statusLabel: st.label,
+    recipientRows: [
+      { icon: "user", label: "اسم المستلم", value: order.customer?.name || "—" },
+      { icon: "phone", label: "رقم الجوال", value: order.customer?.phone || "—", ltr: true },
+      { icon: "pin", label: "عنوان التوصيل", value: order.location?.address || order.customer?.address || "—" }
+    ],
+    metaRows: [
+      { icon: "creditCard", label: "طريقة الدفع", value: payLabel },
+      { icon: "calendar", label: "تاريخ الطلب", value: formatDateArabic(order.createdAt) }
+    ],
+    tableHeaders: [
+      { label: "المنتج", align: "right" },
+      { label: "الكمية", align: "center" },
+      { label: "سعر الوحدة", align: "center" },
+      { label: "الإجمالي", align: "left" }
+    ],
+    tableRows: (order.items || []).map((it) => {
+      const qty = Number(it.qty || 1);
+      const unit = Number(it.unitPrice || 0);
+      return [
+        { value: it.title || "منتج", bold: true, align: "right" },
+        { value: String(qty), align: "center" },
+        { value: formatCurrency(unit, currency), align: "center" },
+        { value: formatCurrency(unit * qty, currency), bold: true, align: "left" }
+      ];
+    }),
+    subtotalText: formatCurrency(order.subtotal || order.total || 0, currency),
+    discountLabel: order.couponCode ? `قيمة التوفير (${order.couponCode})` : "قيمة التوفير",
+    discountText: Number(order.discount || 0) > 0 ? formatCurrency(order.discount, currency) : "",
+    totalText: formatCurrency(order.total || 0, currency),
+    mapsUrl,
+    footerNote: `شكراً لتسوقك من ${siteName} — يمكنك متابعة حالة تجهيز وشحن طلبك لحظياً من قسم «طلباتي» داخل حسابك باستخدام رقم الفاتورة المرجعي.`
+  });
 }
