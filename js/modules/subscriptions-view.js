@@ -42,27 +42,41 @@ const SUB_ORDER_META = {
   pending_verification: {
     label: "جاري مراجعة الإيصال والتفعيل",
     cls: "badge-warning",
-    icon: "clock"
+    icon: "clock",
+    stepIdx: 1
   },
   pending_whatsapp: {
     label: "بانتظار تأكيدك عبر واتساب",
     cls: "badge-info",
-    icon: "message-circle"
+    icon: "message-circle",
+    stepIdx: 0
   },
   activated: {
     label: "تم التفعيل بنجاح",
     cls: "badge-success",
-    icon: "check-circle-2"
+    icon: "check-circle-2",
+    stepIdx: 2
   },
   rejected: {
     label: "مرفوض — راجع الملاحظة",
     cls: "badge-danger",
-    icon: "x-circle"
+    icon: "x-circle",
+    stepIdx: -1
   }
 };
 
+const SUB_STEPS = [
+  { label: "إصدار الطلب", icon: "file-check-2" },
+  { label: "مراجعة الحوالة", icon: "shield-check" },
+  { label: "التفعيل الفوري", icon: "crown" }
+];
+
+const MAX_RECEIPT_SIZE_BYTES = 8 * 1024 * 1024;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 let unsubMySubOrders = null;
 let mySubOrders = [];
+let trackedUid = null;
 
 export function cleanup() {
   if (typeof unsubMySubOrders === "function") {
@@ -71,59 +85,101 @@ export function cleanup() {
   }
 }
 
+function getRemainingDays(expiresAt) {
+  if (!expiresAt) return null;
+  const ms = Date.parse(expiresAt) - Date.now();
+  if (Number.isNaN(ms) || ms <= 0) return 0;
+  return Math.ceil(ms / (1000 * 60 * 60 * 24));
+}
+
+function buildSubWhatsAppUrl(ord) {
+  const salesDigits = normalizeWhatsAppNumber(Store.settings.salesWhatsapp || "");
+  if (!salesDigits) return "";
+  const currency = Store.settings.currency || "ر.س";
+  const code = String(ord.ticketCode || ord.id?.slice(0, 12) || "").replace(/^#/, "");
+  const lines = [
+    `السلام عليكم، أتابع طلب الاشتراك من ${Store.labels.siteName}`,
+    `رقم تذكرة الاشتراك: ${code}`,
+    `البريد المستفيد: ${ord.targetEmail || ""}`,
+    `الباقة: ${ord.packageName || ""} (${ord.durationDays || 30} يوم)`,
+    `المبلغ النهائي: ${formatCurrency(ord.total || 0, currency)}`,
+    `وسيلة التحويل: ${ord.paymentMethodName || "تحويل مباشر"}`,
+    ord.receiptUrl
+      ? "تم رفع صورة إيصال التحويل في الموقع، أرجو المراجعة والتفعيل."
+      : "أرغب في تأكيد طلب الاشتراك وإتمام التفعيل."
+  ];
+  return `https://wa.me/${salesDigits}?text=${encodeURIComponent(lines.join("\n"))}`;
+}
+
 export async function render(container, ctx) {
   cleanup();
+
+  const currentUid = Store.user?.uid || null;
+  if (trackedUid !== currentUid) {
+    mySubOrders = [];
+    trackedUid = currentUid;
+  }
 
   if (!Store.paymentMethodsLoaded) {
     container.innerHTML = `
       <div class="boot-skeleton" aria-hidden="true">
-        <div class="skeleton-block" style="height:150px;"></div>
+        <div class="skeleton-block" style="height:170px;"></div>
         <div class="cards-grid">
-          <div class="skeleton-block" style="height:310px;"></div>
-          <div class="skeleton-block" style="height:310px;"></div>
-          <div class="skeleton-block" style="height:310px;"></div>
+          <div class="skeleton-block" style="height:330px;"></div>
+          <div class="skeleton-block" style="height:330px;"></div>
+          <div class="skeleton-block" style="height:330px;"></div>
         </div>
       </div>
     `;
   }
 
   await ensurePaymentMethods();
-  if (ctx.isStale?.()) return;
+  if (ctx.isStale?.() || !container.isConnected) return;
 
   const appName = Store.labels.appName || "ص";
   const currency = Store.settings.currency || "ر.س";
   const salesOpen = Store.settings.siteSubscriptionSalesEnabled !== false;
   const extCenter = Store.branding.externalSubCenter || {};
   const vip = isVipSubscriber();
-  const autoPkgCoupon = getAutoCouponFor(["packages"]);
+  const remainingDays = vip ? getRemainingDays(Store.subscription?.expiresAt) : null;
+  const autoPkgCoupon = getAutoCouponFor(["packages", "all"]);
 
   updateSeoMeta({
     title: `باقات الاشتراك في تطبيق ${appName} | ${Store.labels.siteName}`,
-    description: `اشترك مباشرة من موقع ${Store.labels.siteName} واستمتع بقراءة كل الكتب في تطبيق ${appName} بلا حدود.`
+    description: `اشترك مباشرة من موقع ${Store.labels.siteName} واستمتع بقراءة كل الكتب في تطبيق ${appName} بلا حدود.`,
+    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon-512.png"
   });
 
-  // رسم هيكل الصفحة الثابت مرة واحدة، وتحديث قائمة الطلبات لحظياً في منطقتها المستقلة دون قفزة
+  // رسم هيكل الصفحة مرة واحدة مع فصل قائمة الطلبات الحية لمنع أي وميض أو قفزة تمرير
   container.innerHTML = `
-    <!-- الترويسة المؤسسية للعضوية -->
+    <!-- الترويسة المؤسسية لعضوية القراءة الرقمية -->
     <section class="glass-card section-card ${vip ? "vip-shimmer-card" : ""}">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
         <div style="flex:1;min-width:240px;">
-          <span class="badge ${vip ? "badge-vip" : "badge-brand"}" style="margin-bottom:10px;">
-            <i data-lucide="crown" class="icon-pulse"></i>
-            <span>${vip ? "عضويتك المميزة نشطة حالياً" : `عضوية القراءة الرقمية — تطبيق «${escapeHtml(appName)}»`}</span>
-          </span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <span class="badge ${vip ? "badge-vip" : "badge-brand"}">
+              <i data-lucide="crown" class="icon-pulse"></i>
+              <span>${vip ? "عضويتك المميزة نشطة" : `عضوية تطبيق «${escapeHtml(appName)}» الرقمية`}</span>
+            </span>
+            ${vip && remainingDays !== null ? `
+              <span class="badge badge-success tabular-nums">
+                <i data-lucide="clock"></i>
+                <span>متبقٍ ${remainingDays} يوم</span>
+              </span>
+            ` : ""}
+          </div>
 
-          <h1 style="font-size:clamp(1.35rem,2.6vw,1.72rem);line-height:1.35;">
+          <h1 style="font-size:clamp(1.36rem,2.7vw,1.78rem);line-height:1.34;">
             ${vip
-              ? "مدّد اشتراكك أو رقّي باقتك بكل سهولة"
-              : `مكتبة كاملة في جيبك داخل تطبيق «${escapeHtml(appName)}»`
+              ? "مدّد اشتراكك أو رقّي باقتك بكل سلاسة"
+              : `افتح مكتبة «${escapeHtml(Store.labels.siteName)}» الكاملة في تطبيق «${escapeHtml(appName)}»`
             }
           </h1>
 
-          <p class="text-muted" style="font-size:0.9rem;margin-top:6px;line-height:1.75;max-width:620px;">
+          <p class="text-muted" style="font-size:0.9rem;margin-top:6px;line-height:1.78;max-width:640px;">
             ${vip
-              ? `باقتك الحالية: <strong>${escapeHtml(Store.subscription?.packageName || "مفعّلة")}</strong> — سارية حتى <strong>${Store.subscription?.expiresAt ? formatDateArabic(Store.subscription.expiresAt) : "مفتوح"}</strong>.`
-              : `اختر الباقة المناسبة لك، وبمجرد تفعيلها ستفتح لك كافة الإصدارات الرقمية المحمية تلقائياً عند تسجيل الدخول بنفس بريدك في تطبيق «${escapeHtml(appName)}».`
+              ? `باقتك الحالية: <strong>${escapeHtml(Store.subscription?.packageName || "مفعّلة")}</strong> — صالحة حتى <strong>${Store.subscription?.expiresAt ? formatDateArabic(Store.subscription.expiresAt) : "مفتوح"}</strong>.`
+              : `اختر الباقة المناسبة لك، وبمجرد التحقق من الحوالة يُفعّل اشتراكك مباشرة على بريدك الإلكتروني وتُفتح لك كافة الإصدارات الرقمية المحمية داخل تطبيق «${escapeHtml(appName)}».`
             }
           </p>
         </div>
@@ -139,37 +195,39 @@ export async function render(container, ctx) {
         ` : ""}
       </div>
 
-      <!-- شريط مزايا العضوية المختصر بأسلوب الشركات -->
+      <!-- مسار التفعيل السريع في 3 خطوات واضحة -->
       <div class="detail-meta-grid" style="margin-top:16px;">
         <div class="detail-meta-item">
-          <i data-lucide="book-open-check"></i>
+          <i data-lucide="layers"></i>
           <div>
-            <small>وصول غير محدود</small>
-            <strong>كافة الكتب والروايات الرقمية</strong>
+            <small>1. اختر باقتك</small>
+            <strong>باقات مرنة بخصومات واضحة</strong>
           </div>
         </div>
         <div class="detail-meta-item">
-          <i data-lucide="smartphone"></i>
+          <i data-lucide="landmark"></i>
           <div>
-            <small>تعدد الأجهزة</small>
-            <strong>مزامنة فورية لحسابك وقراءاتك</strong>
+            <small>2. حوّل وارفع الإيصال</small>
+            <strong>نسخ سريع للحساب ومعاينة فورية</strong>
           </div>
         </div>
         <div class="detail-meta-item">
           <i data-lucide="shield-check"></i>
           <div>
-            <small>تفعيل موثّق</small>
-            <strong>فاتورة رسمية ومتابعة لحظية</strong>
+            <small>3. تفعيل موثّق وفاتورة PDF</small>
+            <strong>يُفتح تلقائياً على بريدك في تطبيق «${escapeHtml(appName)}»</strong>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- تنبيه الخصم التلقائي للباقات إن وُجد -->
+    <!-- تنبيه الخصم التلقائي النشط للباقات -->
     ${autoPkgCoupon ? `
-      <div class="glass-card section-card" style="padding:14px 18px;border-color:rgba(21,128,61,0.3);background:var(--success-soft);color:var(--success);display:flex;align-items:center;gap:10px;">
+      <div class="glass-card section-card" style="padding:14px 18px;border-color:rgba(21,128,61,0.32);background:var(--success-soft);color:var(--success);display:flex;align-items:center;gap:10px;">
         <i data-lucide="sparkles" class="icon-sparkle" style="width:20px;height:20px;flex-shrink:0;"></i>
-        <strong style="font-size:0.9rem;">${escapeHtml(autoPkgCoupon.autoMessage || `عرض خاص: خصم تلقائي ${autoPkgCoupon.type === "percent" ? `${autoPkgCoupon.value}%` : formatCurrency(autoPkgCoupon.value, currency)} يُطبّق تلقائياً عند اختيار باقتك.`)}</strong>
+        <strong style="font-size:0.9rem;">
+          ${escapeHtml(autoPkgCoupon.autoMessage || `عرض متاح الآن: خصم تلقائي بقيمة ${autoPkgCoupon.type === "percent" ? `${autoPkgCoupon.value}%` : formatCurrency(autoPkgCoupon.value, currency)} يُطبّق تلقائياً عند اختيار باقتك.`)}
+        </strong>
       </div>
     ` : ""}
 
@@ -188,32 +246,35 @@ export async function render(container, ctx) {
       <section>
         <div class="section-header">
           <h2 class="section-title">
-            <i data-lucide="layers"></i>
-            <span>اختر الباقة المناسبة لك (${Store.packages.length})</span>
+            <i data-lucide="crown" class="icon-pulse"></i>
+            <span>باقات الاشتراك المتاحة</span>
           </h2>
+          <span class="badge badge-brand tabular-nums">
+            <i data-lucide="layers"></i>
+            <span>${Store.packages.length} باقات</span>
+          </span>
         </div>
 
         <div class="cards-grid">
           ${Store.packages.map((pkg) => {
-            const hasDisc = pkg.oldPrice && Number(pkg.oldPrice) > Number(pkg.price || 0);
-            const pct = hasDisc
-              ? Math.round(((pkg.oldPrice - pkg.price) / pkg.oldPrice) * 100)
-              : 0;
-            const dailyCost =
-              Number(pkg.durationDays || 0) > 0 && Number(pkg.price || 0) > 0
-                ? (Number(pkg.price) / Number(pkg.durationDays)).toFixed(2)
-                : null;
+            const price = Number(pkg.price || 0);
+            const oldPrice = Number(pkg.oldPrice || 0);
+            const hasDisc = oldPrice > price && oldPrice > 0;
+            const saveAmount = hasDisc ? oldPrice - price : 0;
+            const pct = hasDisc ? Math.round((saveAmount / oldPrice) * 100) : 0;
+            const durationDays = Number(pkg.durationDays || 30);
+            const dailyCost = durationDays > 0 && price > 0 ? (price / durationDays).toFixed(2) : null;
 
             return `
               <article class="glass-card plan-card ${pkg.isPopular ? "is-popular" : ""}">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                  <div>
-                    <h3 style="font-size:1.16rem;display:flex;align-items:center;gap:7px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                  <div style="min-width:0;">
+                    <h3 style="font-size:1.18rem;display:flex;align-items:center;gap:7px;">
                       <i data-lucide="crown" style="width:18px;height:18px;color:${pkg.isPopular ? "var(--brand-500)" : "var(--vip-gold)"};flex-shrink:0;"></i>
                       <span>${escapeHtml(pkg.name)}</span>
                     </h3>
                     ${pkg.promoTagline ? `
-                      <p class="text-brand" style="font-size:0.83rem;font-weight:600;margin-top:4px;">
+                      <p class="text-brand" style="font-size:0.83rem;font-weight:600;margin-top:4px;line-height:1.5;">
                         ${escapeHtml(pkg.promoTagline)}
                       </p>
                     ` : ""}
@@ -229,19 +290,19 @@ export async function render(container, ctx) {
                     ${hasDisc ? `
                       <span class="discount-ribbon-anim">
                         <i data-lucide="percent" style="width:11px;height:11px;"></i>
-                        <span>خصم ${pct}%</span>
+                        <span>وفر ${pct}%</span>
                       </span>
                     ` : ""}
                   </div>
                 </div>
 
                 <div class="plan-price-row">
-                  <span class="tabular-nums" style="font-size:1.85rem;font-weight:800;color:var(--brand-600);line-height:1.1;">
-                    ${formatCurrency(pkg.price || 0, currency)}
+                  <span class="tabular-nums" style="font-size:1.88rem;font-weight:800;color:var(--brand-600);line-height:1.1;">
+                    ${formatCurrency(price, currency)}
                   </span>
-                  ${hasDisc ? `<span class="price-old" style="font-size:0.95rem;">${formatCurrency(pkg.oldPrice, currency)}</span>` : ""}
+                  ${hasDisc ? `<span class="price-old" style="font-size:0.95rem;">${formatCurrency(oldPrice, currency)}</span>` : ""}
                   <span class="text-muted tabular-nums" style="font-size:0.84rem;">
-                    / ${pkg.durationDays || 30} يوم
+                    / ${durationDays} يوم
                   </span>
                   ${dailyCost ? `
                     <span class="badge badge-neutral tabular-nums" style="margin-right:auto;font-size:0.72rem;">
@@ -250,14 +311,21 @@ export async function render(container, ctx) {
                   ` : ""}
                 </div>
 
+                ${hasDisc ? `
+                  <div style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--success);font-weight:700;">
+                    <i data-lucide="badge-percent" style="width:15px;height:15px;"></i>
+                    <span>توفر ${formatCurrency(saveAmount, currency)} مقارنة بالسعر الأساسي</span>
+                  </div>
+                ` : ""}
+
                 <div class="plan-feature-list">
                   <div class="plan-feature-item">
                     <i data-lucide="calendar-days" style="color:var(--brand-500);"></i>
-                    <span>مدة الاشتراك: <strong class="tabular-nums">${pkg.durationDays || 30} يوماً</strong></span>
+                    <span>صلاحية كاملة لمدة <strong class="tabular-nums">${durationDays} يوماً</strong></span>
                   </div>
                   <div class="plan-feature-item">
                     <i data-lucide="smartphone" style="color:var(--brand-500);"></i>
-                    <span>تعمل على حتى <strong class="tabular-nums">${pkg.maxDevices || 5} أجهزة</strong></span>
+                    <span>دخول متزامن على حتى <strong class="tabular-nums">${pkg.maxDevices || 5} أجهزة</strong></span>
                   </div>
                   ${(pkg.features || []).map((ft) => `
                     <div class="plan-feature-item">
@@ -268,7 +336,11 @@ export async function render(container, ctx) {
                 </div>
 
                 <div style="margin-top:auto;padding-top:12px;">
-                  <button type="button" class="btn ${pkg.isPopular ? "btn-primary" : "btn-dark"} btn-block" data-choose-pkg="${escapeHtml(pkg.id)}">
+                  <button
+                    type="button"
+                    class="btn ${pkg.isPopular ? "btn-primary" : "btn-dark"} btn-block"
+                    data-choose-pkg="${escapeHtml(pkg.id)}"
+                  >
                     <i data-lucide="crown"></i>
                     <span>${vip ? "اختيار هذه الباقة" : "اشترك في هذه الباقة"}</span>
                     <i data-lucide="arrow-left"></i>
@@ -281,7 +353,7 @@ export async function render(container, ctx) {
       </section>
     `}
 
-    <!-- منطقة متابعة طلبات اشتراك العميل لحظياً -->
+    <!-- منطقة متابعة طلبات اشتراك العميل لحظياً بدون إعادة رسم الصفحة -->
     <div id="sub-orders-live-zone"></div>
   `;
 
@@ -304,8 +376,6 @@ export async function render(container, ctx) {
       return;
     }
 
-    const salesDigits = normalizeWhatsAppNumber(Store.settings.salesWhatsapp || "");
-
     zone.innerHTML = `
       <section class="glass-card section-card">
         <div class="section-header">
@@ -319,28 +389,37 @@ export async function render(container, ctx) {
           </span>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;flex-direction:column;gap:14px;">
           ${mySubOrders.map((ord) => {
             const st = SUB_ORDER_META[ord.status] || {
               label: ord.status || "قيد المراجعة",
               cls: "badge-neutral",
-              icon: "clock"
+              icon: "clock",
+              stepIdx: 0
             };
             const code = String(ord.ticketCode || ord.id.slice(0, 12)).replace(/^#/, "");
-            const waMsg = encodeURIComponent(
-              `السلام عليكم، أتابع طلب الاشتراك من ${Store.labels.siteName}\n` +
-              `رقم التذكرة: ${code}\n` +
-              `البريد المستفيد: ${ord.targetEmail || ""}\n` +
-              `الباقة: ${ord.packageName || ""}`
-            );
+            const waUrl = buildSubWhatsAppUrl(ord);
 
             return `
-              <article style="padding:15px;border-radius:var(--radius-md);background:rgba(255,255,255,0.88);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:10px;">
+              <article style="padding:16px;border-radius:var(--radius-md);background:rgba(255,255,255,0.9);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:12px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     <i data-lucide="receipt" style="width:17px;height:17px;color:var(--brand-500);"></i>
                     <strong class="ltr-text" style="font-size:1rem;">${escapeHtml(code)}</strong>
-                    <span class="text-muted" style="font-size:0.78rem;">• ${formatDateArabic(ord.createdAt)}</span>
+                    <button
+                      type="button"
+                      class="icon-only-btn"
+                      style="width:28px;height:28px;"
+                      data-copy-sub-txt="${escapeHtml(code)}"
+                      aria-label="نسخ رقم التذكرة"
+                      title="نسخ رقم التذكرة"
+                    >
+                      <i data-lucide="copy" style="width:13px;height:13px;"></i>
+                    </button>
+                    <span class="text-muted" style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;">
+                      <i data-lucide="calendar" style="width:12px;height:12px;"></i>
+                      <span>${formatDateArabic(ord.createdAt)}</span>
+                    </span>
                   </div>
                   <span class="badge ${st.cls}">
                     <i data-lucide="${st.icon}"></i>
@@ -348,7 +427,19 @@ export async function render(container, ctx) {
                   </span>
                 </div>
 
-                <!-- تفاصيل طلب الاشتراك كاملة ومنظمة بالأيقونات -->
+                <!-- مسار حالة الاشتراك المتصل في 3 خطوات -->
+                ${st.stepIdx >= 0 ? `
+                  <div class="order-stepper" style="grid-template-columns:repeat(3,1fr);">
+                    ${SUB_STEPS.map((step, i) => `
+                      <div class="order-step ${i < st.stepIdx ? "done" : i === st.stepIdx ? "current" : ""}">
+                        <div class="order-step-dot"><i data-lucide="${step.icon}"></i></div>
+                        <span>${step.label}</span>
+                      </div>
+                    `).join("")}
+                  </div>
+                ` : ""}
+
+                <!-- تفاصيل كاملة ومنظمة لطلب الاشتراك -->
                 <div class="detail-meta-grid">
                   <div class="detail-meta-item">
                     <i data-lucide="crown"></i>
@@ -377,10 +468,10 @@ export async function render(container, ctx) {
                   <div class="detail-meta-item">
                     <i data-lucide="wallet"></i>
                     <div>
-                      <small>المبلغ المدفوع</small>
+                      <small>المبلغ النهائي</small>
                       <strong class="text-brand tabular-nums">
                         ${formatCurrency(ord.total || 0, currency)}
-                        ${Number(ord.discount || 0) > 0 ? `<span class="text-success" style="font-size:0.76rem;"> (وفرت ${formatCurrency(ord.discount, currency)})</span>` : ""}
+                        ${Number(ord.discount || 0) > 0 ? `<span class="text-success" style="font-size:0.76rem;"> (خصم ${formatCurrency(ord.discount, currency)})</span>` : ""}
                       </strong>
                     </div>
                   </div>
@@ -392,21 +483,21 @@ export async function render(container, ctx) {
                       <i data-lucide="message-square-reply" style="width:15px;height:15px;"></i>
                       <span>ملاحظة الإدارة:</span>
                     </strong>
-                    <p style="margin-top:3px;">${escapeHtml(ord.adminNote)}</p>
+                    <p style="margin-top:3px;line-height:1.7;">${escapeHtml(ord.adminNote)}</p>
                   </div>
                 ` : ""}
 
-                <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--glass-border);">
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--glass-border);">
                   ${ord.receiptUrl ? `
                     <a href="${escapeHtml(ord.receiptUrl)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
                       <i data-lucide="image"></i>
                       <span>عرض الإيصال</span>
                     </a>
                   ` : ""}
-                  ${(ord.status === "pending_verification" || ord.status === "pending_whatsapp") && salesDigits ? `
-                    <a href="https://wa.me/${salesDigits}?text=${waMsg}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                  ${(ord.status === "pending_verification" || ord.status === "pending_whatsapp") && waUrl ? `
+                    <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
                       <i data-lucide="message-circle"></i>
-                      <span>متابعة واتساب</span>
+                      <span>تأكيد ومتابعة واتساب</span>
                     </a>
                   ` : ""}
                   <button type="button" class="btn btn-primary btn-sm" data-pdf-subord="${escapeHtml(ord.id)}">
@@ -421,10 +512,27 @@ export async function render(container, ctx) {
       </section>
     `;
 
+    zone.querySelectorAll("[data-copy-sub-txt]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const val = btn.getAttribute("data-copy-sub-txt");
+        await navigator.clipboard?.writeText(val).catch(() => {});
+        triggerActionBurst(btn, "#16A34A");
+        showToast("تم نسخ رقم تذكرة الاشتراك.", "success", 2200);
+      });
+    });
+
     zone.querySelectorAll("[data-pdf-subord]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const ord = mySubOrders.find((o) => o.id === btn.getAttribute("data-pdf-subord"));
-        if (ord) printInvoiceDocument(buildSubscriptionPdfHtml(ord));
+        if (!ord) return;
+        runButtonAction(
+          btn,
+          async () => {
+            printInvoiceDocument(buildSubscriptionPdfHtml(ord));
+            return true;
+          },
+          { loadingText: "جاري التجهيز...", doneText: "تم التجهيز", doneDuration: 700, burst: false }
+        );
       });
     });
 
@@ -439,6 +547,7 @@ export async function render(container, ctx) {
     unsubMySubOrders = onSnapshot(
       q,
       (snap) => {
+        if (!container.isConnected || ctx.isStale?.()) return;
         mySubOrders = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
@@ -450,28 +559,42 @@ export async function render(container, ctx) {
 }
 
 /**
- * نافذة إتمام الاشتراك: البريد المستفيد + الكوبون + طرق التحويل + معاينة الإيصال + التأكيد
+ * نافذة إتمام الاشتراك: البريد المستفيد + الكوبون (مع التحقق الكامل والإزالة) + طرق التحويل + معاينة الإيصال + التأكيد
  */
 function openSubscribeFlowModal(pkg, autoCoupon) {
   const currency = Store.settings.currency || "ر.س";
   const myEmail = (Store.user?.email || "").toLowerCase();
   const draftKey = `sub_flow_${pkg.id}`;
 
-  let activeCoupon = autoCoupon || null;
+  let manualCoupon = null;
   let selectedBankId = Store.paymentMethods[0]?.id || "";
   let receiptUrl = "";
   let receiptKey = "";
+  let localPreviewObjectUrl = null;
   let isUploadingReceipt = false;
 
-  const computeTotals = () => {
+  const getEffectiveCoupon = () => manualCoupon || autoCoupon || null;
+
+  const computeTotals = (couponOverride = undefined) => {
+    const cp = couponOverride !== undefined ? couponOverride : getEffectiveCoupon();
     const base = Number(pkg.price || 0);
-    if (!activeCoupon) return { base, discount: 0, total: base };
+    if (!cp) return { base, discount: 0, total: base, coupon: null };
+    if (Number(cp.minOrder || 0) > 0 && base < Number(cp.minOrder)) {
+      return { base, discount: 0, total: base, coupon: null, minNotMet: true };
+    }
     let discount =
-      activeCoupon.type === "percent"
-        ? (base * Number(activeCoupon.value || 0)) / 100
-        : Math.min(base, Number(activeCoupon.value || 0));
+      cp.type === "percent"
+        ? (base * Number(cp.value || 0)) / 100
+        : Math.min(base, Number(cp.value || 0));
     discount = Number(Math.min(base, discount).toFixed(2));
-    return { base, discount, total: Math.max(0, Number((base - discount).toFixed(2))) };
+    return { base, discount, total: Math.max(0, Number((base - discount).toFixed(2))), coupon: cp };
+  };
+
+  const cleanupPreviewUrl = () => {
+    if (localPreviewObjectUrl) {
+      URL.revokeObjectURL(localPreviewObjectUrl);
+      localPreviewObjectUrl = null;
+    }
   };
 
   const renderBankDetailsHtml = (bank) => {
@@ -479,13 +602,16 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
       return `<p class="text-muted">تواصل معنا عبر واتساب لمعرفة بيانات التحويل.</p>`;
     }
     return `
-      <div style="padding:13px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:9px;">
-        <div style="display:flex;align-items:center;gap:10px;">
+      <div style="padding:14px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:9px;">
+        <div style="display:flex;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--glass-border);">
           ${bank.iconUrl
-            ? `<img src="${escapeHtml(bank.iconUrl)}" style="width:38px;height:38px;border-radius:9px;object-fit:contain;background:#fff;padding:3px;border:1px solid var(--glass-border);" alt="" />`
-            : `<div style="width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="landmark"></i></div>`
+            ? `<img src="${escapeHtml(bank.iconUrl)}" style="width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;padding:4px;border:1px solid var(--glass-border);" alt="" />`
+            : `<div style="width:40px;height:40px;border-radius:10px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="landmark"></i></div>`
           }
-          <strong>${escapeHtml(bank.bankName)}</strong>
+          <div>
+            <strong style="display:block;">${escapeHtml(bank.bankName)}</strong>
+            <small class="text-muted">انسخ البيانات وأتمّ التحويل من تطبيق بنكك</small>
+          </div>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.86rem;">
@@ -516,7 +642,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
         ` : ""}
 
         ${bank.instructions ? `
-          <small class="text-muted" style="display:flex;align-items:flex-start;gap:5px;">
+          <small class="text-muted" style="display:flex;align-items:flex-start;gap:6px;padding-top:4px;border-top:1px dashed var(--glass-border);">
             <i data-lucide="info" style="width:14px;height:14px;color:var(--brand-500);flex-shrink:0;margin-top:2px;"></i>
             <span>${escapeHtml(bank.instructions)}</span>
           </small>
@@ -524,8 +650,6 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
       </div>
     `;
   };
-
-  const t = computeTotals();
 
   openModal({
     title: `الاشتراك في ${pkg.name}`,
@@ -551,7 +675,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
               <span>بريد آخر (هدية أو حساب ثانٍ)</span>
             </label>
           </div>
-          <input type="email" id="sub-other-email" class="form-control ltr-text hidden" style="margin-top:8px;" placeholder="اكتب البريد المطلوب تفعيل الاشتراك عليه..." />
+          <input type="email" id="sub-other-email" class="form-control ltr-text hidden" style="margin-top:8px;" placeholder="example@gmail.com" />
         </div>
 
         <div class="form-group">
@@ -570,7 +694,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
           <input type="tel" id="sub-cust-phone" class="form-control ltr-text" placeholder="9665XXXXXXXX" />
         </div>
 
-        <!-- كوبون خصم للباقة -->
+        <!-- كوبون خصم للباقة وملخص السعر -->
         <div class="form-group full-span">
           <label class="form-label" for="sub-cp-input">
             <i data-lucide="ticket-percent"></i>
@@ -583,13 +707,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
               <span>تطبيق</span>
             </button>
           </div>
-          <div id="sub-price-summary" style="margin-top:8px;padding:11px 14px;border-radius:var(--radius-md);background:rgba(255,255,255,0.88);border:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <span id="sub-cp-note" style="font-size:0.84rem;color:var(--success);display:inline-flex;align-items:center;gap:6px;">
-              <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
-              <span>${activeCoupon ? escapeHtml(activeCoupon.autoMessage || `تم تطبيق خصم ${activeCoupon.code} تلقائياً.`) : `مدة الباقة ${pkg.durationDays || 30} يوماً`}</span>
-            </span>
-            <strong id="sub-final-price" class="text-brand tabular-nums" style="font-size:1.15rem;">المطلوب: ${formatCurrency(t.total, currency)}</strong>
-          </div>
+          <div id="sub-price-summary" style="margin-top:9px;padding:12px 14px;border-radius:var(--radius-md);background:rgba(255,255,255,0.9);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:7px;"></div>
         </div>
 
         <!-- اختيار البنك أو المحفظة -->
@@ -638,7 +756,44 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
     `
   });
 
-  bindFormDraft(draftKey, document.getElementById("sub-flow-root"));
+  const flowRoot = document.getElementById("sub-flow-root");
+  bindFormDraft(draftKey, flowRoot);
+
+  // تحديث ملخص السعر والخصم لحظياً
+  const paintPriceSummary = () => {
+    const box = document.getElementById("sub-price-summary");
+    if (!box) return;
+    const t = computeTotals();
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.86rem;">
+        <span class="text-muted">سعر الباقة (${pkg.durationDays || 30} يوماً • ${pkg.maxDevices || 5} أجهزة)</span>
+        <strong class="tabular-nums">${formatCurrency(t.base, currency)}</strong>
+      </div>
+      ${t.discount > 0 ? `
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.86rem;color:var(--success);">
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
+            <span>التوفير (${escapeHtml(t.coupon?.code || "خصم تلقائي")})</span>
+            ${manualCoupon ? `<button type="button" class="link-btn" id="btn-sub-cp-remove" style="color:var(--danger);font-size:0.78rem;">إزالة</button>` : ""}
+          </span>
+          <strong class="tabular-nums">- ${formatCurrency(t.discount, currency)}</strong>
+        </div>
+      ` : ""}
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:7px;border-top:1px solid var(--glass-border);font-size:1.08rem;">
+        <strong>المبلغ المطلوب تحويله</strong>
+        <strong class="text-brand tabular-nums">${formatCurrency(t.total, currency)}</strong>
+      </div>
+    `;
+    box.querySelector("#btn-sub-cp-remove")?.addEventListener("click", () => {
+      manualCoupon = null;
+      const inp = document.getElementById("sub-cp-input");
+      if (inp) inp.value = "";
+      paintPriceSummary();
+      showToast("تمت إزالة الكوبون.", "info", 2200);
+    });
+    refreshIcons(box);
+  };
+  paintPriceSummary();
 
   const bindCopyBtns = (scopeEl) => {
     scopeEl.querySelectorAll("[data-copy-val]").forEach((b) => {
@@ -650,23 +805,26 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
       });
     });
   };
-  bindCopyBtns(document.getElementById("sub-flow-root"));
+  bindCopyBtns(flowRoot);
 
-  // تبديل البريد الحالي أو بريد آخر
+  // تبديل البريد الحالي أو بريد آخر (مع اكتشاف ذكي للمسودة المحفوظة)
   const lblMine = document.getElementById("lbl-em-mine");
   const lblOther = document.getElementById("lbl-em-other");
   const otherInp = document.getElementById("sub-other-email");
-  lblMine.onclick = () => {
-    lblMine.classList.add("active");
-    lblOther.classList.remove("active");
-    otherInp.classList.add("hidden");
+
+  const setEmailMode = (mode) => {
+    const isOther = mode === "other";
+    lblOther.classList.toggle("active", isOther);
+    lblMine.classList.toggle("active", !isOther);
+    otherInp.classList.toggle("hidden", !isOther);
+    if (isOther) otherInp.focus();
   };
-  lblOther.onclick = () => {
-    lblOther.classList.add("active");
-    lblMine.classList.remove("active");
-    otherInp.classList.remove("hidden");
-    otherInp.focus();
-  };
+
+  lblMine.onclick = () => setEmailMode("mine");
+  lblOther.onclick = () => setEmailMode("other");
+  if (otherInp.value.trim() && otherInp.value.trim().toLowerCase() !== myEmail) {
+    setEmailMode("other");
+  }
 
   // تبديل البنك المختار
   document.querySelectorAll("[data-pick-bank]").forEach((btn) => {
@@ -681,67 +839,106 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
     });
   });
 
-  // تطبيق كوبون للباقة محمي ضد التكرار
+  // تطبيق كوبون للباقة مع تحقق كامل من الصلاحية والحد الأدنى وعدد الاستخدامات
   const applyCpBtn = document.getElementById("btn-sub-cp-apply");
-  applyCpBtn.onclick = () =>
+  const cpInput = document.getElementById("sub-cp-input");
+
+  const applyCouponAction = () =>
     runButtonAction(
       applyCpBtn,
       async () => {
-        const code = document
-          .getElementById("sub-cp-input")
-          .value.trim()
-          .toUpperCase()
-          .replace(/[^A-Z0-9_-]/g, "");
+        const code = cpInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
         if (!code) {
           showToast("اكتب رمز الكوبون الأول.", "warning");
           return false;
         }
         const snap = await getDoc(doc(db, "coupons", code)).catch(() => null);
         if (!snap?.exists()) {
-          showToast("الكوبون ده مش موجود.", "danger");
+          showToast("رمز الكوبون غير صحيح.", "danger");
           return false;
         }
         const cp = { code: snap.id, ...snap.data() };
         if (cp.active === false || (cp.expiresAt && Date.parse(cp.expiresAt) <= Date.now())) {
-          showToast("الكوبون ده منتهي أو موقوف.", "danger");
+          showToast("الكوبون منتهي الصلاحية أو متوقف حالياً.", "danger");
+          return false;
+        }
+        if (Number(cp.maxUses || 0) > 0 && Number(cp.usedCount || 0) >= Number(cp.maxUses)) {
+          showToast("انتهى الحد الأقصى لاستخدام هذا الكوبون.", "danger");
           return false;
         }
         if (cp.scope !== "packages" && cp.scope !== "all") {
-          showToast("الكوبون ده للكتب مش لباقات الاشتراك.", "warning");
+          showToast("هذا الكوبون مخصص للكتب وليس لباقات الاشتراك.", "warning");
           return false;
         }
-        activeCoupon = cp;
-        const nt = computeTotals();
-        document.getElementById("sub-cp-note").innerHTML = `<i data-lucide="check-circle-2" style="width:15px;height:15px;"></i><span>تم تطبيق كوبون ${escapeHtml(cp.code)} (وفرت ${formatCurrency(nt.discount, currency)})</span>`;
-        refreshIcons(document.getElementById("sub-cp-note"));
-        document.getElementById("sub-final-price").textContent = `المطلوب: ${formatCurrency(nt.total, currency)}`;
-        showToast("تم تطبيق خصم الكوبون بنجاح.", "success");
+        const test = computeTotals(cp);
+        if (test.minNotMet) {
+          showToast(`الحد الأدنى لتفعيل هذا الكوبون ${formatCurrency(cp.minOrder, currency)}.`, "warning");
+          return false;
+        }
+
+        manualCoupon = cp;
+        paintPriceSummary();
+        showToast(`تم تطبيق كوبون ${cp.code} بنجاح.`, "success");
         return true;
       },
       { loadingText: "جاري التحقق...", doneText: "تم التطبيق", burst: true }
     );
 
-  // رفع الإيصال وعرض معاينة مصغرة
-  document.getElementById("sub-receipt-file").addEventListener("change", async (e) => {
+  applyCpBtn.onclick = applyCouponAction;
+  cpInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      applyCouponAction();
+    }
+  });
+
+  // رفع الإيصال مع التحقق من النوع والحجم ومعاينة فورية
+  const fileInput = document.getElementById("sub-receipt-file");
+  const receiptStatus = document.getElementById("sub-receipt-status");
+  const previewBox = document.getElementById("sub-receipt-preview-box");
+
+  fileInput.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const st = document.getElementById("sub-receipt-status");
-    const previewBox = document.getElementById("sub-receipt-preview-box");
+
+    if (!file.type.startsWith("image/")) {
+      fileInput.value = "";
+      return showToast("يرجى اختيار ملف صورة صالح لإيصال التحويل.", "warning");
+    }
+    if (file.size > MAX_RECEIPT_SIZE_BYTES) {
+      fileInput.value = "";
+      return showToast("حجم الصورة كبير جداً، يرجى اختيار صورة أقل من 8 ميجابايت.", "warning");
+    }
+
+    cleanupPreviewUrl();
+    localPreviewObjectUrl = URL.createObjectURL(file);
     isUploadingReceipt = true;
-    st.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-600);font-weight:600;"><span class="btn-spinner"></span><span>جاري رفع صورة الإيصال بأمان...</span></span>`;
+
+    receiptStatus.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-600);font-weight:600;"><span class="btn-spinner"></span><span>جاري رفع صورة الإيصال بأمان...</span></span>`;
+    previewBox.classList.remove("hidden");
+    previewBox.innerHTML = `
+      <div class="receipt-thumb-preview" style="background:var(--bg-paper);border-color:var(--brand-border);">
+        <img src="${localPreviewObjectUrl}" alt="جاري رفع الإيصال" style="opacity:0.75;" />
+        <div style="flex:1;min-width:0;">
+          <strong style="display:block;font-size:0.84rem;">جاري رفع الإيصال...</strong>
+          <small class="text-muted">${escapeHtml(file.name)}</small>
+        </div>
+      </div>
+    `;
 
     try {
       const res = await uploadTransferReceipt(file);
       receiptUrl = res.url;
       receiptKey = res.key;
-      st.innerHTML = `<span style="color:var(--success);font-weight:700;">تم رفع الإيصال بنجاح.</span>`;
-      previewBox.classList.remove("hidden");
+      cleanupPreviewUrl();
+
+      receiptStatus.innerHTML = `<span style="color:var(--success);font-weight:700;">تم رفع الإيصال بنجاح، يمكنك إتمام الإصدار الآن.</span>`;
       previewBox.innerHTML = `
         <div class="receipt-thumb-preview">
           <img src="${escapeHtml(receiptUrl)}" alt="معاينة الإيصال" />
           <div style="flex:1;min-width:0;">
-            <strong style="display:block;font-size:0.84rem;color:var(--success);">صورة الإيصال جاهزة للمراجعة</strong>
-            <small class="text-muted">يمكنك استبدال الصورة باختيار ملف آخر أعلاه.</small>
+            <strong style="display:block;font-size:0.84rem;color:var(--success);">صورة الإيصال مرفوعة وجاهزة</strong>
+            <small class="text-muted">يمكنك استبدالها أو معاينتها قبل الإرسال.</small>
           </div>
           <a href="${escapeHtml(receiptUrl)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
             <i data-lucide="eye"></i><span>معاينة</span>
@@ -751,14 +948,23 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
       refreshIcons(previewBox);
       triggerActionBurst(previewBox, "#16A34A");
     } catch (err) {
-      st.textContent = err.message;
+      cleanupPreviewUrl();
+      receiptUrl = "";
+      receiptKey = "";
+      previewBox.classList.add("hidden");
+      previewBox.innerHTML = "";
+      receiptStatus.textContent = err.message;
       showToast(err.message, "danger");
     } finally {
       isUploadingReceipt = false;
     }
   });
 
-  document.getElementById("btn-sf-cancel").onclick = closeModal;
+  document.getElementById("btn-sf-cancel").onclick = () => {
+    cleanupPreviewUrl();
+    closeModal();
+  };
+
   const submitBtn = document.getElementById("btn-sf-submit");
   submitBtn.onclick = async () => {
     if (isUploadingReceipt) {
@@ -770,11 +976,11 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
     const customerName = document.getElementById("sub-cust-name").value.trim();
     const customerPhone = document.getElementById("sub-cust-phone").value.trim();
 
-    if (!targetEmail || !targetEmail.includes("@")) {
-      return showToast("اكتب البريد الإلكتروني المطلوب بشكل صحيح.", "warning");
+    if (!EMAIL_REGEX.test(targetEmail)) {
+      return showToast("يرجى كتابة البريد الإلكتروني المستفيد بشكل صحيح.", "warning");
     }
-    if (!customerName || !customerPhone) {
-      return showToast("اكتب اسمك ورقم الجوال للتواصل.", "warning");
+    if (!customerName || customerPhone.replace(/[^\d]/g, "").length < 7) {
+      return showToast("يرجى كتابة اسمك ورقم الجوال بشكل صحيح للتواصل.", "warning");
     }
     if (Store.paymentMethods.length > 0 && !receiptUrl) {
       return showToast("يرجى رفع صورة إيصال التحويل البنكي أولاً لإتمام الاشتراك.", "warning");
@@ -807,7 +1013,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
           maxDevices: Number(pkg.maxDevices || 5),
           subtotal: totals.base,
           discount: totals.discount,
-          couponCode: activeCoupon?.code || "",
+          couponCode: totals.discount > 0 ? (totals.coupon?.code || "") : "",
           total: totals.total,
           paymentMethodId: bank?.id || "",
           paymentMethodName: bank?.bankName || "تحويل مباشر",
@@ -820,9 +1026,10 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
 
         try {
           const ref = await addDoc(collection(db, "subscription_orders"), payload);
-          if (activeCoupon?.code) {
-            updateDoc(doc(db, "coupons", activeCoupon.code), { usedCount: increment(1) }).catch(() => {});
+          if (totals.discount > 0 && totals.coupon?.code) {
+            updateDoc(doc(db, "coupons", totals.coupon.code), { usedCount: increment(1) }).catch(() => {});
           }
+          cleanupPreviewUrl();
           clearFormDraft(draftKey);
           closeModal();
           openSubscriptionSuccessModal({ id: ref.id, ...payload, createdAt: new Date() });
@@ -838,34 +1045,28 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
 }
 
 function openSubscriptionSuccessModal(ord) {
-  const salesDigits = normalizeWhatsAppNumber(Store.settings.salesWhatsapp || "");
+  const waUrl = buildSubWhatsAppUrl(ord);
   const currency = Store.settings.currency || "ر.س";
-  const msg = encodeURIComponent(
-    `السلام عليكم، أرسلت طلب اشتراك جديد من ${Store.labels.siteName}\n` +
-    `رقم تذكرة الاشتراك: ${ord.ticketCode}\n` +
-    `البريد المستفيد: ${ord.targetEmail}\n` +
-    `الباقة: ${ord.packageName} (${ord.durationDays} يوم)\n` +
-    `المبلغ: ${formatCurrency(ord.total, currency)}\n` +
-    `وسيلة التحويل: ${ord.paymentMethodName}\n` +
-    `تم رفع صورة الإيصال في الموقع، أرجو المراجعة والتفعيل.`
-  );
 
   openModal({
     title: `فاتورة الاشتراك ${ord.ticketCode}`,
     icon: "check-circle-2",
     bodyHtml: `
       <div style="text-align:center;padding:6px 0;">
-        <div style="width:54px;height:54px;border-radius:18px;background:var(--success-soft);color:var(--success);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;">
+        <div style="width:56px;height:56px;border-radius:18px;background:var(--success-soft);color:var(--success);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;">
           <i data-lucide="check-circle-2" style="width:28px;height:28px;"></i>
         </div>
-        <p style="font-weight:700;font-size:1.05rem;">وصلنا طلب اشتراكك والإيصال بنجاح</p>
+        <p style="font-weight:700;font-size:1.06rem;">تم إصدار فاتورة اشتراكك بنجاح</p>
         <p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.75;">
-          ابعت التذكرة على واتساب دلوقتي عشان الموظف يراجع الحوالة ويفعّل الاشتراك لحسابك (<strong class="ltr-text">${escapeHtml(ord.targetEmail)}</strong>) في أسرع وقت:
+          أرسل التذكرة عبر واتساب الآن لتسريع مراجعة الحوالة وتفعيل الباقة على الحساب (<strong class="ltr-text">${escapeHtml(ord.targetEmail)}</strong>):
         </p>
+        <div class="tabular-nums" style="font-size:1.35rem;font-weight:800;color:var(--brand-600);margin:10px 0 4px;">
+          ${formatCurrency(ord.total || 0, currency)}
+        </div>
       </div>
 
-      ${salesDigits ? `
-        <a href="https://wa.me/${salesDigits}?text=${msg}" target="_blank" rel="noopener" class="btn btn-success btn-lg btn-block">
+      ${waUrl ? `
+        <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-success btn-lg btn-block">
           <i data-lucide="message-circle"></i>
           <span>أرسل التذكرة على واتساب للتفعيل السريع</span>
         </a>
@@ -873,13 +1074,21 @@ function openSubscriptionSuccessModal(ord) {
 
       <button type="button" id="btn-sub-print-pdf" class="btn btn-ghost btn-block">
         <i data-lucide="printer"></i>
-        <span>احفظ فاتورة واتفاقية الاشتراك PDF</span>
+        <span>حفظ فاتورة واتفاقية الاشتراك PDF</span>
       </button>
     `
   });
 
-  document.getElementById("btn-sub-print-pdf")?.addEventListener("click", () => {
-    printInvoiceDocument(buildSubscriptionPdfHtml(ord));
+  const pdfBtn = document.getElementById("btn-sub-print-pdf");
+  pdfBtn?.addEventListener("click", () => {
+    runButtonAction(
+      pdfBtn,
+      async () => {
+        printInvoiceDocument(buildSubscriptionPdfHtml(ord));
+        return true;
+      },
+      { loadingText: "جاري تجهيز الفاتورة...", doneText: "جاهزة للطباعة", doneDuration: 700, burst: false }
+    );
   });
 }
 
