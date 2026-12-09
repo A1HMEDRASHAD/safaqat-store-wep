@@ -1,12 +1,106 @@
-/* الخلفية الزجاجية بنقوش هادئة تطفو كأنها في الفضاء */
+/* ============================================================================
+ * الهيكل العام، موجات الأثير الخلفية، البانر، الشريط العائم، والشبكات المتجاوبة
+ * ========================================================================== */
+
+/* 1. الخلفية الزجاجية الحية: موجات الأثير السلسة + النقوش الطافية */
 .ambient-bg {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: var(--z-bg);
   pointer-events: none;
   overflow: hidden;
+  contain: strict;
 }
 
+/* طبقة تموّج أثيري خفيفة تمتد عبر الخلفية بالكامل */
+.ambient-bg::before,
+.ambient-bg::after {
+  content: "";
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  border-radius: 44% 56% 48% 52% / 52% 46% 54% 48%;
+  will-change: transform;
+}
+
+.ambient-bg::before {
+  top: -28%;
+  height: 58vh;
+  background: radial-gradient(ellipse at 50% 60%, var(--aether-wave-1), transparent 72%);
+  filter: blur(42px);
+  animation: aetherDriftTop 22s ease-in-out infinite alternate;
+}
+
+.ambient-bg::after {
+  bottom: -30%;
+  height: 62vh;
+  background: radial-gradient(ellipse at 45% 40%, var(--aether-wave-2), var(--aether-wave-3) 45%, transparent 74%);
+  filter: blur(48px);
+  animation: aetherDriftBottom 28s ease-in-out infinite alternate;
+}
+
+/* شرائط موجات الأثير الانسيابية (تتناسق مع النقوش بدون إثقال المعالج) */
+.aether-waves {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.75;
+}
+
+.aether-wave {
+  position: absolute;
+  left: -25%;
+  width: 150%;
+  height: 220px;
+  background-repeat: repeat-x;
+  background-size: 900px 220px;
+  will-change: transform;
+}
+
+.aether-wave.wave-1 {
+  top: 12%;
+  opacity: 0.42;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 220' preserveAspectRatio='none'%3E%3Cpath d='M0,115 C150,45 300,185 450,115 C600,45 750,185 900,115 L900,220 L0,220 Z' fill='%23C62828' fill-opacity='0.06'/%3E%3Cpath d='M0,115 C150,45 300,185 450,115 C600,45 750,185 900,115' fill='none' stroke='%23C62828' stroke-opacity='0.14' stroke-width='1.5'/%3E%3C/svg%3E");
+  animation: waveFlowA 26s ease-in-out infinite alternate;
+}
+
+.aether-wave.wave-2 {
+  top: 44%;
+  opacity: 0.34;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 220' preserveAspectRatio='none'%3E%3Cpath d='M0,110 C180,175 320,35 450,110 C580,185 720,45 900,110' fill='none' stroke='%23D97706' stroke-opacity='0.16' stroke-width='1.4'/%3E%3Cpath d='M0,132 C180,192 320,58 450,132 C580,202 720,68 900,132' fill='none' stroke='%23C62828' stroke-opacity='0.10' stroke-width='1'/%3E%3C/svg%3E");
+  animation: waveFlowB 34s ease-in-out infinite alternate;
+}
+
+.aether-wave.wave-3 {
+  bottom: 4%;
+  opacity: 0.38;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 220' preserveAspectRatio='none'%3E%3Cpath d='M0,120 C160,60 290,170 450,120 C610,70 740,175 900,120 L900,220 L0,220 Z' fill='%23A51D24' fill-opacity='0.045'/%3E%3Cpath d='M0,120 C160,60 290,170 450,120 C610,70 740,175 900,120' fill='none' stroke='%23A51D24' stroke-opacity='0.12' stroke-width='1.3'/%3E%3C/svg%3E");
+  animation: waveFlowA 30s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes aetherDriftTop {
+  0%   { transform: translate3d(-4%, 0, 0) rotate(-2deg) scale(1); }
+  100% { transform: translate3d(4%, 22px, 0) rotate(2deg) scale(1.06); }
+}
+
+@keyframes aetherDriftBottom {
+  0%   { transform: translate3d(3%, 0, 0) rotate(1.5deg) scale(1); }
+  100% { transform: translate3d(-4%, -24px, 0) rotate(-2deg) scale(1.07); }
+}
+
+@keyframes waveFlowA {
+  0%   { transform: translate3d(-5%, 0, 0) scaleY(1); }
+  50%  { transform: translate3d(3%, -12px, 0) scaleY(1.06); }
+  100% { transform: translate3d(7%, 8px, 0) scaleY(0.96); }
+}
+
+@keyframes waveFlowB {
+  0%   { transform: translate3d(6%, 6px, 0) scaleY(0.95); }
+  50%  { transform: translate3d(-2%, -10px, 0) scaleY(1.05); }
+  100% { transform: translate3d(-7%, 10px, 0) scaleY(1); }
+}
+
+/* النقوش الهندسية الهادئة الطافية فوق موجات الأثير */
 .space-motif {
   position: absolute;
   inset: -140px;
@@ -52,8 +146,9 @@
 .ambient-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(98px);
-  opacity: 0.36;
+  filter: blur(92px);
+  opacity: 0.34;
+  will-change: transform;
   animation: orbDrift 24s ease-in-out infinite alternate;
 }
 
@@ -75,10 +170,11 @@
 }
 
 @keyframes orbDrift {
-  0%   { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(28px, -24px) scale(1.06); }
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(28px, -24px, 0) scale(1.06); }
 }
 
+/* 2. البطاقات الزجاجية وشاشة الصيانة */
 .glass-card {
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(165%);
@@ -86,7 +182,7 @@
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
   border-radius: var(--radius-lg);
-  transition: transform var(--transition-smooth), box-shadow var(--transition-smooth);
+  transition: transform var(--transition-smooth), box-shadow var(--transition-smooth), border-color var(--transition-fast);
 }
 
 .boot-screen {
@@ -99,54 +195,86 @@
   padding: 24px;
 }
 
-.maintenance-card { max-width: 440px; padding: 38px 30px; text-align: center; }
+.maintenance-card {
+  max-width: 440px;
+  padding: 38px 30px;
+  text-align: center;
+}
+
 .maintenance-icon {
-  width: 62px;
-  height: 62px;
+  width: 66px;
+  height: 66px;
   margin: 0 auto 16px;
-  border-radius: 20px;
+  border-radius: 22px;
   background: var(--brand-soft);
   color: var(--brand-500);
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 10px 24px var(--brand-soft);
+}
+
+.maintenance-icon i,
+.maintenance-icon svg {
+  width: 30px;
+  height: 30px;
 }
 
 .store-shell {
   position: relative;
-  z-index: 2;
+  z-index: var(--z-base);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
-/* شريط الإعلانات العلوي */
-.announcement-bar { background: var(--ink-900); color: #fff; font-size: 0.84rem; font-weight: 500; }
+/* 3. شريط الإعلانات العلوي */
+.announcement-bar {
+  background: linear-gradient(90deg, var(--ink-900), var(--ink-800), var(--ink-900));
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 500;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .announcement-inner {
-  max-width: 1180px;
+  max-width: var(--container-max);
   margin: 0 auto;
   padding: 8px 16px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  transition: opacity var(--transition-fast);
 }
-.announcement-inner i, .announcement-inner svg { width: 15px; height: 15px; color: #FCA5A5; }
 
-/* البانر العلوي الفارغ والأنيق: الشعار المتكيف المكبّر + أيقونة البحث + أيقونة الحساب فقط */
+.announcement-inner:hover {
+  opacity: 0.92;
+}
+
+.announcement-inner i,
+.announcement-inner svg {
+  width: 15px;
+  height: 15px;
+  color: #FCA5A5;
+  flex-shrink: 0;
+}
+
+/* 4. البانر العلوي الأنيق المتكيّف مع وضع تطبيق الويب PWA */
 .site-banner {
   position: sticky;
   top: 0;
-  z-index: 35;
+  z-index: var(--z-header);
+  padding-top: var(--safe-top);
   background: linear-gradient(135deg, var(--brand-500), var(--brand-600));
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 10px 30px rgba(132, 18, 24, 0.18);
 }
 
 .banner-inner {
-  max-width: 1180px;
+  max-width: var(--container-max);
   margin: 0 auto;
   padding: 11px 20px;
   min-height: 74px;
@@ -162,11 +290,18 @@
   flex-shrink: 0;
   transition: transform var(--transition-fast);
 }
-.banner-logo-link:hover { transform: scale(1.02); }
+
+.banner-logo-link:hover {
+  transform: scale(1.025);
+}
+
+.banner-logo-link:active {
+  transform: scale(0.97);
+}
 
 .banner-logo-img {
   display: block;
-  height: 54px; /* حجم متوسط مكبّر ومريح للعين يتكيّف مع الشعار الأفقي */
+  height: 54px;
   width: auto;
   max-width: 235px;
   object-fit: contain;
@@ -200,14 +335,24 @@
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .banner-circle-btn:hover {
   background: rgba(255, 255, 255, 0.28);
   transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
 }
-.banner-circle-btn i, .banner-circle-btn svg { width: 21px; height: 21px; }
+
+.banner-circle-btn:active {
+  transform: scale(0.92);
+}
+
+.banner-circle-btn i,
+.banner-circle-btn svg {
+  width: 21px;
+  height: 21px;
+}
 
 .banner-user-avatar {
   width: 100%;
@@ -216,7 +361,7 @@
   object-fit: cover;
 }
 
-/* حلقة ذهبية متحركة حول صورة المشترك المميز */
+/* حلقة ذهبية ناعمة حول صورة المشترك المميز */
 .vip-ring {
   position: absolute;
   inset: -4px;
@@ -224,92 +369,188 @@
   border: 2px solid #FDE047;
   box-shadow: 0 0 12px rgba(253, 224, 71, 0.65);
   pointer-events: none;
-  animation: vipPulse 2.6s ease-in-out infinite;
+  animation: vipPulse 2.8s ease-in-out infinite;
 }
 
 @keyframes vipPulse {
-  0%, 100% { transform: scale(1); opacity: 0.9; }
-  50%      { transform: scale(1.06); opacity: 0.5; }
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50%      { transform: scale(1.06); opacity: 0.55; }
 }
 
+/* عدّاد السلة مع قفزة حية عند الإضافة */
 .badge-dot {
   position: absolute;
   top: -4px;
   left: -4px;
-  min-width: 20px;
-  height: 20px;
+  min-width: 21px;
+  height: 21px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
   background: #fff;
   color: var(--brand-600);
   font-size: 0.72rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
 }
 
-/* بطاقات التشجيع اللطيفة (السلة وPWA) */
+.badge-dot.bump {
+  animation: cartCountBump 0.45s var(--spring-bounce);
+}
+
+@keyframes cartCountBump {
+  0%   { transform: scale(1); }
+  38%  { transform: scale(1.42) rotate(-8deg); }
+  72%  { transform: scale(0.92) rotate(4deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* 5. بطاقات التشجيع اللطيفة (السلة وتثبيت تطبيق الويب PWA) */
 .nudge-wrap {
-  max-width: 1180px;
+  max-width: var(--container-max);
   width: 100%;
   margin: 12px auto 0;
   padding: 0 20px;
+  animation: riseIn 0.3s var(--spring);
 }
 
 .nudge-card {
-  padding: 11px 16px;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  border-color: rgba(198, 40, 40, 0.2);
+  border-color: var(--brand-border);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 246, 245, 0.86));
 }
 
 .nudge-info {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   font-size: 0.89rem;
+  flex: 1;
+  min-width: 210px;
 }
-.nudge-info i, .nudge-info svg { color: var(--brand-500); width: 18px; height: 18px; flex-shrink: 0; }
-.nudge-actions { display: flex; align-items: center; gap: 8px; }
 
-/* المحتوى الرئيسي والتذييل */
+.nudge-icon-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-600);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nudge-info i,
+.nudge-info svg {
+  color: var(--brand-500);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.nudge-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 6. مساحة المحتوى الرئيسية وهيكل التحميل الفوري */
 .store-main {
   flex: 1;
   width: 100%;
-  max-width: 1180px;
+  max-width: var(--container-max);
   margin: 0 auto;
-  padding: 20px 20px 36px;
+  padding: 20px 20px 38px;
   display: flex;
   flex-direction: column;
   gap: 24px;
-  animation: riseIn 0.26s var(--spring);
+  animation: riseIn 0.28s var(--spring);
 }
 
 @keyframes riseIn {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
+.boot-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.skeleton-block {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--glass-border);
+}
+
+.skeleton-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 22%, rgba(255, 255, 255, 0.78) 50%, transparent 78%);
+  transform: translateX(100%);
+  animation: skeletonSweep 1.5s ease-in-out infinite;
+}
+
+@keyframes skeletonSweep {
+  0%   { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+.skeleton-hero {
+  height: 230px;
+}
+
+.skeleton-pills {
+  display: flex;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.skeleton-pill {
+  width: 96px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 16px;
+}
+
+.skeleton-card {
+  height: 290px;
+}
+
+/* 7. التذييل وبطاقة المطور */
 .site-footer {
-  max-width: 1180px;
+  max-width: var(--container-max);
   width: 100%;
   margin: 12px auto 0;
-  padding: 0 20px 108px;
+  padding: 0 20px calc(108px + var(--safe-bottom));
 }
 
 .footer-inner {
-  padding: 18px 22px;
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
-/* بطاقة المطور القابلة للنقر فوق سطر الحقوق */
 .dev-credit-wrap {
   display: flex;
   justify-content: center;
@@ -322,12 +563,12 @@
   padding: 8px 18px;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(250, 240, 240, 0.92));
-  border: 1px solid rgba(198, 40, 40, 0.22);
+  border: 1px solid var(--brand-border);
   box-shadow: 0 6px 18px rgba(45, 16, 16, 0.08);
   font-size: 0.84rem;
   font-weight: 600;
   color: var(--ink-900);
-  transition: all var(--transition-fast);
+  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .dev-credit-pill:hover {
@@ -336,37 +577,81 @@
   box-shadow: 0 10px 24px var(--brand-glow);
 }
 
-.dev-credit-pill strong { color: var(--brand-600); }
-.dev-credit-pill i, .dev-credit-pill svg { width: 15px; height: 15px; color: var(--brand-500); }
+.dev-credit-pill strong {
+  color: var(--brand-600);
+}
+
+.dev-credit-pill i,
+.dev-credit-pill svg {
+  width: 15px;
+  height: 15px;
+  color: var(--brand-500);
+}
 
 .footer-bottom-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
-.footer-brand { display: flex; flex-direction: column; }
-.footer-brand small { color: var(--text-muted); font-size: 0.78rem; }
-.footer-socials, .footer-links { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.footer-brand small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.footer-socials,
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.footer-links .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.footer-links .link-btn:hover {
+  background: var(--brand-soft);
+}
+
+.footer-links .link-btn i,
+.footer-links .link-btn svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.85;
+}
 
 /* ============================================================================
- * الشريط السفلي العائم الذكي المتكيّف مع التظليل المنسحب السلس (Liquid Sliding Pill)
+ * 8. الشريط السفلي العائم الذكي المتكيّف (Liquid Sliding Pill)
  * ========================================================================== */
 .store-dock {
   position: fixed;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(16px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 45;
+  z-index: var(--z-dock);
+  max-width: calc(100vw - 20px);
   padding: 6px;
   border-radius: 34px;
   background: var(--glass-dock);
-  backdrop-filter: blur(26px) saturate(190%);
-  -webkit-backdrop-filter: blur(26px) saturate(190%);
-  border: 1px solid rgba(198, 40, 40, 0.14);
-  box-shadow: 0 18px 46px rgba(38, 14, 14, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  border: 1px solid var(--brand-border);
+  box-shadow: 0 18px 46px rgba(38, 14, 14, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.94);
   overflow: hidden;
   animation: dockFloat 6s ease-in-out infinite alternate;
 }
@@ -388,26 +673,28 @@
   z-index: 1;
   opacity: 0;
   transition:
-    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.44s var(--spring),
+    width 0.36s var(--spring),
     opacity 0.2s ease;
 }
 
-.dock-pill-indicator.visible { opacity: 1; }
+.dock-pill-indicator.visible {
+  opacity: 1;
+}
 
 .dock-items-wrap {
   position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .dock-icon-btn {
   position: relative;
-  min-width: 54px;
+  min-width: 50px;
   height: 46px;
-  padding: 0 14px;
+  padding: 0 13px;
   border: none;
   border-radius: 26px;
   background: transparent;
@@ -420,16 +707,54 @@
   font-weight: 700;
   font-size: 0.82rem;
   white-space: nowrap;
-  transition: color 0.24s ease, transform var(--transition-fast);
+  transition: color 0.24s ease, transform var(--transition-fast), background var(--transition-fast);
 }
 
-.dock-icon-btn i, .dock-icon-btn svg { width: 21px; height: 21px; }
-.dock-icon-btn:active { transform: scale(0.92); }
-.dock-icon-btn.active { color: #fff; }
-.dock-icon-btn.ctx-primary { color: #fff; background: linear-gradient(135deg, var(--brand-500), var(--brand-600)); box-shadow: 0 6px 18px var(--brand-glow); }
-.dock-icon-btn.ctx-dark { color: #fff; background: var(--ink-900); }
+.dock-icon-btn i,
+.dock-icon-btn svg {
+  width: 21px;
+  height: 21px;
+  transition: transform var(--transition-bounce);
+}
 
-/* الشبكات المتجاوبة */
+.dock-icon-btn:hover:not(.active) {
+  color: var(--brand-600);
+}
+
+.dock-icon-btn:active {
+  transform: scale(0.91);
+}
+
+.dock-icon-btn.active {
+  color: #fff;
+}
+
+.dock-icon-btn.active i,
+.dock-icon-btn.active svg {
+  transform: scale(1.08);
+}
+
+.dock-icon-btn.ctx-primary {
+  color: #fff;
+  background: linear-gradient(135deg, var(--brand-500), var(--brand-600));
+  box-shadow: 0 6px 18px var(--brand-glow);
+}
+
+.dock-icon-btn.ctx-dark {
+  color: #fff;
+  background: var(--ink-900);
+}
+
+.dock-icon-btn.ctx-liked {
+  color: var(--brand-600);
+  background: var(--brand-soft);
+}
+
+.dock-icon-btn.ctx-liked svg {
+  fill: var(--brand-500);
+}
+
+/* 9. الشبكات المتجاوبة */
 .books-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(192px, 1fr));
@@ -453,12 +778,74 @@
 }
 
 @media (max-width: 720px) {
-  .banner-inner { padding: 9px 14px; min-height: 66px; }
-  .banner-logo-img { height: 44px; max-width: 195px; }
-  .banner-circle-btn { width: 40px; height: 40px; }
-  .store-main { padding: 14px 14px 28px; gap: 20px; }
-  .books-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .books-grid.list-mode { grid-template-columns: 1fr; }
-  .two-col-grid { grid-template-columns: 1fr; }
-  .site-footer { padding: 0 14px 104px; }
+  .banner-inner {
+    padding: 9px 14px;
+    min-height: 66px;
+  }
+
+  .banner-logo-img {
+    height: 44px;
+    max-width: 195px;
+  }
+
+  .banner-circle-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .nudge-wrap {
+    padding: 0 14px;
+  }
+
+  .store-main {
+    padding: 14px 14px 28px;
+    gap: 20px;
+  }
+
+  .books-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .books-grid.list-mode {
+    grid-template-columns: 1fr;
+  }
+
+  .two-col-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .skeleton-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .skeleton-card {
+    height: 245px;
+  }
+
+  .site-footer {
+    padding: 0 14px calc(104px + var(--safe-bottom));
+  }
+
+  .store-dock {
+    padding: 5px;
+  }
+
+  .dock-items-wrap {
+    gap: 3px;
+  }
+
+  .dock-icon-btn {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
+    font-size: 0.78rem;
+  }
+
+  .dock-icon-btn i,
+  .dock-icon-btn svg {
+    width: 20px;
+    height: 20px;
+  }
 }
