@@ -645,6 +645,7 @@ export function getPersonaUpdatedAt(){try{return Number(localStorage.getItem(PER
 export function savePersona(personaId, updatedAt=Date.now()) {
   const safe = personaId === "rawi" ? "rawi" : "mai";
   try { localStorage.setItem(PERSONA_STORAGE_KEY, safe); localStorage.setItem(PERSONA_STORAGE_KEY+"_at", String(updatedAt||Date.now())); } catch (_) {}
+  try { new BroadcastChannel("safaqat-assistant").postMessage({ type: "persona", persona: safe }); } catch (_) {}
   return safe;
 }
 
@@ -681,6 +682,7 @@ export function getAssistantPrefs() {
 export function saveAssistantPrefs(patch = {}) {
   const next = sanitizeAssistantPrefs({ ...getAssistantPrefs(), ...(patch || {}) });
   try { localStorage.setItem(ASSISTANT_PREFS_KEY, JSON.stringify(next)); } catch (_) {}
+  try { new BroadcastChannel("safaqat-assistant").postMessage({ type: "prefs", prefs: next }); } catch (_) {}
   return next;
 }
 

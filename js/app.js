@@ -587,6 +587,7 @@ window.addEventListener("storage",(e)=>{
  if(e.key==="safaqat_guest_cart_v2"&&!Store.user){try{Store.cart=JSON.parse(e.newValue||"[]")}catch(_){}syncHeaderAccountUI();}
 });
 
+try{const bc=new BroadcastChannel("safaqat-assistant");bc.onmessage=(e)=>{const d=e.data||{};if(d.type==="persona"&&(d.persona==="mai"||d.persona==="rawi"))window.dispatchEvent(new CustomEvent("safaqat:assistant-persona",{detail:{persona:d.persona}}));if(d.type==="prefs"){assistantPrefs=saveAssistantPrefs(d.prefs||{});applyAssistantVisibility();if(lastDockRender)renderDockWithAssistant(lastDockRender.items,lastDockRender.opts);}};}catch(_){}
 /* تفضيلات المساعد من إعدادات الحساب فقط: تُطبَّق فوراً على صورة الشريط والمحادثة */
 window.addEventListener("safaqat:assistant-prefs", (e) => {
   assistantPrefs = saveAssistantPrefs(e?.detail || {});

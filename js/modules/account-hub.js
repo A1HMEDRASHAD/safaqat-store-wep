@@ -6,6 +6,7 @@ import {
   getDocs,
   addDoc,
   updateDoc,
+  setDoc,
   deleteDoc,
   onSnapshot,
   query,
@@ -2034,10 +2035,10 @@ function bindSettingsEvents(container, ctx) {
     } catch (_) {}
     if (Store.user?.uid) {
       try {
-        await updateDoc(doc(db, "users", Store.user.uid), {
+        await setDoc(doc(db, "users", Store.user.uid), {
           assistantPrefs: { ...prefs, persona: getSavedPersona(), personaUpdatedAt: getPersonaUpdatedAt() },
           updatedAt: serverTimestamp()
-        });
+        }, { merge: true });
       } catch (_) {}
     }
     return prefs;
@@ -2083,7 +2084,8 @@ function bindSettingsEvents(container, ctx) {
       if (remoteAssistant && typeof remoteAssistant === "object" && !container.dataset.saPrefsSynced) {
         container.dataset.saPrefsSynced = "1";
         const before = JSON.stringify({ ...getAssistantPrefs(), persona: getSavedPersona() });
-        if (remoteAssistant.persona === "mai" || remoteAssistant.persona === "rawi") savePersona(remoteAssistant.persona);
+        const remoteAt = Number(remoteAssistant.personaUpdatedAt || 0);
+        if ((remoteAssistant.persona === "mai" || remoteAssistant.persona === "rawi") && remoteAt >= getPersonaUpdatedAt()) savePersona(remoteAssistant.persona, remoteAt || Date.now());
         saveAssistantPrefs(remoteAssistant);
         const after = JSON.stringify({ ...getAssistantPrefs(), persona: getSavedPersona() });
         if (before !== after) {

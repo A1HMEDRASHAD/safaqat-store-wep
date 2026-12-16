@@ -855,3 +855,14 @@ transition: opacity 0.34s ease;
 .vip-ring::after{top:-15px;width:28px;height:21px;z-index:4}
 #btn-account-hub{overflow:visible!important;position:relative}
 #header-vip-ring{inset:-3px}
+
+/* تاج وهالة المشترك فوق صورته فعلاً: الترويسة والحساب والسلة */
+#btn-account-hub{overflow:visible!important;position:relative}
+#header-vip-ring{position:absolute!important;inset:-3px!important;z-index:5;pointer-events:none}
+.vip-avatar-wrap{position:relative!important;display:inline-flex;flex:0 0 auto;overflow:visible!important;margin-top:14px}
+.account-avatar-wrap,.cart-avatar-wrap{overflow:visible!important}
+.vip-avatar-wrap .vip-ring{position:absolute!important;inset:-4px!important;z-index:5;pointer-events:none}
+.vip-ring::after{top:-16px!important;width:30px!important;height:22px!important;z-index:6}
+.cart-identity{overflow:visible!important}
+.account-profile-card{overflow:visible!important}
+.sa-bubble{overflow-wrap:anywhere}
