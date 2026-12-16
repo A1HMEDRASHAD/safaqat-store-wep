@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v27-shipping";
+const CACHE_NAME = "safaqat-store-v28-author-bundle";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [

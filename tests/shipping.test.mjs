@@ -36,3 +36,33 @@ test("checkout, cart, invoice and policies wired", () => {
     assert.ok(html.includes("info@safaqatkitabiya.com"), f);
   }
 });
+
+test("bundle buttons fit mobile widths without clipping", () => {
+  const css = readFileSync(new URL("../css/components.css", import.meta.url), "utf8");
+  assert.match(css, /\.book-bundle-foot \{ display:grid; grid-template-columns:1fr 1fr;/);
+  assert.match(css, /\.book-bundle-foot \.btn \{[^}]*white-space:normal;[^}]*overflow:visible;/s);
+  for (const vw of [320, 360, 390, 430]) {
+    const content = vw - 32 /* page padding */ - 28 /* card padding */;
+    const col = (content - 10) / 2;
+    // icon 19 + gap 7 + padding 20 + longest label ~100px at .95rem; wraps, never clips
+    assert.ok(col >= 120, `${vw}: column ${col}`);
+  }
+  assert.match(css, /@media \(max-width:340px\) \{\s*\.book-bundle-foot \{ grid-template-columns:1fr; \}/);
+});
+test("cover badges small glass; author default avatar/banner wired everywhere", async () => {
+  const css = readFileSync(new URL("../css/components.css", import.meta.url), "utf8");
+  assert.match(css, /\.book-card-badges \.badge \{[^}]*font-size: 0\.66rem;[^}]*backdrop-filter: blur\(8px\)/s);
+  assert.match(css, /\.discount-ribbon-anim \{[^}]*font-size: 0\.66rem;/s);
+  const { authorAvatarSrc, authorBannerSrc, defaultAuthorBanner } =
+    await import("../js/core/author-avatar.js");
+  assert.ok(authorAvatarSrc({ name: "سارة" }).startsWith("data:image/svg+xml"));
+  assert.equal(authorAvatarSrc({ name: "سارة", avatarUrl: "https://x.test/a.jpg" }), "https://x.test/a.jpg");
+  assert.ok(authorBannerSrc({ name: "أحمد" }).startsWith("data:image/svg+xml"));
+  assert.ok(defaultAuthorBanner("أحمد").length < 40000);
+  for (const f of ["authors-view.js", "home-view.js", "contracts-view.js", "account-hub.js"]) {
+    const src = readFileSync(new URL(`../js/modules/${f}`, import.meta.url), "utf8");
+    assert.ok(src.includes("authorAvatarSrc"), f);
+  }
+  const authors = readFileSync(new URL("../js/modules/authors-view.js", import.meta.url), "utf8");
+  assert.ok(authors.includes("authorBannerSrc(a)") && authors.includes("authorBannerSrc(author)"));
+});

@@ -6,6 +6,7 @@ import {
   loginWithGoogle,
   onAuthStateChanged
 } from "./core/firebase-client.js";
+import { authorAvatarSrc } from "./core/author-avatar.js";
 import {
   Store,
   subscribeStore,
@@ -766,7 +767,7 @@ function renderSmartSearchResults() {
       title: a.name || "",
       subtitle: "مؤلف لدى الدار",
       icon: "feather",
-      image: a.avatarUrl || "",
+      image: authorAvatarSrc(a),
       hay: `${a.name || ""} ${a.bio || ""}`.toLowerCase()
     });
   });

@@ -24,6 +24,7 @@ import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.j
 import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { buildOrderWhatsAppText } from "../core/checkout-messages.js";
+import { authorAvatarSrc } from "../core/author-avatar.js";
 import {
   normalizeShippingConfig, normalizeQuote, quoteErrorMessage,
   regionsFor, citiesFor, etaText
@@ -1667,10 +1668,7 @@ function renderFavoritesTab() {
           <div class="cards-grid">
             ${followed.map((a) => `
               <article class="glass-card section-card" style="display:flex;align-items:center;gap:12px;cursor:pointer;padding:13px;" data-go-au="${escapeHtml(a.id)}">
-                ${a.avatarUrl
-                  ? `<img src="${escapeHtml(safeUrl(a.avatarUrl))}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="" />`
-                  : `<div style="width:48px;height:48px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${escapeHtml((a.name || "م").charAt(0))}</div>`
-                }
+                <img src="${escapeHtml(authorAvatarSrc(a))}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="" />
                 <div style="min-width:0;flex:1;">
                   <strong style="display:flex;align-items:center;gap:4px;">
                     <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</span>

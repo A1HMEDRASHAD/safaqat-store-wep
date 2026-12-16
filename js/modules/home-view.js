@@ -15,6 +15,7 @@ import { getRecommendedBooks } from "../core/recommendations.js";
 import { serverBookHref, authorHref, SISTER_LINKS } from "../core/links.js";
 import { buildContractCardHtml } from "./contracts-view.js";
 import { buildBookBundleHtml, bindBookBundleEvents } from "./book-bundles.js";
+import { authorAvatarSrc } from "../core/author-avatar.js";
 import {
   refreshIcons,
   escapeHtml,
@@ -590,10 +591,7 @@ export async function render(container, ctx) {
         <div class="cards-grid">
           ${topAuthors.map((a) => `
             <article class="glass-card section-card" style="display:flex;align-items:center;gap:13px;cursor:pointer;padding:14px;" data-open-author="${escapeHtml(a.id)}">
-              ${a.avatarUrl
-                ? `<img src="${escapeHtml(safeUrl(a.avatarUrl))}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid #fff;box-shadow:var(--shadow-xs);" alt="${escapeHtml(a.name)}" loading="lazy" />`
-                : `<div style="width:54px;height:54px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);font-weight:800;font-size:1.25rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml((a.name || "م").charAt(0))}</div>`
-              }
+              <img src="${escapeHtml(authorAvatarSrc(a))}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid #fff;box-shadow:var(--shadow-xs);" alt="${escapeHtml(a.name)}" loading="lazy" />
               <div style="min-width:0;flex:1;">
                 <h3 style="font-size:0.98rem;display:flex;align-items:center;gap:5px;">
                   <a href="${escapeHtml(authorHref(a.id))}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</a>

@@ -15,6 +15,7 @@ import {
   showToast
 } from "../core/ui.js";
 import { bookHref, authorHref, contractHref, contractsHref, eventsHref } from "../core/links.js";
+import { authorAvatarSrc } from "../core/author-avatar.js";
 
 const TYPE_META = {
   new_book: { label: "تعاقد كتاب جديد", icon: "book-plus" },
@@ -199,7 +200,7 @@ export async function renderDetail(container, ctx) {
         <div class="cards-grid">
           ${author ? `
             <a class="glass-card section-card contract-linked-card" href="${escapeHtml(authorHref(author.id))}">
-              ${author.avatarUrl ? `<span class="glass-frame contract-linked-avatar"><img src="${escapeHtml(safeUrl(author.avatarUrl))}" alt="${escapeHtml(author.name || "")}" loading="lazy" /></span>` : `<span class="contract-linked-icon"><i data-lucide="feather"></i></span>`}
+              <span class="glass-frame contract-linked-avatar"><img src="${escapeHtml(authorAvatarSrc(author))}" alt="${escapeHtml(author.name || "")}" loading="lazy" /></span>
               <span><small class="text-muted">المؤلف</small><strong>${escapeHtml(author.name || contract.authorName || "")}</strong></span>
               <i data-lucide="arrow-left"></i>
             </a>` : ""}

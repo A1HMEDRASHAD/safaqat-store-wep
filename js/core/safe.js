@@ -9,7 +9,10 @@ export function safeUrl(url) {
   if (!raw) return "";
   try {
     const parsed = new URL(raw);
-    return parsed.protocol === "https:" ? parsed.href : "";
+    if (parsed.protocol === "https:") return parsed.href;
+    // صور المؤلف/البانر الافتراضية المولّدة داخل المشروع فقط
+    if (raw.startsWith("data:image/svg+xml;charset=utf-8,") && !/%3Cscript/i.test(raw)) return raw;
+    return "";
   } catch {
     return "";
   }

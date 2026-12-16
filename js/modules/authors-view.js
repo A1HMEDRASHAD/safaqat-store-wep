@@ -14,7 +14,7 @@ import {
   ensureContracts
 } from "../core/store.js";
 import { authorHref, contractHref } from "../core/links.js";
-import { defaultAuthorAvatar } from "../core/author-avatar.js";
+import { authorAvatarSrc, authorBannerSrc } from "../core/author-avatar.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
   refreshIcons,
@@ -138,7 +138,7 @@ export async function renderList(container, ctx) {
 
       return `
         <article class="glass-card" style="overflow:hidden;cursor:pointer;display:flex;flex-direction:column;" data-open-author="${escapeHtml(a.id)}">
-          <div style="height:76px;position:relative;background:${safeUrl(a.bannerUrl) ? `url(&quot;${escapeHtml(safeUrl(a.bannerUrl))}&quot;) center/cover` : "linear-gradient(135deg,var(--brand-500),var(--brand-600))"};">
+          <div style="height:76px;position:relative;background:url(&quot;${escapeHtml(authorBannerSrc(a))}&quot;) center/cover;">
             ${isFollowing ? `
               <span class="badge badge-solid" style="position:absolute;top:10px;left:10px;">
                 <i data-lucide="user-check"></i>
@@ -149,7 +149,7 @@ export async function renderList(container, ctx) {
 
           <div style="padding:0 16px 16px;margin-top:-32px;position:relative;z-index:2;display:flex;flex-direction:column;gap:9px;flex:1;">
             <div style="display:flex;align-items:flex-end;gap:12px;">
-              <img src="${escapeHtml(safeUrl(a.avatarUrl) || defaultAuthorAvatar(a.name, a.gender))}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;background:#fff;box-shadow:var(--shadow-sm);flex-shrink:0;" alt="${escapeHtml(a.name)}" loading="lazy" />
+              <img src="${escapeHtml(authorAvatarSrc(a))}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;background:#fff;box-shadow:var(--shadow-sm);flex-shrink:0;" alt="${escapeHtml(a.name)}" loading="lazy" />
               <div style="padding-top:32px;min-width:0;flex:1;">
                 <h2 style="font-size:1.05rem;display:flex;align-items:center;gap:5px;">
                   <a href="${escapeHtml(authorHref(a.id))}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</a>
@@ -375,12 +375,12 @@ export async function renderDetail(container, ctx) {
   container.innerHTML = `
     <!-- بطاقة المؤلف ببنر علوي على أسلوب X وأيقونات تواصل أصلية -->
     <section class="glass-card" style="overflow:hidden;">
-      <div style="height:175px;background:${safeUrl(author.bannerUrl) ? `url(&quot;${escapeHtml(safeUrl(author.bannerUrl))}&quot;) center/cover` : "linear-gradient(135deg,var(--brand-500),var(--brand-600))"};"></div>
+      <div style="height:175px;background:url(&quot;${escapeHtml(authorBannerSrc(author))}&quot;) center/cover;"></div>
 
       <div style="padding:0 22px 22px;margin-top:-50px;position:relative;z-index:2;">
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;">
           <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;">
-            <img src="${escapeHtml(safeUrl(author.avatarUrl) || defaultAuthorAvatar(author.name, author.gender))}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid #fff;background:#fff;box-shadow:var(--glass-shadow);" alt="${escapeHtml(author.name)}" />
+            <img src="${escapeHtml(authorAvatarSrc(author))}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid #fff;background:#fff;box-shadow:var(--glass-shadow);" alt="${escapeHtml(author.name)}" />
             <div style="padding-top:50px;">
               <h1 style="font-size:clamp(1.35rem,2.6vw,1.62rem);display:flex;align-items:center;gap:7px;">
                 <span>${escapeHtml(author.name)}</span>
