@@ -904,8 +904,14 @@ export function recordInterestSignal(book) {
       const k = `cat:${book.categoryId || book.category}`;
       map[k] = (map[k] || 0) + 2;
     }
+    if (book.branchId || book.branchName) {
+      const k = `br:${book.branchId || book.branchName}`;
+      map[k] = (map[k] || 0) + 3;
+    }
     if (book.authorId) map[`au:${book.authorId}`] = (map[`au:${book.authorId}`] || 0) + 3;
-    (book.tags || []).forEach((t) => { map[`tag:${t}`] = (map[`tag:${t}`] || 0) + 1; });
+    (book.tags || [])
+      .filter((t) => !/^(إصدارات سنة|كتب مدفوعة|مجاني|الأكثر مبيعاً|مجموعة مؤلفين|جيب|الروايات والقصص)/.test(String(t).trim()))
+      .forEach((t) => { map[`tag:${t}`] = (map[`tag:${t}`] || 0) + 1; });
     localStorage.setItem(LOCAL_INTERESTS_KEY, JSON.stringify(map));
   } catch (_) {}
 }

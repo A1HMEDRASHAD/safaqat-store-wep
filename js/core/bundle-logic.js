@@ -40,14 +40,37 @@ function shuffled(list, rand) {
   return arr;
 }
 
-function similarity(anchor, book) {
+/* وسوم ضوضاء (سنوات/أسعار/فئة قديمة/أسماء) لا تصنع تشابهاً حقيقياً */
+const NOISE_TAG_RE = /^(إصدارات سنة|كتب مدفوعة|مجاني|الأكثر مبيعاً|مجموعة مؤلفين|جيب|أعمال رقمية|اعمال رقمية|الروايات والقصص|إنتاج شركة)/;
+
+export function meaningfulTags(book) {
+  return [...new Set((book?.tags || [])
+    .map((t) => String(t).trim())
+    .filter((t) => t && !NOISE_TAG_RE.test(t) && t !== book?.authorName))];
+}
+
+function sameBranch(a, b) {
+  if (a.branchId && b.branchId) return a.branchId === b.branchId;
+  const an = a.branchName || a.branch, bn = b.branchName || b.branch;
+  return Boolean(an && bn && an === bn);
+}
+function sameCategory(a, b) {
+  if (a.categoryId && b.categoryId) return a.categoryId === b.categoryId;
+  return Boolean(a.category && b.category && a.category === b.category);
+}
+
+/* تشابه حقيقي: الفرع أولاً، ثم الفئة، ثم الوسوم النظيفة والمؤلف والسلسلة */
+export function similarityScore(anchor, book) {
   let score = 0;
-  if (anchor.categoryId && book.categoryId === anchor.categoryId) score += 4;
-  else if (anchor.category && book.category === anchor.category) score += 4;
-  if (anchor.branchId && book.branchId === anchor.branchId) score += 3;
-  if (anchor.authorId && book.authorId === anchor.authorId) score += 2;
-  const tags = new Set((anchor.tags || []).map((t) => String(t).toLowerCase()));
-  for (const t of book.tags || []) if (tags.has(String(t).toLowerCase())) score += 2;
+  if (sameBranch(anchor, book)) score += 12;
+  if (sameCategory(anchor, book)) score += 7;
+  if (anchor.authorId && book.authorId === anchor.authorId) score += 5;
+  const tags = new Set(meaningfulTags(anchor).map((t) => t.toLowerCase()));
+  let tagScore = 0;
+  for (const t of meaningfulTags(book)) {
+    if (tags.has(t.toLowerCase())) tagScore += t === "سلسلة" ? 2 : 3;
+  }
+  score += Math.min(9, tagScore);
   return score;
 }
 
@@ -67,10 +90,12 @@ export function pickBookBundle(books, { seedKey = "", excludeIds = new Set(), si
   const anchor = anchorPool[Math.floor(rand() * anchorPool.length)];
   const rest = pool.filter((b) => b.id !== anchor.id);
   const ranked = shuffled(rest, rand)
-    .map((b) => ({ b, s: similarity(anchor, b) }))
+    .map((b) => ({ b, s: similarityScore(anchor, b) }))
     .sort((x, y) => y.s - x.s)
     .map((x) => x.b);
-  const picks = [anchor, ...ranked.slice(0, size - 1)];
+  const strong = ranked.filter((b) => similarityScore(anchor, b) >= 7);
+  const fillers = ranked.filter((b) => !strong.includes(b));
+  const picks = [anchor, ...[...strong, ...fillers].slice(0, size - 1)];
   // ترتيب العرض: الأقرب للمرساة في المنتصف بصرياً
   return picks.length === 3 ? [picks[1], picks[0], picks[2]] : picks;
 }
