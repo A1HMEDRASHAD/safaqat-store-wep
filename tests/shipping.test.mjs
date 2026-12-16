@@ -26,7 +26,7 @@ test("totals never invent shipping", () => {
 });
 test("checkout, cart, invoice and policies wired", () => {
   const hub = readFileSync(new URL("../js/modules/account-hub.js", import.meta.url), "utf8");
-  for (const needle of ["chk-country", "chk-region", "chk-city", "quoteShipping", "shipping: shipSel", "shippingZone"])
+  for (const needle of ["chk-zone", "profile-zone", "settings-zone", "quoteShipping", "shipping: shipSel", "shippingZone"])
     assert.ok(hub.includes(needle), needle);
   const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   for (const href of ["./shipping.html", "./returns.html", "./terms.html", "./privacy.html"])
@@ -65,4 +65,17 @@ test("cover badges small glass; author default avatar/banner wired everywhere", 
   }
   const authors = readFileSync(new URL("../js/modules/authors-view.js", import.meta.url), "utf8");
   assert.ok(authors.includes("authorBannerSrc(a)") && authors.includes("authorBannerSrc(author)"));
+});
+
+import { searchZones, normalizeArabic } from "../js/core/zone-search.js";
+test("بحث المناطق بذكاء عربي وأدق منطقة أولاً", () => {
+  const zones = [
+    { country: "EG", countryName: "مصر", region: "الإسكندرية", city: "" },
+    { country: "EG", countryName: "مصر", region: "الإسكندرية", city: "سموحة" },
+    { country: "SA", countryName: "السعودية", region: "الرياض", city: "" }
+  ];
+  assert.equal(normalizeArabic("الإسكندريّة"), "الاسكندريه");
+  assert.equal(searchZones(zones, "اسكندريه")[0].city, "سموحة");
+  assert.equal(searchZones(zones, "سموحه مصر")[0].region, "الإسكندرية");
+  assert.equal(searchZones(zones, "لا يوجد").length, 0);
 });

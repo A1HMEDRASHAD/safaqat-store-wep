@@ -1913,3 +1913,20 @@ body.glass-v2 .book-cover-link { border-radius: calc(var(--radius-cover) - 4px);
 .book-bundle-cover{will-change:transform}
 .book-bundle-emblem{will-change:transform}
 @media (prefers-reduced-motion:reduce){.book-bundle,.book-bundle-cover,.book-bundle-emblem{will-change:auto}}
+
+/* بحث منطقة الشحن الأنيق — هوية الدار الزجاجية */
+.zone-search{position:relative}
+.zone-search-input-wrap{position:relative}
+.zone-search-input-wrap>svg,.zone-search-input-wrap>i{position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);width:19px;height:19px;color:var(--brand-500);pointer-events:none}
+.zone-search-input{padding-inline-start:44px!important;padding-inline-end:42px!important;border-radius:18px!important;background:rgba(255,255,255,.86)!important;backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 24px rgba(90,20,20,.07)}
+.zone-search-clear{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);cursor:pointer;font-size:18px;line-height:1}
+.zone-search-list{position:absolute;z-index:80;inset-inline:0;top:calc(100% + 8px);max-height:min(52vh,380px);overflow:auto;padding:8px;border-radius:22px;border:1px solid var(--glass-border);background:rgba(255,252,248,.97);backdrop-filter:blur(20px) saturate(1.25);box-shadow:0 24px 60px rgba(70,18,18,.20)}
+.zone-search-group{padding:9px 12px 5px;color:var(--brand-600);font-size:.78rem;font-weight:800}
+.zone-search-option{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:9px 12px;border:0;border-radius:16px;background:transparent;color:inherit;text-align:start;cursor:pointer;font:inherit}
+.zone-search-option svg{width:18px;height:18px;color:var(--brand-500);flex:none}
+.zone-search-option strong{display:block;line-height:1.45}
+.zone-search-option small{display:block;color:var(--text-muted);line-height:1.5}
+.zone-search-option[aria-selected="true"],.zone-search-option:hover{background:linear-gradient(135deg,var(--brand-soft),rgba(255,255,255,.75));outline:1px solid var(--brand-border)}
+.zone-search-empty{padding:22px 14px;text-align:center;color:var(--text-muted);line-height:1.8}
+.zone-search-selected{display:flex;align-items:center;gap:8px;margin-top:9px;padding:10px 13px;border-radius:16px;background:var(--brand-soft);border:1px solid var(--brand-border);color:var(--brand-600);font-weight:700;line-height:1.6}
+@media(max-width:560px){.zone-search-list{max-height:46vh;border-radius:20px}.zone-search-option{min-height:56px}}

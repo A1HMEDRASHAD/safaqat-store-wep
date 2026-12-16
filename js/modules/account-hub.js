@@ -29,6 +29,7 @@ import {
   normalizeShippingConfig, normalizeQuote, quoteErrorMessage,
   regionsFor, citiesFor, etaText
 } from "../core/shipping.js";
+import { searchZones, groupZones, zoneLabel } from "../core/zone-search.js";
 import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
 import {
   Store,
@@ -219,6 +220,8 @@ async function refreshShippingConfig(container, ctx) {
   }
   if (ship.status === "fulfilled") {
     hubState.shippingConfig = normalizeShippingConfig(ship.value);
+    const pr = profileRegion();
+    if (pr.country && !hubState.shippingSelection?.country) saveShippingSelection(pr);
     hubState.shippingConfigError = "";
   } else {
     hubState.shippingConfigError = ship.reason?.message || "تعذر قراءة مناطق الشحن.";
@@ -247,6 +250,81 @@ function saveShippingSelection(sel) {
   try { localStorage.setItem("safaqat_shipping_selection", JSON.stringify(sel)); } catch (_) {}
 }
 
+function zoneSearchHtml(id, sel = {}) {
+  const label = [sel.country, sel.region, sel.city].filter(Boolean).join(" — ");
+  return `<div class="zone-search" data-zone-search="${id}">
+    <div class="zone-search-input-wrap"><i data-lucide="search"></i>
+      <input type="search" id="${id}" class="form-control zone-search-input" role="combobox" aria-expanded="false" aria-controls="${id}-list" aria-autocomplete="list" autocomplete="off"
+        placeholder="اكتب مدينتك أو محافظتك أو بلدك…" value="${escapeHtml(label)}" />
+      <button type="button" class="zone-search-clear" data-zone-clear aria-label="مسح المنطقة">×</button>
+    </div>
+    <div id="${id}-list" class="zone-search-list hidden" role="listbox"></div>
+    ${label ? `<div class="zone-search-selected"><i data-lucide="map-pin"></i><span>${escapeHtml(label)}</span></div>` : ""}
+  </div>`;
+}
+function bindZoneSearch(scope, id, onPick) {
+  const wrap = scope.querySelector(`[data-zone-search="${id}"]`);
+  const input = wrap?.querySelector(`#${id}`), list = wrap?.querySelector(`#${id}-list`);
+  if (!wrap || !input || !list) return;
+  let results = [], active = -1;
+  const close = () => { list.classList.add("hidden"); input.setAttribute("aria-expanded", "false"); active = -1; };
+  const paint = () => {
+    const q = input.value.trim();
+    results = searchZones(hubState.shippingConfig?.zones || [], q, 30);
+    if (!q) { list.innerHTML = `<div class="zone-search-empty">ابدأ بكتابة اسم مدينتك أو محافظتك، وسنقترح عليك المناطق المطابقة.</div>`; }
+    else if (!results.length) { list.innerHTML = `<div class="zone-search-empty">لا منطقة مطابقة لـ«${escapeHtml(q)}». جرّب اسم المدينة أو المحافظة بلا همزات.</div>`; }
+    else {
+      let idx = 0;
+      list.innerHTML = groupZones(results).map((g) => `
+        <div class="zone-search-group">${escapeHtml([g.country, g.region].filter(Boolean).join(" — "))}</div>
+        ${g.zones.map((z) => `<button type="button" class="zone-search-option" role="option" id="${id}-opt-${idx}" data-zone-idx="${idx++}" aria-selected="false">
+          <i data-lucide="map-pin"></i><span><strong>${escapeHtml(z.city || z.region || z.countryName || z.country)}</strong>
+          <small>${escapeHtml(zoneLabel(z))}${z.configured && z.enabled && !z.blocked ? "" : " • سعر الشحن لم يُضبط بعد"}</small></span></button>`).join("")}`).join("");
+      list.querySelectorAll("[data-zone-idx]").forEach((b) => b.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); pick(results[Number(b.dataset.zoneIdx)]);
+      }));
+    }
+    list.classList.remove("hidden"); input.setAttribute("aria-expanded", "true"); refreshIcons(list);
+  };
+  const pick = async (z) => {
+    if (!z) return;
+    const sel = { zoneId: z.id, country: z.countryName || z.country, region: z.region || "", city: z.city || "" };
+    input.value = zoneLabel(z); close();
+    await onPick(sel, z);
+  };
+  input.addEventListener("focus", paint);
+  input.addEventListener("input", () => { active = -1; paint(); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") return close();
+    if (!results.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); paint();
+      active = e.key === "ArrowDown" ? Math.min(results.length - 1, active + 1) : Math.max(0, active - 1);
+      list.querySelectorAll(".zone-search-option").forEach((o, i) => o.setAttribute("aria-selected", i === active ? "true" : "false"));
+      list.querySelector(`#${id}-opt-${active}`)?.scrollIntoView({ block: "nearest" });
+      input.setAttribute("aria-activedescendant", `${id}-opt-${active}`);
+    } else if (e.key === "Enter" && active >= 0) { e.preventDefault(); pick(results[active]); }
+  });
+  wrap.querySelector("[data-zone-clear]")?.addEventListener("click", async () => {
+    input.value = ""; close(); await onPick({}, null); input.focus();
+  });
+  document.addEventListener("pointerdown", (e) => { if (!wrap.contains(e.target)) close(); }, { once: true });
+}
+function paymentInfoLabel(ord) {
+  const mode = String(ord?.paymentMode || ord?.paymentMethod || "").toLowerCase();
+  const paid = ord?.paymentStatus === "paid" || ord?.status === "paid";
+  const status = paid ? "مدفوع" : mode.includes("cod") || mode.includes("whatsapp") ? "يُدفع عند الاستلام" : "قيد الانتظار";
+  const txn = mode.includes("paypal") ? String(ord?.paypalCaptureId || ord?.paymentId || ord?.paypalOrderId || "") : "";
+  return { status, txn };
+}
+function profileRegion() { return Store.userProfile?.shippingRegion || {}; }
+async function saveProfileRegion(sel) {
+  saveShippingSelection(sel);
+  if (Store.user?.uid) {
+    await setDoc(doc(db, "users", Store.user.uid), { shippingRegion: sel, updatedAt: serverTimestamp() }, { merge: true });
+    Store.userProfile = { ...(Store.userProfile || {}), shippingRegion: sel };
+  }
+}
 function calculateCartTotals(coupon, cartOverride = null) {
   const cleanCart = sanitizeCart(cartOverride || Store.cart).map((it) => {
     if (it.categoryId && it.branchId) return it;
@@ -315,6 +393,11 @@ function renderHub(container, ctx) {
       </div>
     </section>
 
+    ${user && !profileRegion().country ? `<section class="glass-card section-card" style="margin-bottom:14px;">
+      <h3 class="section-title"><i data-lucide="map-pin"></i><span>أكمل منطقتك لتصلك طلباتك بلا تأخير</span></h3>
+      <p class="form-hint">نحتاج بلدك ومحافظتك ومدينتك الحقيقية لحساب الشحن وتوصيل الكتب الورقية إليك، ولا نطلب ما لا يلزم. يمكنك تعديلها متى شئت من الإعدادات.</p>
+      <div class="form-group full-span"><label class="form-label" for="profile-zone"><span>منطقتك *</span></label>${zoneSearchHtml("profile-zone", profileRegion())}</div>
+    </section>` : ""}
     <nav class="account-quick-grid" aria-label="ملخص حسابك">
       <button type="button" data-hub-tab="cart"><i data-lucide="shopping-bag"></i><strong>${cartCount}</strong><span>في السلة</span></button>
       <button type="button" data-hub-tab="orders"><i data-lucide="receipt"></i><strong>${hubState.orders.length}</strong><span>طلباتي</span></button>
@@ -419,6 +502,10 @@ function renderHub(container, ctx) {
     );
   });
 
+  bindZoneSearch(container, "profile-zone", async (sel) => {
+    if (!sel.country) return;
+    await saveProfileRegion(sel); showToast("حُفظت منطقتك في حسابك وستُستخدم افتراضياً لطلباتك.", "success"); renderHub(container, ctx);
+  });
   if (hubState.tab === "cart") bindCartEvents(container, ctx);
   if (hubState.tab === "orders") bindOrdersEvents(container, ctx);
   if (hubState.tab === "favorites") bindFavoritesEvents(container, ctx);
@@ -871,24 +958,10 @@ function openCheckoutModal(container, ctx) {
           <input type="tel" id="chk-phone" class="form-control ltr-text" placeholder="9665XXXXXXXX" />
         </div>
 
-        <div class="form-group">
-          <label class="form-label" for="chk-country">
-            <i data-lucide="globe"></i><span>الدولة *</span>
-          </label>
-          <select id="chk-country" class="form-control"><option value="">اختر الدولة…</option></select>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="chk-region">
-            <i data-lucide="map"></i><span>المحافظة/المنطقة *</span>
-          </label>
-          <select id="chk-region" class="form-control"><option value="">اختر المحافظة/المنطقة…</option></select>
-        </div>
         <div class="form-group full-span">
-          <label class="form-label" for="chk-city">
-            <i data-lucide="building-2"></i><span>المدينة/المركز *</span>
-          </label>
-          <select id="chk-city" class="form-control"><option value="">اختر المدينة…</option></select>
-          <input type="text" id="chk-city-text" class="form-control hidden" placeholder="اكتب مدينتك…" />
+          <label class="form-label" for="chk-zone"><i data-lucide="map-pin"></i><span>منطقة التوصيل *</span></label>
+          ${zoneSearchHtml("chk-zone", hubState.shippingSelection?.country ? hubState.shippingSelection : profileRegion())}
+          <small class="form-hint">ابحث بمدينتك أو محافظتك واختر أدق منطقة؛ هذا عنوان هذا الطلب ويمكن تغييره دون تغيير منطقة حسابك.</small>
         </div>
         <div class="form-group full-span" id="chk-shipping-box" style="padding:12px 13px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);line-height:1.8;">
           <span class="text-muted">اختر الدولة والمحافظة والمدينة لحساب الشحن ومدة التوصيل من إعدادات الدار.</span>
@@ -957,30 +1030,18 @@ function openCheckoutModal(container, ctx) {
 
   /* اختيار منطقة الشحن واقتباسها خادمياً؛ الإجمالي يتحرك مع الاقتباس فقط */
   const shipEls = {
-    country: document.getElementById("chk-country"),
-    region: document.getElementById("chk-region"),
-    city: document.getElementById("chk-city"),
-    cityText: document.getElementById("chk-city-text"),
     box: document.getElementById("chk-shipping-box"),
     total: document.getElementById("chk-total-value")
   };
-  const fillSelect = (el, values, current, placeholder) => {
-    el.innerHTML = `<option value="">${placeholder}</option>` +
-      values.map((v) => `<option ${v === current ? "selected" : ""}>${escapeHtml(v)}</option>`).join("");
-    if (current && !values.includes(current)) el.value = "";
-  };
-  const currentSelection = () => ({
-    country: shipEls.country.value,
-    region: shipEls.region.value,
-    city: shipEls.city.classList.contains("hidden") ? shipEls.cityText.value.trim() : shipEls.city.value
-  });
+  let checkoutSel = hubState.shippingSelection?.country ? hubState.shippingSelection : profileRegion();
+  const currentSelection = () => checkoutSel || {};
   const paintShipping = async () => {
     const sel = currentSelection();
     saveShippingSelection(sel);
     const base = calculateCartTotals(effectiveCoupon);
     if (!sel.country || (!sel.region && !sel.city)) {
       hubState.shippingQuote = null;
-      shipEls.box.innerHTML = `<span class="text-muted">اختر الدولة والمحافظة والمدينة لحساب الشحن ومدة التوصيل من إعدادات الدار.</span>`;
+      shipEls.box.innerHTML = `<span class="text-muted">ابحث عن منطقتك واخترها لحساب الشحن ومدة التوصيل من إعدادات الدار.</span>`;
       shipEls.total.textContent = formatCurrency(base.total, currency);
       return;
     }
@@ -998,52 +1059,12 @@ function openCheckoutModal(container, ctx) {
       shipEls.total.textContent = formatCurrency(base.total, currency);
     }
   };
-  const paintCascade = async () => {
+  (async () => {
     await refreshShippingConfig();
-    const cfg = hubState.shippingConfig;
-    const sel = hubState.shippingSelection || {};
-    if (!cfg || !cfg.countries.length) {
-      // لا مناطق منشورة بعد: إدخال حر للمدينة والاقتباس يحسم، بلا اختلاق قوائم
-      fillSelect(shipEls.country, sel.country ? [sel.country] : [], sel.country || "", "الدولة…");
-      fillSelect(shipEls.region, sel.region ? [sel.region] : [], sel.region || "", "المحافظة/المنطقة…");
-      shipEls.city.classList.add("hidden");
-      shipEls.cityText.classList.remove("hidden");
-      shipEls.cityText.value = sel.city || "";
-      if (hubState.shippingConfigError)
-        shipEls.box.innerHTML = `<span class="text-muted">تعذر تحميل مناطق الشحن الآن؛ أكمل بياناتك وسيُحسب الشحن عند اعتماد الطلب أو أعد المحاولة.</span>`;
-      return;
-    }
-    fillSelect(shipEls.country, cfg.countries, sel.country || "", "اختر الدولة…");
-    fillSelect(shipEls.region, regionsFor(cfg, shipEls.country.value), sel.region || "", "اختر المحافظة/المنطقة…");
-    const cities = citiesFor(cfg, shipEls.country.value, shipEls.region.value);
-    if (cities.length) {
-      shipEls.city.classList.remove("hidden");
-      shipEls.cityText.classList.add("hidden");
-      fillSelect(shipEls.city, cities, sel.city || "", "اختر المدينة…");
-    } else {
-      shipEls.city.classList.add("hidden");
-      shipEls.cityText.classList.remove("hidden");
-      shipEls.cityText.value = sel.city || "";
-    }
+    if (!checkoutSel.country && profileRegion().country) checkoutSel = profileRegion();
+    bindZoneSearch(document, "chk-zone", async (sel) => { checkoutSel = sel; hubState.shippingQuote = null; await paintShipping(); });
     await paintShipping();
-  };
-  shipEls.country.addEventListener("change", async () => {
-    saveShippingSelection({ country: shipEls.country.value, region: "", city: "" });
-    hubState.shippingQuote = null;
-    await paintCascade();
-  });
-  shipEls.region.addEventListener("change", async () => {
-    saveShippingSelection({ ...currentSelection(), city: "" });
-    hubState.shippingQuote = null;
-    await paintCascade();
-  });
-  shipEls.city.addEventListener("change", paintShipping);
-  let cityDebounce = null;
-  shipEls.cityText.addEventListener("input", () => {
-    clearTimeout(cityDebounce);
-    cityDebounce = setTimeout(paintShipping, 500);
-  });
-  paintCascade();
+  })();
 
   // اختيار طريقة الدفع (يظهر فقط والمفتاح مفعّل؛ عند الاستلام هو الافتراضي دائماً)
   const payOnlineSelected = () =>
@@ -1410,7 +1431,7 @@ function renderOrdersTab() {
                 <i data-lucide="credit-card"></i>
                 <div>
                   <small>طريقة الدفع</small>
-                  <strong>${escapeHtml(payLabel)}</strong>
+                  <strong>${escapeHtml(payLabel)} — ${escapeHtml(paymentInfoLabel(ord).status)}${paymentInfoLabel(ord).txn ? `<br /><small class="ltr-text">PayPal: ${escapeHtml(paymentInfoLabel(ord).txn)}</small>` : ""}</strong>
                 </div>
               </div>
 
@@ -2189,6 +2210,11 @@ function renderSettingsTab() {
     </div>`;
   return `
     <div class="two-col-grid account-settings-grid">
+      ${Store.user ? `<section class="glass-card section-card" aria-label="منطقة الشحن">
+        <h2 class="section-title"><i data-lucide="map-pin"></i><span>منطقتي للشحن</span></h2>
+        <p class="form-hint">بلدك ومحافظتك ومدينتك الحقيقية لازمة لحساب الشحن وتوصيل الكتب الورقية، وتُستخدم افتراضياً في طلباتك مع إمكان تغيير عنوان طلب بعينه عند إتمامه.</p>
+        <div class="form-group full-span"><label class="form-label" for="settings-zone"><span>ابحث عن منطقتك</span></label>${zoneSearchHtml("settings-zone", profileRegion())}</div>
+      </section>` : ""}
       ${Store.user ? `<section class="glass-card section-card" aria-label="صورة حسابي الموحدة">
         <h2 class="section-title"><i data-lucide="camera"></i><span>صورة حسابي</span></h2>
         <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
@@ -2291,6 +2317,10 @@ function renderSettingsTab() {
 }
 
 function bindSettingsEvents(container, ctx) {
+  bindZoneSearch(container, "settings-zone", async (sel) => {
+    if (!sel.country) return;
+    await saveProfileRegion(sel); showToast("حُفظت منطقتك في حسابك.", "success"); renderHub(container, ctx);
+  });
   const saveMyPhoto = async (avatarUrl, avatarKey="") => {
     await setDoc(doc(db,"users",Store.user.uid),{avatarUrl,photoURL:avatarUrl,avatarKey,updatedAt:serverTimestamp()},{merge:true});
     Store.userProfile={...(Store.userProfile||{}),avatarUrl,photoURL:avatarUrl,avatarKey}; notifyStore(); renderHub(container,ctx);
@@ -2432,7 +2462,7 @@ function buildClientOrderPdfHtml(order) {
       { icon: "pin", label: "عنوان التوصيل", value: order.location?.address || order.customer?.address || "—" }
     ],
     metaRows: [
-      { icon: "creditCard", label: "طريقة الدفع", value: payLabel },
+      { icon: "creditCard", label: "طريقة الدفع", value: `${payLabel} — ${paymentInfoLabel(order).status}${paymentInfoLabel(order).txn ? ` — رقم عملية PayPal: ${paymentInfoLabel(order).txn}` : ""}` },
       { icon: "calendar", label: "تاريخ الطلب", value: formatDateArabic(order.createdAt) },
       { icon: "truck", label: "الشحن", value: `${formatCurrency(Number(order.shipping) || 0, currency)}${order.shippingZone ? ` — ${[order.shippingZone.country, order.shippingZone.region, order.shippingZone.city].filter(Boolean).join("، ")}` : ""}` },
       ...(etaText(order.shippingEtaDaysMin, order.shippingEtaDaysMax)

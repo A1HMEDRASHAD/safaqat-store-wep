@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v28-author-bundle";
+const CACHE_NAME = "safaqat-store-v29-zone-search";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
@@ -15,8 +15,8 @@ const SHELL_FILES = [
   "./terms.html",
   "./delete-account.html",
   "./manifest.json",
-  "./css/variables.css?v=20261216search2",
-  "./css/layout.css?v=20261216search2",
+  "./css/variables.css?v=20261217zonesearch1",
+  "./css/layout.css?v=20261217zonesearch1",
   "./css/components.css?v=20261216search2",
   "./css/assistant-and-quote.css?v=20261216search2"
 ];

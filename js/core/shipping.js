@@ -12,11 +12,11 @@ const numOrNull = (v) => {
 export function normalizeShippingZone(raw = {}) {
   return {
     id: str(raw.id), name: str(raw.name),
-    country: str(raw.country), region: str(raw.region), city: str(raw.city),
+    country: str(raw.country), countryName: str(raw.countryName), region: str(raw.region), city: str(raw.city),
     price: numOrNull(raw.price),
     freeAbove: numOrNull(raw.freeAbove),
     etaDaysMin: numOrNull(raw.etaDaysMin), etaDaysMax: numOrNull(raw.etaDaysMax),
-    enabled: raw.enabled === true, blocked: raw.blocked === true,
+    enabled: raw.enabled === true, configured: raw.configured === true, blocked: raw.blocked === true,
     note: str(raw.note)
   };
 }
