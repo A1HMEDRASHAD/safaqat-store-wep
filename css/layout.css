@@ -842,5 +842,7 @@
 }
 
 /* تاج المشترك: عنصر صريح فوق الصورة */
-.vip-crown{position:absolute;top:-9px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;line-height:0;filter:drop-shadow(0 2px 3px rgba(146,64,14,.55))}
-#btn-account-hub{overflow:visible;margin-top:8px}
+.vip-crown{position:absolute;top:-15px;left:50%;transform:translateX(-50%) rotate(-6deg);z-index:30;pointer-events:none;line-height:0;filter:drop-shadow(0 2px 3px rgba(146,64,14,.65))}
+.vip-crown:not(.hidden){display:block!important;opacity:1!important;visibility:visible!important}
+#header-vip-crown svg{width:30px!important;height:24px!important;display:block}
+#btn-account-hub{overflow:visible!important;margin-top:14px;position:relative;z-index:30}

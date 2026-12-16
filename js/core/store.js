@@ -779,14 +779,12 @@ export async function syncBridgeSession() {
         visible: (() => { try { return JSON.parse(localStorage.getItem("safaqat_assistant_prefs_v1") || "{}").visible !== false; } catch (_) { return true; } })()
       })
     });
-    if (!res.ok && !syncBridgeSession._retried) { syncBridgeSession._retried=true; syncBridgeSession._force=true; setTimeout(syncBridgeSession,1200); return; }
+    if (!res.ok) { const d=await res.json().catch(()=>({})); console.warn("[session] bridge POST failed",res.status,d.reason||""); if((syncBridgeSession._tries=(syncBridgeSession._tries||0)+1)<4){syncBridgeSession._force=true; setTimeout(syncBridgeSession,1200*syncBridgeSession._tries);} return; }
     /* تحقق فعلي أن الكوكي قُبل: إن لم تعرفنا الجلسة أعد المحاولة مرة */
     if (res.ok) {
       const me = await fetch("https://api.safaqatkitabiya.com/session/me", { credentials: "include", cache: "no-store" }).catch(() => null);
-      if (!me?.ok && !syncBridgeSession._retried) {
-        syncBridgeSession._retried = true;
-        setTimeout(syncBridgeSession, 1200);
-      } else if (me?.ok) syncBridgeSession._retried = false;
+      if (!me?.ok) { console.warn("[session] cookie not accepted", me?.status); if((syncBridgeSession._tries=(syncBridgeSession._tries||0)+1)<4) setTimeout(syncBridgeSession,1200*syncBridgeSession._tries); }
+      else { syncBridgeSession._tries=0; const d=await me.json().catch(()=>null); if(d?.subscription && !Store.subscription){Store.subscription=d.subscription; notifyStore();} }
     }
   } catch (_) {}
 }
@@ -821,6 +819,8 @@ export async function syncUserSession(firebaseUser) {
   }
 
   const email = (firebaseUser.email || "").toLowerCase().trim();
+  /* اشتراك مخزن في R2 الجسر: التاج/الهالة لا يتوقفان على حصة Firestore */
+  fetch("https://api.safaqatkitabiya.com/session/me",{credentials:"include",cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.subscription&&!Store.subscription&&Store.user?.uid===firebaseUser.uid){Store.subscription=d.subscription;notifyStore();}}).catch(()=>{});
   const userRef = doc(db, "users", firebaseUser.uid);
 
   const [userSnap, subSnap, cloudCartSnap] = await Promise.all([
