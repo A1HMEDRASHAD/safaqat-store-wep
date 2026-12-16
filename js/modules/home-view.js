@@ -364,7 +364,7 @@ export async function render(container, ctx) {
   updateSeoMeta({
     title: siteName,
     description: hero.subtitle || `${siteName} — متجر الإصدارات الورقية وبوابة القراءة الرقمية.`,
-    image: b.ogImageUrl || b.logoUrl || "./assets/icon-512.png",
+    image: b.ogImageUrl || b.logoUrl || "./assets/icon.svg",
     ogType: "website",
     jsonLd: {
       "@context": "https://schema.org",

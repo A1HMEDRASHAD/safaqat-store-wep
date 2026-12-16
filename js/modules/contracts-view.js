@@ -98,7 +98,7 @@ export async function renderList(container, ctx) {
   updateSeoMeta({
     title: `تعاقدات الدار | ${Store.labels.siteName}`,
     description: `أحدث تعاقدات ${Store.labels.siteName} مع المؤلفين وإصداراتها القادمة.`,
-    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon-512.png",
+    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon.svg",
     canonicalUrl: `${window.location.origin}${window.location.pathname}?p=contracts`
   });
 
@@ -152,7 +152,7 @@ export async function renderDetail(container, ctx) {
   updateSeoMeta({
     title: contract.seoTitle || `${contract.title} | تعاقدات ${Store.labels.siteName}`,
     description: (contract.seoDescription || contract.summary || contract.title || "").slice(0, 155),
-    image: img || Store.branding.ogImageUrl || "./assets/icon-512.png",
+    image: img || Store.branding.ogImageUrl || "./assets/icon.svg",
     ogType: "article",
     canonicalUrl,
     jsonLd: {

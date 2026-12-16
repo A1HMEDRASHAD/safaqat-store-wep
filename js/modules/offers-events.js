@@ -62,7 +62,7 @@ export async function renderOffers(container, ctx) {
   updateSeoMeta({
     title: `${Store.labels.offersSection} | ${Store.labels.siteName}`,
     description: `أقوى عروض الباكجات والخصومات الحصرية من ${Store.labels.siteName}.`,
-    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon-512.png"
+    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon.svg"
   });
 
   container.innerHTML = `
@@ -261,7 +261,7 @@ export async function renderEvents(container, ctx) {
   updateSeoMeta({
     title: `${Store.labels.eventsSection} | ${Store.labels.siteName}`,
     description: `أحدث معارض الكتاب والندوات والمسابقات الأدبية في ${Store.labels.siteName}.`,
-    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon-512.png"
+    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon.svg"
   });
 
   const filtered =

@@ -199,7 +199,7 @@ export async function render(container, ctx) {
   updateSeoMeta({
     title: `${book.title} — ${book.authorName || ""} | ${Store.labels.siteName}`,
     description: (stripEmoji(book.description) || `اطلب كتاب ${book.title} من ${Store.labels.siteName}`).slice(0, 155),
-    image: book.coverUrl || Store.branding.ogImageUrl || "./assets/icon-512.png",
+    image: book.coverUrl || Store.branding.ogImageUrl || "./assets/icon.svg",
     ogType: "product",
     price: canBuyPaper ? (book.paperPrice || 0) : "",
     availability: canBuyPaper ? "in stock" : "out of stock",

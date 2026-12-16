@@ -156,7 +156,7 @@ export async function render(container, ctx) {
   updateSeoMeta({
     title: `باقات الاشتراك في تطبيق ${appName} | ${Store.labels.siteName}`,
     description: `اشترك مباشرة من موقع ${Store.labels.siteName} واستمتع بقراءة كل الكتب في تطبيق ${appName} بلا حدود.`,
-    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon-512.png"
+    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon.svg"
   });
 
   // رسم هيكل الصفحة مرة واحدة مع فصل قائمة الطلبات الحية لمنع أي وميض أو قفزة تمرير

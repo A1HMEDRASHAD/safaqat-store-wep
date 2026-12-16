@@ -120,7 +120,7 @@ export async function render(container, ctx) {
   updateSeoMeta({
     title: `${catState.tagFilter ? `#${catState.tagFilter}` : activeCatObj ? activeCatObj.name : Store.labels.booksSection} | ${Store.labels.siteName}`,
     description: `تصفح إصدارات ${Store.labels.siteName} بكل سهولة.`,
-    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon-512.png"
+    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon.svg"
   });
 
   const books = filterAndSortBooks(Store.books, activeCatObj);

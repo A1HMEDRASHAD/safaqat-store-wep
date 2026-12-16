@@ -50,8 +50,9 @@ async function ensureAuthorBookCounts() {
       const b = d.data();
       if (b.published !== false && b.authorId) counts[b.authorId] = (counts[b.authorId] || 0) + 1;
     });
+    if (Object.keys(counts).length === 0) return null; // فشل/فراغ: لا نخفي كل المؤلفين
     sessionStorage.setItem("safaqat_author_counts_v2", JSON.stringify({ at: Date.now(), counts }));
-  } catch {}
+  } catch { return null; }
   authorBookCounts = counts;
   return authorBookCounts;
 }
@@ -79,7 +80,7 @@ export async function renderList(container, ctx) {
   updateSeoMeta({
     title: `${Store.labels.authorsSection} | ${Store.labels.siteName}`,
     description: `تعرّف على مؤلفي وكتّاب ${Store.labels.siteName} وتابع أحدث إصداراتهم ومقتطفاتهم.`,
-    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon-512.png"
+    image: Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon.svg"
   });
 
   container.innerHTML = `
@@ -266,7 +267,7 @@ export async function renderDetail(container, ctx) {
   updateSeoMeta({
     title: `${author.name} | ${Store.labels.siteName}`,
     description: (author.bio || `جميع كتب ومقتطفات المؤلف ${author.name}.`).slice(0, 155),
-    image: author.avatarUrl || author.bannerUrl || Store.branding.ogImageUrl || "./assets/icon-512.png",
+    image: author.avatarUrl || author.bannerUrl || Store.branding.ogImageUrl || "./assets/icon.svg",
     canonicalUrl,
     jsonLd: {
       "@context": "https://schema.org",
