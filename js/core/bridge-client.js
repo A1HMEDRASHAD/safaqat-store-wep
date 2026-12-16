@@ -82,11 +82,15 @@ async function bridgePost(path, payload, { idempotencyKey = "" } = {}) {
  * ولا شحن. الجسر يقرأ الأسعار والمخزون والكوبون والشحن من عنده ويعيد
  * المبالغ النهائية والفاتورة. مفتاح عدم تكرار يجعل إعادة الإرسال آمنة.
  */
-export async function createBookOrderViaBridge({ items, couponCode = "", customer, mapsUrl = "", paymentMode = "", idempotencyKey = "" } = {}) {
+export async function createBookOrderViaBridge({ items, couponCode = "", customer, mapsUrl = "", paymentMode = "", idempotencyKey = "", shipping = null } = {}) {
   return bridgePost("/orders/create", {
     items: (items || []).map((i) => ({ bookId: i.id || i.bookId, qty: i.qty, type: i.type || "book" })),
     couponCode: couponCode || undefined,
     customer, mapsUrl: mapsUrl || undefined,
+    // منطقة الشحن المختارة فقط؛ السعر والمدة يحسمهما الجسر من إعداداته
+    shipping: shipping && (shipping.country || shipping.region || shipping.city)
+      ? { country: shipping.country || "", region: shipping.region || "", city: shipping.city || "" }
+      : undefined,
     paymentMode: paymentMode || undefined,
     // الدفع الإلكتروني: الفاتورة تُصدر بعد الالتقاط؛ غيره تُرسل فوراً
     sendInvoice: paymentMode !== "paypal"
@@ -194,4 +198,40 @@ export async function requestInvoiceEmail(kind, id) {
   } catch (err) {
     return normalizeInvoiceEmailResult({ ok: false }, false, err?.status || 0);
   }
+}
+
+/* مناطق الشحن العامة: إعداد للعرض واقتباس خادمي؛ لا سعر من المتصفح. */
+export async function getShippingConfig() {
+  const res = await fetch(`${BRIDGE_BASE_URL}/shipping/config`, {
+    cache: "no-store",
+    signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    const err = new Error(data.message || `تعذر قراءة إعداد الشحن (${res.status}).`);
+    err.status = res.status; err.code = data.code || ""; err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+export async function quoteShipping({ country = "", region = "", city = "", items = [] } = {}) {
+  const token = await getFreshIdToken().catch(() => null);
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${BRIDGE_BASE_URL}/shipping/quote`, {
+    method: "POST", headers,
+    body: JSON.stringify({
+      country, region, city,
+      items: (items || []).map((i) => ({ id: i.id || i.bookId, qty: Math.max(1, Number(i.qty) || 1) }))
+    }),
+    signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    const err = new Error(data.message || `تعذر حساب الشحن (${res.status}).`);
+    err.status = res.status; err.code = data.code || ""; err.data = data;
+    throw err;
+  }
+  return data;
 }

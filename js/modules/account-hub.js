@@ -18,12 +18,16 @@ import {
 } from "../core/firebase-client.js";
 import {
   uploadAuthorMedia, deleteFromBridge, requestInvoiceEmail, createOnlinePaymentSession,
-  createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig
+  createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig, getShippingConfig, quoteShipping
 } from "../core/bridge-client.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
 import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { buildOrderWhatsAppText } from "../core/checkout-messages.js";
+import {
+  normalizeShippingConfig, normalizeQuote, quoteErrorMessage,
+  regionsFor, citiesFor, etaText
+} from "../core/shipping.js";
 import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
 import {
   Store,
@@ -108,6 +112,10 @@ let hubState = {
   manualCoupon: null,
   shippingFlatEgp: 0,
   shippingKnown: false,
+  shippingConfig: null,
+  shippingConfigError: "",
+  shippingSelection: (() => { try { return JSON.parse(localStorage.getItem("safaqat_shipping_selection") || "{}"); } catch (_) { return {}; } })(),
+  shippingQuote: null,
   orders: [],
   tickets: [],
   mySnippets: []
@@ -203,13 +211,39 @@ let shippingRefreshTried = false;
 async function refreshShippingConfig(container, ctx) {
   if (shippingRefreshTried) return hubState.shippingFlatEgp;
   shippingRefreshTried = true;
-  try {
-    const cfg = await getPaymentsConfig();
-    hubState.shippingFlatEgp = Math.max(0, Number(cfg?.shipping?.flatEgp) || 0);
+  const [pay, ship] = await Promise.allSettled([getPaymentsConfig(), getShippingConfig()]);
+  if (pay.status === "fulfilled") {
+    hubState.shippingFlatEgp = Math.max(0, Number(pay.value?.shipping?.flatEgp) || 0);
     hubState.shippingKnown = true;
-    if (container && hubState.shippingFlatEgp > 0) renderHub(container, ctx);
-  } catch (_) { /* يبقى 0 عرضاً والجسر يحسم عند الإنشاء */ }
+  }
+  if (ship.status === "fulfilled") {
+    hubState.shippingConfig = normalizeShippingConfig(ship.value);
+    hubState.shippingConfigError = "";
+  } else {
+    hubState.shippingConfigError = ship.reason?.message || "تعذر قراءة مناطق الشحن.";
+    shippingRefreshTried = false; // إعادة محاولة عند فتح السلة/الإتمام مجدداً
+  }
+  if (container?.isConnected && hubState.tab === "cart") renderHub(container, ctx);
   return hubState.shippingFlatEgp;
+}
+
+/* اقتباس شحن خادمي للاختيار الحالي؛ null إن لم يكتمل الاختيار بعد. */
+async function refreshShippingQuote(items) {
+  const sel = hubState.shippingSelection || {};
+  if (!sel.country || (!sel.region && !sel.city)) { hubState.shippingQuote = null; return null; }
+  try {
+    const data = await quoteShipping({ ...sel, items: items || Store.cart });
+    hubState.shippingQuote = normalizeQuote(data);
+  } catch (err) {
+    hubState.shippingQuote = { available: false, blocked: err?.status === 403,
+      price: null, message: quoteErrorMessage(err), errorStatus: err?.status || 0 };
+  }
+  return hubState.shippingQuote;
+}
+
+function saveShippingSelection(sel) {
+  hubState.shippingSelection = sel;
+  try { localStorage.setItem("safaqat_shipping_selection", JSON.stringify(sel)); } catch (_) {}
 }
 
 function calculateCartTotals(coupon, cartOverride = null) {
@@ -220,7 +254,8 @@ function calculateCartTotals(coupon, cartOverride = null) {
       ? { ...it, categoryId: it.categoryId || book.categoryId || "", branchId: it.branchId || book.branchId || "" }
       : it;
   });
-  return calculateCouponTotals(coupon, cleanCart, hubState.shippingFlatEgp, Store.settings.currencyCode);
+  const ship = hubState.shippingQuote?.available ? hubState.shippingQuote.price : 0;
+  return calculateCouponTotals(coupon, cleanCart, ship, Store.settings.currencyCode);
 }
 
 function renderHub(container, ctx) {
@@ -564,12 +599,19 @@ function renderCartTab() {
               <strong class="tabular-nums">- ${formatCurrency(calc.discount, currency)}</strong>
             </div>
           ` : ""}
-          <div style="display:flex;justify-content:space-between;">
-            <span class="text-muted">الشحن</span>
-            <strong class="tabular-nums">${formatCurrency(calc.shipping || 0, currency)}</strong>
+          <div style="display:flex;justify-content:space-between;gap:10px;">
+            <span class="text-muted">الشحن${hubState.shippingSelection?.country ? ` (${escapeHtml([hubState.shippingSelection.country, hubState.shippingSelection.region, hubState.shippingSelection.city].filter(Boolean).join(" — "))})` : ""}</span>
+            <strong class="tabular-nums">${hubState.shippingQuote?.available
+              ? formatCurrency(hubState.shippingQuote.price, currency)
+              : hubState.shippingQuote ? "غير متاح للمنطقة المختارة"
+              : "يُحسب باختيار الدولة والمحافظة والمدينة عند إتمام الطلب"}</strong>
           </div>
+          ${hubState.shippingQuote?.available && etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax)
+            ? `<small class="text-muted">${escapeHtml(etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax))}</small>` : ""}
+          ${hubState.shippingQuote && !hubState.shippingQuote.available
+            ? `<small style="color:var(--danger);">${escapeHtml(hubState.shippingQuote.message)}</small>` : ""}
           <div style="display:flex;justify-content:space-between;font-size:1.15rem;padding-top:9px;border-top:1px solid var(--glass-border);">
-            <strong>الإجمالي النهائي</strong>
+            <strong>${hubState.shippingQuote?.available ? "الإجمالي النهائي" : "الإجمالي قبل الشحن النهائي"}</strong>
             <strong class="text-brand tabular-nums">${formatCurrency(calc.total, currency)}</strong>
           </div>
         </div>
@@ -828,10 +870,33 @@ function openCheckoutModal(container, ctx) {
           <input type="tel" id="chk-phone" class="form-control ltr-text" placeholder="9665XXXXXXXX" />
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="chk-country">
+            <i data-lucide="globe"></i><span>الدولة *</span>
+          </label>
+          <select id="chk-country" class="form-control"><option value="">اختر الدولة…</option></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="chk-region">
+            <i data-lucide="map"></i><span>المحافظة/المنطقة *</span>
+          </label>
+          <select id="chk-region" class="form-control"><option value="">اختر المحافظة/المنطقة…</option></select>
+        </div>
+        <div class="form-group full-span">
+          <label class="form-label" for="chk-city">
+            <i data-lucide="building-2"></i><span>المدينة/المركز *</span>
+          </label>
+          <select id="chk-city" class="form-control"><option value="">اختر المدينة…</option></select>
+          <input type="text" id="chk-city-text" class="form-control hidden" placeholder="اكتب مدينتك…" />
+        </div>
+        <div class="form-group full-span" id="chk-shipping-box" style="padding:12px 13px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);line-height:1.8;">
+          <span class="text-muted">اختر الدولة والمحافظة والمدينة لحساب الشحن ومدة التوصيل من إعدادات الدار.</span>
+        </div>
+
         <div class="form-group full-span">
           <label class="form-label" for="chk-address">
             <i data-lucide="home"></i>
-            <span>المدينة والعنوان التفصيلي *</span>
+            <span>العنوان التفصيلي (الحي، الشارع، أقرب معلم) *</span>
           </label>
           <textarea id="chk-address" class="form-control" placeholder="المدينة، الحي، الشارع، وأقرب معلم..."></textarea>
         </div>
@@ -873,7 +938,7 @@ function openCheckoutModal(container, ctx) {
             <i data-lucide="wallet" style="width:16px;height:16px;color:var(--brand-500);"></i>
             <span id="chk-total-label">الإجمالي عند الاستلام:</span>
           </span>
-          <strong class="text-brand tabular-nums" style="font-size:1.15rem;">${formatCurrency(calc.total, currency)}</strong>
+          <strong class="text-brand tabular-nums" id="chk-total-value" style="font-size:1.15rem;">${formatCurrency(calc.total, currency)}</strong>
         </div>
       </div>
     `,
@@ -888,6 +953,96 @@ function openCheckoutModal(container, ctx) {
   });
 
   bindFormDraft(draftKey, document.getElementById("chk-form-root"));
+
+  /* اختيار منطقة الشحن واقتباسها خادمياً؛ الإجمالي يتحرك مع الاقتباس فقط */
+  const shipEls = {
+    country: document.getElementById("chk-country"),
+    region: document.getElementById("chk-region"),
+    city: document.getElementById("chk-city"),
+    cityText: document.getElementById("chk-city-text"),
+    box: document.getElementById("chk-shipping-box"),
+    total: document.getElementById("chk-total-value")
+  };
+  const fillSelect = (el, values, current, placeholder) => {
+    el.innerHTML = `<option value="">${placeholder}</option>` +
+      values.map((v) => `<option ${v === current ? "selected" : ""}>${escapeHtml(v)}</option>`).join("");
+    if (current && !values.includes(current)) el.value = "";
+  };
+  const currentSelection = () => ({
+    country: shipEls.country.value,
+    region: shipEls.region.value,
+    city: shipEls.city.classList.contains("hidden") ? shipEls.cityText.value.trim() : shipEls.city.value
+  });
+  const paintShipping = async () => {
+    const sel = currentSelection();
+    saveShippingSelection(sel);
+    const base = calculateCartTotals(effectiveCoupon);
+    if (!sel.country || (!sel.region && !sel.city)) {
+      hubState.shippingQuote = null;
+      shipEls.box.innerHTML = `<span class="text-muted">اختر الدولة والمحافظة والمدينة لحساب الشحن ومدة التوصيل من إعدادات الدار.</span>`;
+      shipEls.total.textContent = formatCurrency(base.total, currency);
+      return;
+    }
+    shipEls.box.innerHTML = `<span class="text-muted">جاري حساب الشحن لمنطقتك…</span>`;
+    const quote = await refreshShippingQuote(Store.cart);
+    if (!document.getElementById("chk-shipping-box")) return;
+    if (quote?.available) {
+      const eta = etaText(quote.etaDaysMin, quote.etaDaysMax);
+      shipEls.box.innerHTML = `<strong>الشحن إلى ${escapeHtml([sel.country, sel.region, sel.city].filter(Boolean).join(" — "))}:
+        ${quote.free ? "مجاني" : formatCurrency(quote.price, currency)}</strong>
+        ${eta ? `<br /><span class="text-muted">${escapeHtml(eta)} (تقديرية من إعدادات الدار)</span>` : ""}`;
+      shipEls.total.textContent = formatCurrency(calculateCartTotals(effectiveCoupon).total, currency);
+    } else {
+      shipEls.box.innerHTML = `<span style="color:var(--danger);font-weight:700;">${escapeHtml(quote?.message || "الشحن غير متاح لهذه المنطقة حالياً.")}</span>`;
+      shipEls.total.textContent = formatCurrency(base.total, currency);
+    }
+  };
+  const paintCascade = async () => {
+    await refreshShippingConfig();
+    const cfg = hubState.shippingConfig;
+    const sel = hubState.shippingSelection || {};
+    if (!cfg || !cfg.countries.length) {
+      // لا مناطق منشورة بعد: إدخال حر للمدينة والاقتباس يحسم، بلا اختلاق قوائم
+      fillSelect(shipEls.country, sel.country ? [sel.country] : [], sel.country || "", "الدولة…");
+      fillSelect(shipEls.region, sel.region ? [sel.region] : [], sel.region || "", "المحافظة/المنطقة…");
+      shipEls.city.classList.add("hidden");
+      shipEls.cityText.classList.remove("hidden");
+      shipEls.cityText.value = sel.city || "";
+      if (hubState.shippingConfigError)
+        shipEls.box.innerHTML = `<span class="text-muted">تعذر تحميل مناطق الشحن الآن؛ أكمل بياناتك وسيُحسب الشحن عند اعتماد الطلب أو أعد المحاولة.</span>`;
+      return;
+    }
+    fillSelect(shipEls.country, cfg.countries, sel.country || "", "اختر الدولة…");
+    fillSelect(shipEls.region, regionsFor(cfg, shipEls.country.value), sel.region || "", "اختر المحافظة/المنطقة…");
+    const cities = citiesFor(cfg, shipEls.country.value, shipEls.region.value);
+    if (cities.length) {
+      shipEls.city.classList.remove("hidden");
+      shipEls.cityText.classList.add("hidden");
+      fillSelect(shipEls.city, cities, sel.city || "", "اختر المدينة…");
+    } else {
+      shipEls.city.classList.add("hidden");
+      shipEls.cityText.classList.remove("hidden");
+      shipEls.cityText.value = sel.city || "";
+    }
+    await paintShipping();
+  };
+  shipEls.country.addEventListener("change", async () => {
+    saveShippingSelection({ country: shipEls.country.value, region: "", city: "" });
+    hubState.shippingQuote = null;
+    await paintCascade();
+  });
+  shipEls.region.addEventListener("change", async () => {
+    saveShippingSelection({ ...currentSelection(), city: "" });
+    hubState.shippingQuote = null;
+    await paintCascade();
+  });
+  shipEls.city.addEventListener("change", paintShipping);
+  let cityDebounce = null;
+  shipEls.cityText.addEventListener("input", () => {
+    clearTimeout(cityDebounce);
+    cityDebounce = setTimeout(paintShipping, 500);
+  });
+  paintCascade();
 
   // اختيار طريقة الدفع (يظهر فقط والمفتاح مفعّل؛ عند الاستلام هو الافتراضي دائماً)
   const payOnlineSelected = () =>
@@ -955,6 +1110,19 @@ function openCheckoutModal(container, ctx) {
     if (!isValidGuestContact(name, phone) || !address) {
       return showToast("يرجى إكمال الاسم ورقم الجوال الصحيح والعنوان التفصيلي.", "warning");
     }
+    const shipSel = currentSelection();
+    if (!shipSel.country || !shipSel.region || !shipSel.city) {
+      return showToast("اختر الدولة والمحافظة/المنطقة والمدينة لحساب الشحن قبل اعتماد الطلب.", "warning");
+    }
+    saveShippingSelection(shipSel);
+    const quote = await refreshShippingQuote(Store.cart);
+    // تعذر بنيوي (نقطة الشحن غير منشورة/شبكة) لا يعطّل البيع القائم:
+    // يبقى الشحن الثابت المضبوط سابقاً عند الجسر هو الحسم، ويُقال ذلك صراحة.
+    const quoteEndpointDown = !quote?.available &&
+      (quote?.errorStatus === 404 || quote?.errorStatus === 0) && hubState.shippingConfigError;
+    if (!quote?.available && !quoteEndpointDown) {
+      return showToast(quote?.message || "الشحن غير متاح لهذه المنطقة حالياً.", "warning");
+    }
     if (mapsRaw && !mapsUrl) {
       return showToast("رابط الموقع لازم يكون رابط https صحيح، أو سيبه فاضي.", "warning");
     }
@@ -978,7 +1146,7 @@ function openCheckoutModal(container, ctx) {
 
     const ok = await confirmAction({
       title: "تأكيد اعتماد الطلب",
-      message: `هل أنت متأكد من إصدار الفاتورة بقيمة ${formatCurrency(freshCalc.total, currency)}${payOnline ? " والدفع إلكترونياً عبر PayPal" : " والدفع عند الاستلام"}؟`,
+      message: `هل أنت متأكد من إصدار الفاتورة بقيمة ${formatCurrency(freshCalc.total, currency)}${quote?.available ? ` شاملاً شحن ${formatCurrency(quote.price, currency)} إلى ${[shipSel.country, shipSel.region, shipSel.city].join(" — ")}` : " والشحن يُحسم من إعداد الدار عند الاعتماد"}${payOnline ? " والدفع إلكترونياً عبر PayPal" : " والدفع عند الاستلام"}؟`,
       confirmText: "نعم، اعتمد الطلب",
       icon: "file-check-2"
     });
@@ -993,7 +1161,9 @@ function openCheckoutModal(container, ctx) {
           const created = await createBookOrderViaBridge({
             items: validated.items,
             couponCode: effectiveCoupon?.code || "",
-            customer: { name, phone, address },
+            customer: { name, phone, address: [shipSel.country, shipSel.region, shipSel.city, address].join(" — "),
+              country: shipSel.country, region: shipSel.region, city: shipSel.city },
+            shipping: shipSel,
             mapsUrl,
             paymentMode: payOnline ? "paypal" : "whatsapp_cod",
             idempotencyKey: checkoutIdempotencyKey
@@ -1003,13 +1173,17 @@ function openCheckoutModal(container, ctx) {
             isGuest: false,
             userId: Store.user.uid,
             userEmail: Store.user.email,
-            customer: { name, phone, address },
+            customer: { name, phone, address: [shipSel.country, shipSel.region, shipSel.city, address].join(" — "),
+              country: shipSel.country, region: shipSel.region, city: shipSel.city },
             status: payOnline ? "pending_payment" : "pending_whatsapp",
             paymentMode: payOnline ? "paypal_online" : "whatsapp_cod",
             items: created.items || validated.items,
             subtotal: created.subtotal,
             discount: created.discount,
-            shipping: created.shipping ?? 0,
+            shipping: created.shipping ?? quote?.price ?? 0,
+            shippingZone: created.shippingZone || quote?.zone || shipSel,
+            shippingEtaDaysMin: created.shippingEtaDaysMin ?? quote?.etaDaysMin ?? null,
+            shippingEtaDaysMax: created.shippingEtaDaysMax ?? quote?.etaDaysMax ?? null,
             couponCode: created.couponCode || "",
             total: created.total,
             location: { address, mapsUrl, ...gps },
@@ -1090,6 +1264,11 @@ function openOrderInvoiceModal(order, invoiceEmailResult = null) {
         <div class="tabular-nums" style="font-size:1.4rem;font-weight:800;color:var(--brand-600);margin:12px 0;">
           ${formatCurrency(order.total || 0, currency)}
         </div>
+        <p class="text-muted" style="font-size:0.9rem;line-height:1.8;">
+          الشحن: <strong class="tabular-nums">${formatCurrency(Number(order.shipping) || 0, currency)}</strong>
+          ${order.shippingZone ? ` إلى ${escapeHtml([order.shippingZone.country, order.shippingZone.region, order.shippingZone.city].filter(Boolean).join(" — "))}` : ""}
+          ${etaText(order.shippingEtaDaysMin, order.shippingEtaDaysMax) ? `<br />${escapeHtml(etaText(order.shippingEtaDaysMin, order.shippingEtaDaysMax))}` : ""}
+        </p>
       </div>
 
 
@@ -2087,7 +2266,10 @@ function renderSettingsTab() {
           <i data-lucide="file-text"></i><span>شروط الاستخدام</span>
         </button>
         <button type="button" class="btn btn-ghost btn-block" style="justify-content:flex-start;" data-hub-pg="shipping">
-          <i data-lucide="truck"></i><span>سياسة الشحن والاستبدال</span>
+          <i data-lucide="truck"></i><span>سياسة الشحن</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-block" style="justify-content:flex-start;" data-hub-pg="returns">
+          <i data-lucide="rotate-ccw"></i><span>سياسة الإرجاع والاستبدال</span>
         </button>
       </section>
       <section class="glass-card section-card settings-card-notifications">
@@ -2253,7 +2435,11 @@ function buildClientOrderPdfHtml(order) {
     ],
     metaRows: [
       { icon: "creditCard", label: "طريقة الدفع", value: payLabel },
-      { icon: "calendar", label: "تاريخ الطلب", value: formatDateArabic(order.createdAt) }
+      { icon: "calendar", label: "تاريخ الطلب", value: formatDateArabic(order.createdAt) },
+      { icon: "truck", label: "الشحن", value: `${formatCurrency(Number(order.shipping) || 0, currency)}${order.shippingZone ? ` — ${[order.shippingZone.country, order.shippingZone.region, order.shippingZone.city].filter(Boolean).join("، ")}` : ""}` },
+      ...(etaText(order.shippingEtaDaysMin, order.shippingEtaDaysMax)
+        ? [{ icon: "clock", label: "مدة التوصيل", value: etaText(order.shippingEtaDaysMin, order.shippingEtaDaysMax).replace("مدة التوصيل التقديرية: ", "") }]
+        : [])
     ],
     tableHeaders: [
       { label: "المنتج", align: "right" },
