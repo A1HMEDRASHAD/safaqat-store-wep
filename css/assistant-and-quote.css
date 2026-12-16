@@ -766,3 +766,44 @@ transition: opacity 0.34s ease;
   outline-offset: 2px;
 }
 .sa-switch input:disabled { cursor: not-allowed; }
+
+/* ===== حركة يدي الأفاتار الحية + هالة المشترك + حساب مرتب ===== */
+.sa-arms{filter:drop-shadow(0 5px 7px rgba(45,16,16,.22))}
+.sa-arm{transform-box:view-box;transition:transform .7s ease}
+.sa-arm-left{transform-origin:34px 112px;animation:saArmLeft 3.8s ease-in-out infinite}
+.sa-arm-right{transform-origin:106px 112px;animation:saArmRight 3.8s ease-in-out infinite}
+.sa-sleeve,.sa-forearm{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sa-sleeve{stroke:#E98AA5;stroke-width:15}
+.sa-chat-stage[data-persona="rawi"] .sa-sleeve{stroke:#242124}
+.sa-forearm{stroke:#E8B08C;stroke-width:10}
+.sa-hand circle{fill:#E8B08C}.sa-hand path{fill:none;stroke:#E8B08C;stroke-width:4.5;stroke-linecap:round}
+@keyframes saArmLeft{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg) translateY(-2px)}}
+@keyframes saArmRight{0%,100%{transform:rotate(0)}50%{transform:rotate(4deg) translateY(-2px)}}
+.sa-chat-stage[data-life="wave"] .sa-arm-right{animation:saWaveArm 1.15s ease-in-out infinite}
+@keyframes saWaveArm{0%,100%{transform:rotate(-118deg)}50%{transform:rotate(-96deg)}}
+.sa-chat-stage[data-life="coffee"] .sa-arm-right{animation:saCoffeeArm 4.4s ease-in-out infinite}
+@keyframes saCoffeeArm{0%,55%,100%{transform:rotate(0)}72%,86%{transform:rotate(-24deg) translate(-5px,-8px)}}
+.sa-chat-stage[data-life="phones"] .sa-arm-left{animation:saPhonesLeft 2.4s ease-in-out infinite}
+.sa-chat-stage[data-life="phones"] .sa-arm-right{animation:saPhonesRight 2.4s ease-in-out infinite}
+@keyframes saPhonesLeft{0%,100%{transform:rotate(-58deg)}50%{transform:rotate(-66deg)}}
+@keyframes saPhonesRight{0%,100%{transform:rotate(58deg)}50%{transform:rotate(66deg)}}
+.sa-chat-stage[data-state="thinking"] .sa-arm-right,.sa-chat-stage[data-state="typing"] .sa-arm-right{animation:saTypeRight .9s ease-in-out infinite}
+.sa-chat-stage[data-state="typing"] .sa-arm-left{animation:saTypeLeft .9s .45s ease-in-out infinite}
+@keyframes saTypeRight{0%,100%{transform:rotate(3deg)}50%{transform:rotate(-5deg) translateY(-3px)}}
+@keyframes saTypeLeft{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(5deg) translateY(-3px)}}
+.sa-chat-img{animation:saAvatarBreathe 4.8s ease-in-out infinite alternate}
+@keyframes saAvatarBreathe{from{filter:brightness(1)}to{filter:brightness(1.025)}}
+.account-profile-card{padding:20px}.account-profile-main{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.account-profile-identity{display:flex;align-items:center;gap:16px;min-width:0}.account-profile-actions{display:flex;gap:8px;flex-wrap:wrap}
+.vip-avatar-wrap{position:relative;display:inline-flex;flex:0 0 auto;border-radius:50%}
+.account-avatar-wrap{width:72px;height:72px}.account-profile-photo{width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 22px rgba(45,16,16,.16);background:var(--brand-soft)}
+.account-profile-fallback{display:flex;align-items:center;justify-content:center;color:var(--brand-600)}.account-profile-fallback svg{width:30px;height:30px}
+.account-quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.account-quick-grid button{border:1px solid var(--glass-border);background:rgba(255,255,255,.82);border-radius:20px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink-900);cursor:pointer;box-shadow:var(--shadow-xs)}
+.account-quick-grid svg{width:21px;height:21px;color:var(--brand-500)}.account-quick-grid strong{font-size:1.05rem}.account-quick-grid span{font-size:.78rem;color:var(--text-muted)}
+.cart-identity{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:12px;border-radius:22px}.cart-identity>div{flex:1;min-width:0}.cart-identity strong,.cart-identity small{display:block}.cart-identity small{color:var(--text-muted);margin-top:2px}
+.cart-avatar-wrap{width:52px;height:52px}.cart-avatar-wrap img,.cart-avatar-fallback{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #fff;background:var(--brand-soft);display:flex;align-items:center;justify-content:center;color:var(--brand-600)}
+.account-settings-grid{align-items:start}.account-settings-grid>section{display:flex;flex-direction:column;gap:12px}
+.settings-card-subscription{order:1}.settings-card-assistant{order:2}.settings-card-notifications{order:3}.settings-card-policies{order:4}
+@media(max-width:640px){.account-quick-grid{grid-template-columns:repeat(2,1fr)}.account-profile-main{align-items:flex-start}.account-profile-actions{width:100%}.account-profile-actions .btn{flex:1}}
+@media(prefers-reduced-motion:reduce){.sa-arm,.sa-chat-img,.vip-ring,.vip-ring::before,.vip-ring::after{animation:none!important}}

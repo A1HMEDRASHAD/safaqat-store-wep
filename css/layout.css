@@ -359,21 +359,17 @@
   object-fit: cover;
 }
 
-/* حلقة ذهبية ناعمة حول صورة المشترك المميز */
-.vip-ring {
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px solid #FDE047;
-  box-shadow: 0 0 12px rgba(253, 224, 71, 0.65);
-  pointer-events: none;
-  animation: vipPulse 2.8s ease-in-out infinite;
-}
-
-@keyframes vipPulse {
-  0%, 100% { transform: scale(1); opacity: 0.92; }
-  50%      { transform: scale(1.06); opacity: 0.55; }
-}
+/* هالة المشترك: حلقة ذهبية متدرجة مضبوطة على مقاس الصورة + لمعة مدارية */
+.vip-ring{position:absolute;inset:-4px;border-radius:50%;pointer-events:none;z-index:3;
+ background:conic-gradient(from 210deg,#FFF3A3,#FACC15 22%,#B45309 48%,#FDE68A 72%,#F59E0B 88%,#FFF3A3);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+ filter:drop-shadow(0 0 5px rgba(250,204,21,.85)) drop-shadow(0 0 12px rgba(245,158,11,.42));
+ animation:vipHaloBreathe 3.6s ease-in-out infinite}
+.vip-ring::before{content:"";position:absolute;inset:-5px;border-radius:50%;border:1px solid rgba(253,224,71,.48);box-shadow:0 0 18px rgba(250,204,21,.34),inset 0 0 12px rgba(250,204,21,.20)}
+.vip-ring::after{content:"";position:absolute;inset:-7px;border-radius:50%;background:radial-gradient(circle 4px at 50% 4px,#FFF7CC 0 2.5px,rgba(253,224,71,.9) 3.5px,transparent 5px);filter:drop-shadow(0 0 5px rgba(253,224,71,.95));animation:vipSparkOrbit 5.5s linear infinite}
+@keyframes vipHaloBreathe{0%,100%{opacity:.94}50%{opacity:1;filter:drop-shadow(0 0 7px rgba(250,204,21,.95)) drop-shadow(0 0 16px rgba(245,158,11,.5))}}
+@keyframes vipSparkOrbit{to{transform:rotate(360deg)}}
 
 /* عدّاد السلة مع قفزة حية عند الإضافة */
 .badge-dot {

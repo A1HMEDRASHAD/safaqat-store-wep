@@ -703,6 +703,10 @@ function buildLifePropsSvg() {
         <g class="sa-note sa-note-1"><ellipse cx="118" cy="40" rx="4.4" ry="3.4" fill="#C62828" transform="rotate(-18 118 40)" /><path d="M122 39 L122 24 Q127 26 128 31" fill="none" stroke="#C62828" stroke-width="2.2" stroke-linecap="round" /></g>
         <g class="sa-note sa-note-2"><ellipse cx="22" cy="32" rx="3.8" ry="3" fill="#D97706" transform="rotate(-18 22 32)" /><path d="M25.5 31 L25.5 18 Q30 20 31 24" fill="none" stroke="#D97706" stroke-width="2" stroke-linecap="round" /></g>
       </g>
+      <g class="sa-arms" aria-hidden="true">
+        <g class="sa-arm sa-arm-left"><path class="sa-sleeve" d="M34 112 C22 128 25 146 40 158" /><path class="sa-forearm" d="M40 158 C47 165 55 166 63 162" /><g class="sa-hand"><circle cx="65" cy="161" r="7"/><path d="M68 155 l7-4 M70 160 l8-1 M68 166 l7 3"/></g></g>
+        <g class="sa-arm sa-arm-right"><path class="sa-sleeve" d="M106 112 C118 128 115 146 100 158" /><path class="sa-forearm" d="M100 158 C93 165 85 166 77 162" /><g class="sa-hand"><circle cx="75" cy="161" r="7"/><path d="M72 155 l-7-4 M70 160 l-8-1 M72 166 l-7 3"/></g></g>
+      </g>
       <g class="sa-prop sa-prop-book">
         <path d="M34 142 Q52 133 70 142 Q88 133 106 142 L106 168 Q88 159 70 168 Q52 159 34 168 Z" fill="#C62828" stroke="#FFFFFF" stroke-width="1.6" />
         <path d="M39 144 Q53 137 70 144 Q87 137 101 144 L101 163 Q87 156 70 163 Q53 156 39 163 Z" fill="#FFFDF8" />

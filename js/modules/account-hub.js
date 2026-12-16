@@ -221,13 +221,13 @@ function renderHub(container, ctx) {
 
   container.innerHTML = `
     <!-- بطاقة الحساب العلوية المنظمة -->
-    <section class="glass-card section-card ${vip ? "vip-shimmer-card" : ""}">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:14px;min-width:0;">
-          <div style="position:relative;flex-shrink:0;">
+    <section class="glass-card section-card account-profile-card ${vip ? "vip-shimmer-card" : ""}">
+      <div class="account-profile-main">
+        <div class="account-profile-identity">
+          <div class="vip-avatar-wrap account-avatar-wrap">
             ${user?.photoURL
-              ? `<img src="${escapeHtml(safeUrl(user.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:var(--shadow-sm);" alt="" />`
-              : `<div style="width:60px;height:60px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="user-round" style="width:26px;height:26px;"></i></div>`
+              ? `<img src="${escapeHtml(safeUrl(user.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" class="account-profile-photo" alt="" />`
+              : `<div class="account-profile-photo account-profile-fallback"><i data-lucide="user-round"></i></div>`
             }
             ${vip ? `<span class="vip-ring"></span>` : ""}
           </div>
@@ -244,7 +244,7 @@ function renderHub(container, ctx) {
           </div>
         </div>
 
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="account-profile-actions">
           ${feature("store.subscriptions") ? `
             <button type="button" id="btn-hub-upgrade" class="btn ${vip ? "btn-ghost" : "btn-primary"} btn-sm">
               <i data-lucide="crown"></i>
@@ -266,6 +266,12 @@ function renderHub(container, ctx) {
       </div>
     </section>
 
+    <nav class="account-quick-grid" aria-label="ملخص حسابك">
+      <button type="button" data-hub-tab="cart"><i data-lucide="shopping-bag"></i><strong>${cartCount}</strong><span>في السلة</span></button>
+      <button type="button" data-hub-tab="orders"><i data-lucide="receipt"></i><strong>${hubState.orders.length}</strong><span>طلباتي</span></button>
+      <button type="button" data-hub-tab="favorites"><i data-lucide="heart"></i><strong>${Store.favorites?.size || 0}</strong><span>المفضلة</span></button>
+      <button type="button" id="btn-account-subscription"><i data-lucide="crown"></i><strong>${vip ? "مميز" : "اشترك"}</strong><span>${vip ? "اشتراكك نشط" : "باقات صاد"}</span></button>
+    </nav>
     <!-- تبويبات الحساب الأفقية -->
     <div class="pills-strip" role="tablist" aria-label="أقسام الحساب">
       <button type="button" class="pill-btn ${hubState.tab === "cart" ? "active" : ""}" data-hub-tab="cart" role="tab">
@@ -316,6 +322,7 @@ function renderHub(container, ctx) {
   });
 
   container.querySelector("#btn-hub-upgrade")?.addEventListener("click", () => ctx.navigate("subscriptions"));
+  container.querySelector("#btn-account-subscription")?.addEventListener("click", () => ctx.navigate("subscriptions"));
 
   const loginBtn = container.querySelector("#btn-hub-login");
   loginBtn?.addEventListener("click", () =>
@@ -371,10 +378,17 @@ function renderHub(container, ctx) {
  * 1. السلة الاحترافية + الكوبون التلقائي/اليدوي + إتمام الطلب
  * ========================================================================== */
 
+
+function renderCartIdentity() {
+  const user = Store.user; if (!user) return "";
+  const vip = isVipSubscriber();
+  return `<section class="cart-identity glass-card"><span class="vip-avatar-wrap cart-avatar-wrap">${user.photoURL ? `<img src="${escapeHtml(safeUrl(user.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" alt="" />` : `<span class="cart-avatar-fallback"><i data-lucide="user-round"></i></span>`}${vip ? `<span class="vip-ring"></span>` : ""}</span><div><strong>${escapeHtml(user.displayName || "صديق صفقات")}</strong><small>${vip ? "مشترك مميز — هالتك الذهبية نشطة" : "حسابك الموثّق جاهز لإتمام الطلب"}</small></div>${vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i><span>VIP</span></span>` : ""}</section>`;
+}
+
 function renderCartTab() {
   const currency = Store.settings.currency || "ر.س";
   if (Store.cart.length === 0) {
-    return `
+    return `${renderCartIdentity()}
       <section class="glass-card empty-state">
         <i data-lucide="shopping-bag" class="icon-float"></i>
         <h3>سلتك فارغة حالياً</h3>
@@ -391,7 +405,7 @@ function renderCartTab() {
   const calc = calculateCartTotals(effectiveCoupon);
   const isAuto = Boolean(!hubState.manualCoupon && effectiveCoupon && calc.discount > 0);
 
-  return `
+  return `${renderCartIdentity()}
     <div class="two-col-grid">
       <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:10px;">
         <div class="section-header" style="margin-bottom:4px;">
@@ -1908,8 +1922,8 @@ function renderSettingsTab() {
       </label>
     </div>`;
   return `
-    <div class="two-col-grid">
-      <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;" aria-label="إعدادات المساعد الشخصي">
+    <div class="two-col-grid account-settings-grid">
+      <section class="glass-card section-card settings-card-assistant" aria-label="إعدادات المساعد الشخصي">
         <h2 class="section-title">
           <i data-lucide="messages-square"></i>
           <span>إعدادات المساعد الشخصي</span>
@@ -1940,7 +1954,7 @@ function renderSettingsTab() {
           </button>
         `}
       </section>
-      <section class="glass-card section-card ${vip ? "vip-shimmer-card" : ""}" style="display:flex;flex-direction:column;gap:12px;">
+      <section class="glass-card section-card settings-card-subscription ${vip ? "vip-shimmer-card" : ""}">
         <h2 class="section-title">
           <i data-lucide="crown" class="icon-pulse"></i>
           <span>اشتراك تطبيق «${escapeHtml(appName)}»</span>
@@ -1958,7 +1972,7 @@ function renderSettingsTab() {
         </button>
       </section>
 
-      <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:8px;">
+      <section class="glass-card section-card settings-card-policies">
         <h2 class="section-title">
           <i data-lucide="file-text"></i>
           <span>الصفحات والسياسات الرسمية</span>
@@ -1976,9 +1990,9 @@ function renderSettingsTab() {
           <i data-lucide="truck"></i><span>سياسة الشحن والاستبدال</span>
         </button>
       </section>
-      <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:10px;">
+      <section class="glass-card section-card settings-card-notifications">
         <h2 class="section-title">
-          <i data-lucide="messages-square"></i>
+          <i data-lucide="bell-ring"></i>
           <span>تحديثات الطلب والفاتورة</span>
         </h2>
         <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
