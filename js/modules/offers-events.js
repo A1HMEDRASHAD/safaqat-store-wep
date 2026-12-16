@@ -14,7 +14,10 @@ import {
   autoBundlePageHref,
   parseBundleIds,
   pageHref,
-  SITE_ORIGIN
+  SITE_ORIGIN,
+  saadAutoBundlePath,
+  saadStoredBundlePath,
+  saadOpenInAppUrl
 } from "../core/links.js";
 import {
   buildBookBundleCardHtml,
@@ -245,6 +248,10 @@ export async function renderBundle(container, ctx) {
           <i data-lucide="package"></i>
           <span>${books.length} كتب</span>
         </span>
+        <a class="btn btn-ghost btn-sm" href="${escapeHtml(saadOpenInAppUrl(saadAutoBundlePath(books.map((b) => b.id)), Store.settings.appLinks || {}, navigator.userAgent || ""))}">
+          <i data-lucide="smartphone"></i>
+          <span>افتح الباكج في صاد</span>
+        </a>
       </div>
       ${buildBookBundleCardHtml(books, { shared: true })}
       ${books.length < ids.length ? `<p class="text-muted" style="font-size:0.86rem;">بعض كتب الباكج لم تعد متاحة، والمعروض هو المتاح منها حالياً.</p>` : ""}
@@ -292,10 +299,16 @@ export async function renderBundle(container, ctx) {
           <i data-lucide="gift" class="icon-wiggle"></i>
           <span>تفاصيل الباكج</span>
         </h1>
-        <a class="btn btn-ghost btn-sm" href="${escapeHtml(pageHref("offers"))}">
-          <i data-lucide="arrow-right"></i>
-          <span>كل العروض</span>
-        </a>
+        <span style="display:inline-flex;gap:8px;flex-wrap:wrap;">
+          <a class="btn btn-ghost btn-sm" href="${escapeHtml(saadOpenInAppUrl(saadStoredBundlePath(bnd.id), Store.settings.appLinks || {}, navigator.userAgent || ""))}">
+            <i data-lucide="smartphone"></i>
+            <span>افتح الباكج في صاد</span>
+          </a>
+          <a class="btn btn-ghost btn-sm" href="${escapeHtml(pageHref("offers"))}">
+            <i data-lucide="arrow-right"></i>
+            <span>كل العروض</span>
+          </a>
+        </span>
       </div>
       <div class="cards-grid">
         ${buildStoredBundleCardHtml(bnd, currency)}

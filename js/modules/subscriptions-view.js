@@ -16,6 +16,7 @@ import {
   createSubscriptionOrderViaBridge, createTrialViaBridge
 } from "../core/bridge-client.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
+import { saadPackagePath, saadOpenInAppUrl } from "../core/links.js";
 import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { buildSubscriptionWhatsAppText } from "../core/checkout-messages.js";
@@ -358,6 +359,10 @@ export async function render(container, ctx) {
                     <i data-lucide="arrow-left"></i>
                   </button>
                   ${Number(pkg.trialDays) > 0 && !vip ? `<button type="button" class="btn btn-ghost btn-block" data-trial-pkg="${escapeHtml(pkg.id)}" style="margin-top:8px"><i data-lucide="gift"></i><span>ابدأ التجربة المجانية</span></button>` : ""}
+                  <a class="btn btn-ghost btn-block" style="margin-top:8px" href="${escapeHtml(saadOpenInAppUrl(saadPackagePath(pkg.id), Store.settings.appLinks || {}, navigator.userAgent || ""))}">
+                    <i data-lucide="smartphone"></i>
+                    <span>افتح الباقة في تطبيق صاد</span>
+                  </a>
                 </div>
               </article>
             `;

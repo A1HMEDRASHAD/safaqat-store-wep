@@ -82,3 +82,51 @@ export const SISTER_LINKS = {
   kontrol: "https://kontrol.safaqatkitabiya.com/",
   email: "info@safaqatkitabiya.com"
 };
+
+/* ---------- روابط عميقة لتطبيق صاد (SAAD) ----------
+ * مسارات التطبيق الداخلية الموحّدة: book/<id> وauthor/<id> و
+ * bundle/<id أو ids مفصولة بفاصلة> وpackage/<id> وsubscriptions.
+ * على أندرويد intent:// صريح بالحزمة يفتح التطبيق المثبت مباشرة،
+ * وإن لم يكن مثبتاً يذهب المتصفح لعنوان الاحتياط بدل صفحة خطأ. */
+export const SAAD_ANDROID_PACKAGE = "com.safaqatkitabiya.saad";
+export const SAAD_APP_PAGE_URL = "https://app.safaqatkitabiya.com/";
+
+export const saadBookPath = (id) => `book/${encodeURIComponent(id)}`;
+export const saadAuthorPath = (id) => `author/${encodeURIComponent(id)}`;
+export const saadStoredBundlePath = (id) => `bundle/${encodeURIComponent(id)}`;
+export const saadAutoBundlePath = (ids) =>
+  `bundle/${parseBundleIds(ids).map((id) => encodeURIComponent(id)).join(",")}`;
+export const saadPackagePath = (id) => `package/${encodeURIComponent(id)}`;
+export const saadSubscriptionsPath = () => "subscriptions";
+
+/** تطبيع مخطط التطبيق من الإعدادات: saad فقط عملياً، وأي مخطط خطر/قديم
+ * (safaqat:// لا يطابق التطبيق) يعود لـ saad. */
+export function normalizeSaadScheme(rawScheme) {
+  const scheme = String(rawScheme || "saad://").replace(/\/+$/, "");
+  return /^[a-z][a-z0-9+.-]*:$/i.test(scheme) &&
+    !/^(javascript|data|vbscript|file):$/i.test(scheme) &&
+    scheme.toLowerCase() !== "safaqat:"
+    ? scheme
+    : "saad:";
+}
+
+export function saadDeepLinkUrl(path, { isAndroid = false, fallbackUrl = SAAD_APP_PAGE_URL, scheme = "saad:" } = {}) {
+  const cleanPath = String(path || "").replace(/^\/+/, "");
+  const safeScheme = normalizeSaadScheme(scheme);
+  if (isAndroid) {
+    return `intent://${cleanPath}#Intent;scheme=${safeScheme.replace(/:$/, "")};package=${SAAD_ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallbackUrl)};end`;
+  }
+  return `${safeScheme}//${cleanPath}`;
+}
+
+/** رابط «افتح في صاد» جاهز للواجهة من إعدادات appLinks الحالية. */
+export function saadOpenInAppUrl(path, appLinks = {}, userAgent = "") {
+  const rawFallback =
+    appLinks.directApkEnabled && appLinks.directApkUrl ? String(appLinks.directApkUrl) : "";
+  const fallbackUrl = /^https?:\/\//i.test(rawFallback) ? rawFallback : SAAD_APP_PAGE_URL;
+  return saadDeepLinkUrl(path, {
+    isAndroid: /Android/i.test(userAgent || ""),
+    fallbackUrl,
+    scheme: appLinks.deepLinkScheme || "saad://"
+  });
+}

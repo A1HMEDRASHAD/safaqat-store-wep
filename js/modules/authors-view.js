@@ -13,7 +13,7 @@ import {
   feature,
   ensureContracts
 } from "../core/store.js";
-import { authorHref, contractHref } from "../core/links.js";
+import { authorHref, contractHref, saadAuthorPath, saadOpenInAppUrl } from "../core/links.js";
 import { authorAvatarSrc, authorBannerSrc } from "../core/author-avatar.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
@@ -418,6 +418,10 @@ export async function renderDetail(container, ctx) {
                 </a>
               `;
             }).join("")}
+            <a class="btn btn-ghost" href="${escapeHtml(saadOpenInAppUrl(saadAuthorPath(author.id), Store.settings.appLinks || {}, navigator.userAgent || ""))}" aria-label="افتح صفحة المؤلف في تطبيق صاد">
+              <i data-lucide="smartphone"></i>
+              <span>افتح في صاد</span>
+            </a>
             <button type="button" class="icon-only-btn" id="btn-share-author-page" aria-label="مشاركة صفحة المؤلف" title="مشاركة">
               <i data-lucide="share-2"></i>
             </button>

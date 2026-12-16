@@ -9,7 +9,16 @@ import {
   serverBookHref,
   bookHref,
   authorHref,
-  normalizeSiteUrl
+  normalizeSiteUrl,
+  saadBookPath,
+  saadAuthorPath,
+  saadAutoBundlePath,
+  saadStoredBundlePath,
+  saadPackagePath,
+  saadSubscriptionsPath,
+  saadDeepLinkUrl,
+  saadOpenInAppUrl,
+  normalizeSaadScheme
 } from "../js/core/links.js";
 
 test("auto bundle share link is stable and dot-separated on the API origin", () => {
@@ -61,5 +70,28 @@ test("canonical normalization keeps bundle params and drops tracking", () => {
   assert.equal(
     normalizeSiteUrl("https://safaqatkitabiya.com/?p=bundle&id=bundle-1&utm_medium=share"),
     "https://safaqatkitabiya.com/?p=bundle&id=bundle-1"
+  );
+});
+
+test("saad deep link paths cover book, author, bundle, package, subscriptions", () => {
+  assert.equal(saadBookPath("b 1"), "book/b%201");
+  assert.equal(saadAuthorPath("a1"), "author/a1");
+  assert.equal(saadStoredBundlePath("bundle-1"), "bundle/bundle-1");
+  assert.equal(saadAutoBundlePath(["b1", "b2", "b1"]), "bundle/b1,b2");
+  assert.equal(saadPackagePath("pkg1"), "package/pkg1");
+  assert.equal(saadSubscriptionsPath(), "subscriptions");
+});
+
+test("saad deep link url uses intent with fallback on Android, scheme elsewhere", () => {
+  assert.equal(
+    saadDeepLinkUrl("author/a1", { isAndroid: true, fallbackUrl: "https://app.safaqatkitabiya.com/" }),
+    "intent://author/a1#Intent;scheme=saad;package=com.safaqatkitabiya.saad;S.browser_fallback_url=https%3A%2F%2Fapp.safaqatkitabiya.com%2F;end"
+  );
+  assert.equal(saadDeepLinkUrl("bundle/b1,b2"), "saad://bundle/b1,b2");
+  assert.equal(normalizeSaadScheme("safaqat://"), "saad:");
+  assert.equal(normalizeSaadScheme("javascript:"), "saad:");
+  assert.match(
+    saadOpenInAppUrl("package/p1", { deepLinkScheme: "safaqat://" }, "Mozilla Android"),
+    /^intent:\/\/package\/p1#Intent;scheme=saad;/
   );
 });
