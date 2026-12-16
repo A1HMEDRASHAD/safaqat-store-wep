@@ -53,6 +53,7 @@ import {
   buildAvatarHtml
 } from "./modules/assistant-avatars.js";
 import { initPhysics } from "./core/physics.js";
+import { normalizeSearchText, rankSearchItems, buildSuggestions } from "./core/search-logic.js";
 import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITERARY_QUOTES } from "./modules/quote-bar.js";
 
 // 1. إقلاع فوري من التخزين المحلي بصفر انتظار
@@ -678,10 +679,12 @@ function closeSmartSearch() {
   syncBodyScrollLock();
 }
 
+function bindSearchSuggestions(){els.searchResults.querySelectorAll("[data-sr-suggest]").forEach(b=>b.addEventListener("click",()=>{els.searchInput.value=b.getAttribute("data-sr-suggest");renderSmartSearchResults();els.searchInput.focus()}))}
 function renderSmartSearchResults() {
   const q = els.searchInput.value.trim().toLowerCase();
   if (q.length < 2) {
     const popularTags = Store.tagsIndex.slice(0, 10);
+    const recentSearches = JSON.parse(localStorage.getItem("safaqat_recent_searches")||"[]").slice(0,6);
     const hasSubs = feature("store.subscriptions") && Store.packages.length > 0;
     els.searchResults.innerHTML = `
       <div style="padding:14px;display:flex;flex-direction:column;gap:12px;">
@@ -707,6 +710,7 @@ function renderSmartSearchResults() {
           </button>
         </div>
 
+        ${recentSearches.length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${recentSearches.map(x=>`<button type="button" class="hashtag-btn" data-sr-suggest="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join("")}</div>`:""}
         ${popularTags.length > 0 ? `
           <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--glass-border);">
             ${popularTags.map((t) => `<button type="button" class="hashtag-btn" data-sr-tag="${escapeHtml(t)}"><i data-lucide="hash" style="width:12px;height:12px;"></i><span>${escapeHtml(t)}</span></button>`).join("")}
@@ -726,7 +730,7 @@ function renderSmartSearchResults() {
         navigate(`catalog?tag=${encodeURIComponent(btn.getAttribute("data-sr-tag"))}`);
       });
     });
-    refreshIcons(els.searchResults);
+    bindSearchSuggestions(); refreshIcons(els.searchResults);
     return;
   }
 
@@ -740,7 +744,9 @@ function renderSmartSearchResults() {
       subtitle: `${b.authorName || "كتاب"}${b.category ? ` • ${b.category}` : ""}`,
       icon: "book-open",
       image: b.coverUrl || "",
-      hay: `${b.title || ""} ${b.authorName || ""} ${b.category || ""} ${b.branchName || ""} ${(b.tags || []).join(" ")} ${b.isbn || ""}`.toLowerCase()
+      fields: [["العنوان",b.title,100],["المؤلف",b.authorName,75],["التصنيف",b.category,48],["الفرع",b.branchName||b.branch,48],["الوسوم",b.tags||[],58],["النبذة",b.synopsis||b.description||b.summary||"",28],["ISBN",b.isbn,90]],
+      suggestions:[b.title,b.authorName,b.category,b.branchName||b.branch,...(b.tags||[])],
+      hay: `${b.title || ""} ${b.authorName || ""} ${b.category || ""} ${b.branchName || b.branch || ""} ${(b.tags || []).join(" ")} ${b.synopsis || b.description || ""} ${b.isbn || ""}`.toLowerCase()
     });
   });
 
@@ -811,31 +817,23 @@ function renderSmartSearchResults() {
     });
   });
 
-  const matches = pool
-    .map((item) => {
-      let score = 0;
-      for (const tok of tokens) {
-        if (!item.hay.includes(tok)) return null;
-        score += item.title.toLowerCase().startsWith(tok) ? 10 : 4;
-      }
-      return { item, score };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 12);
+  pool.forEach((item)=>{ if(!item.fields) item.fields=[["العنوان",item.title,90],["الوصف",item.subtitle,35],["النبذة",item.hay,25]]; });
+  const matches = rankSearchItems(pool, q, 20);
+  const suggestions = buildSuggestions(pool, q, 6).filter((x)=>normalizeSearchText(x)!==normalizeSearchText(q));
 
   if (matches.length === 0) {
     els.searchResults.innerHTML = `
       <div class="empty-state" style="padding:26px;">
         <i data-lucide="search-x"></i>
         <p>ملقيناش نتائج مطابقة لـ «${escapeHtml(q)}»</p>
+        ${suggestions.length?`<p>جرّب: ${suggestions.map(x=>`<button type="button" class="hashtag-btn" data-sr-suggest="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join(" ")}</p>`:""}
       </div>
     `;
     refreshIcons(els.searchResults);
     return;
   }
 
-  els.searchResults.innerHTML = matches.map(({ item }, idx) => `
+  els.searchResults.innerHTML = `${suggestions.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px">${suggestions.map(x=>`<button type="button" class="hashtag-btn" data-sr-suggest="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join("")}</div>`:""}` + matches.map(({ item, reasons }, idx) => `
     <div class="smart-item" data-sr-i="${idx}" role="button" tabindex="0">
       ${item.image
         ? `<img class="smart-item-thumb" src="${escapeHtml(safeUrl(item.image))}" alt="" />`
@@ -843,7 +841,7 @@ function renderSmartSearchResults() {
       }
       <div class="smart-item-info">
         <strong>${escapeHtml(item.title)}</strong>
-        <small><i data-lucide="${escapeHtml(item.icon || "sparkles")}"></i><span>${escapeHtml(item.subtitle)}</span></small>
+        <small><i data-lucide="${escapeHtml(item.icon || "sparkles")}"></i><span>${escapeHtml(item.subtitle)}${reasons?.length?` • طابق: ${escapeHtml(reasons.join("، "))}`:""}</span></small>
       </div>
       <i data-lucide="arrow-left" style="width:16px;height:16px;color:var(--text-muted);flex-shrink:0;"></i>
     </div>
@@ -852,6 +850,7 @@ function renderSmartSearchResults() {
   els.searchResults.querySelectorAll("[data-sr-i]").forEach((row) => {
     const go = () => {
       const chosen = matches[Number(row.getAttribute("data-sr-i"))]?.item;
+      const recent=[q,...JSON.parse(localStorage.getItem("safaqat_recent_searches")||"[]").filter(x=>x!==q)].slice(0,8);localStorage.setItem("safaqat_recent_searches",JSON.stringify(recent));
       closeSmartSearch();
       if (chosen) navigate(chosen.route);
     };
@@ -864,7 +863,7 @@ function renderSmartSearchResults() {
     });
   });
 
-  refreshIcons(els.searchResults);
+  bindSearchSuggestions(); refreshIcons(els.searchResults);
 }
 
 async function renderRoute() {

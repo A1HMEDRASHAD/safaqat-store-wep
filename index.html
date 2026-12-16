@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://api.safaqatkitabiya.com" crossorigin />
 
   <!-- تطبيق الويب PWA والأيقونة المفضلة -->
-  <link rel="manifest" href="./manifest.json?v=20261216bundle2" />
+  <link rel="manifest" href="./manifest.json?v=20261216search2" />
   <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="https://safaqat-bridge.a1hmedrashad.workers.dev/public/brand/1796801438811_4073e6c0_139091.png" />
 
@@ -49,10 +49,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/variables.css?v=20261216bundle2" />
-  <link rel="stylesheet" href="./css/layout.css?v=20261216bundle2" />
-  <link rel="stylesheet" href="./css/components.css?v=20261216bundle2" />
-  <link rel="stylesheet" href="./css/assistant-and-quote.css?v=20261216bundle2" />
+  <link rel="stylesheet" href="./css/variables.css?v=20261216search2" />
+  <link rel="stylesheet" href="./css/layout.css?v=20261216search2" />
+  <link rel="stylesheet" href="./css/components.css?v=20261216search2" />
+  <link rel="stylesheet" href="./css/assistant-and-quote.css?v=20261216search2" />
   <!-- إصدار مثبت: 0.563.0 يدعم الأسماء القديمة المستخدمة (check-circle-2 وغيرها) كأسماء بديلة، فلا تنكسر الأيقونات صامتاً مع إصدار جديد -->
   <script src="https://unpkg.com/lucide@0.563.0/dist/umd/lucide.min.js"></script>
 </head>
@@ -330,7 +330,7 @@
   <div id="print-invoice-area" class="print-only"></div>
 
   <style>#btn-account-hub{position:relative;overflow:visible!important}.vip-crown{position:absolute;top:-11px;inset-inline-start:50%;transform:translateX(50%);z-index:5;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}.vip-crown.hidden{display:none!important}.vip-ring{position:absolute;inset:-3px;border:2px solid #F59E0B;border-radius:50%;box-shadow:0 0 10px #F59E0B;pointer-events:none}.vip-ring.hidden{display:none!important}</style>
-<script>(function(){try{if('serviceWorker' in navigator){var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(had&&!sessionStorage.getItem('safaqat_sw_reloaded_v21')){sessionStorage.setItem('safaqat_sw_reloaded_v21','1');location.reload();}});navigator.serviceWorker.register('./sw.js?v=20261216bundle2',{updateViaCache:'none'}).then(function(r){r.update();if(r.waiting)r.waiting.postMessage({type:'SKIP_WAITING'});r.addEventListener('updatefound',function(){var w=r.installing;if(w)w.addEventListener('statechange',function(){if(w.state==='installed')w.postMessage({type:'SKIP_WAITING'});});});}).catch(function(){});}fetch('https://api.safaqatkitabiya.com/session/me',{credentials:'include',cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;var u=d.user||d;if(u&&(u.persona==='mai'||u.persona==='rawi')){localStorage.setItem('safaqat_assistant_persona_v1',u.persona);window.dispatchEvent(new CustomEvent('safaqat:assistant-persona',{detail:{persona:u.persona}}));}var vip=u&&(u.vip||u.isVip||u.subscriptionActive||u.subscribed);if(vip){var c=document.getElementById('header-vip-crown'),g=document.getElementById('header-vip-ring');if(c)c.classList.remove('hidden');if(g)g.classList.remove('hidden');}}).catch(function(){});}catch(e){}})();</script>
-<script type="module" src="./js/app.js?v=20261216bundle2"></script>
+<script>(function(){try{if('serviceWorker' in navigator){var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(had&&!sessionStorage.getItem('safaqat_sw_reloaded_v22')){sessionStorage.setItem('safaqat_sw_reloaded_v22','1');location.reload();}});navigator.serviceWorker.register('./sw.js?v=20261216search2',{updateViaCache:'none'}).then(function(r){r.update();if(r.waiting)r.waiting.postMessage({type:'SKIP_WAITING'});r.addEventListener('updatefound',function(){var w=r.installing;if(w)w.addEventListener('statechange',function(){if(w.state==='installed')w.postMessage({type:'SKIP_WAITING'});});});}).catch(function(){});}fetch('https://api.safaqatkitabiya.com/session/me',{credentials:'include',cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;var u=d.user||d;if(u&&(u.persona==='mai'||u.persona==='rawi')){localStorage.setItem('safaqat_assistant_persona_v1',u.persona);window.dispatchEvent(new CustomEvent('safaqat:assistant-persona',{detail:{persona:u.persona}}));}var vip=u&&(u.vip||u.isVip||u.subscriptionActive||u.subscribed);if(vip){var c=document.getElementById('header-vip-crown'),g=document.getElementById('header-vip-ring');if(c)c.classList.remove('hidden');if(g)g.classList.remove('hidden');}}).catch(function(){});}catch(e){}})();</script>
+<script type="module" src="./js/app.js?v=20261216search2"></script>
 </body>
 </html>
