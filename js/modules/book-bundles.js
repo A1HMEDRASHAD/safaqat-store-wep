@@ -1,13 +1,14 @@
 import { Store, addToCart, feature } from "../core/store.js";
 import { pickBookBundle, bundleTotal } from "../core/bundle-logic.js";
-import { bookHref } from "../core/links.js";
+import { bookHref, serverAutoBundleHref } from "../core/links.js";
 import {
   refreshIcons,
   escapeHtml,
   safeUrl,
   showToast,
   formatCurrency,
-  runButtonAction
+  runButtonAction,
+  triggerActionBurst
 } from "../core/ui.js";
 
 /* باكجات عشوائية دورية: تتغير كل يوم، وكل رجوع للمتجر يقدّم تشكيلة جديدة
@@ -27,6 +28,30 @@ function todayKey() {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
+/** مشاركة رابط باكج ثابت: واجهة المشاركة الأصلية أولاً، ثم نسخ الرابط عند
+ * غيابها أو فشلها (إلغاء المستخدم للمشاركة لا ينسخ شيئاً). */
+export async function shareBundleLink({ title = "", text = "", url = "" } = {}, triggerBtn = null) {
+  if (!url) return false;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text, url });
+      return true;
+    } catch (err) {
+      if (err?.name === "AbortError") return false;
+    }
+  }
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
+    await navigator.clipboard.writeText(url);
+    if (triggerBtn) triggerActionBurst(triggerBtn, "#16A34A");
+    showToast("تم نسخ رابط الباكج، تقدر تشاركه دلوقتي.", "success");
+    return true;
+  } catch (_) {
+    showToast("تعذّر نسخ رابط الباكج تلقائياً.", "warning", 3000);
+    return false;
+  }
+}
+
 /**
  * يبني بطاقة باكج لموضع معين.
  * pageKey يميّز الصفحة حتى لا تتكرر الكتب بين باكجاتها، ويُصفَّر عند أول موضع.
@@ -42,11 +67,20 @@ export function buildBookBundleHtml({ pageKey = "home", slot = 0, books = null, 
   if (picks.length < 3) return "";
   picks.forEach((b) => exclude.add(b.id));
   shownByPage.set(pageKey, exclude);
+  return buildBookBundleCardHtml(picks, { categoryName });
+}
+
+/** بطاقة باكج تلقائي لكتب محددة بعينها — تُستخدم للتشكيلة الدورية ولفتح
+ * رابط مشاركة ?p=bundle&ids=... فيعرض المستلم نفس الكتب وزرّي السلة والمشاركة. */
+export function buildBookBundleCardHtml(picks, { categoryName = "", shared = false } = {}) {
+  const books = (Array.isArray(picks) ? picks : []).filter(Boolean);
+  if (books.length === 0) return "";
+  picks = books;
 
   const currency = Store.settings.currency || "ج.م";
   const total = bundleTotal(picks);
   const ids = picks.map((b) => b.id).join(",");
-  const catLabel = categoryName || picks[1].category || "";
+  const catLabel = categoryName || picks[1]?.category || picks[0]?.category || "";
 
   return `
     <section class="glass-card book-bundle" aria-label="باكج كتب مقترح">
@@ -62,7 +96,7 @@ export function buildBookBundleHtml({ pageKey = "home", slot = 0, books = null, 
           <span class="book-bundle-emblem-icon"><i data-lucide="shopping-cart"></i></span>
           <span class="book-bundle-emblem-text">
             <strong>إيه رأيك تاخدهم مع بعض؟</strong>
-            <small>${catLabel ? `تشكيلة من ${escapeHtml(catLabel)}` : "تشكيلة على ذوقنا ليك"} • بتتغير كل يوم</small>
+            <small>${catLabel ? `تشكيلة من ${escapeHtml(catLabel)}` : "تشكيلة على ذوقنا ليك"} • ${shared ? "باكج مشترك" : "بتتغير كل يوم"}</small>
           </span>
         </div>
       </div>
@@ -80,6 +114,10 @@ export function buildBookBundleHtml({ pageKey = "home", slot = 0, books = null, 
             <small>الإجمالي من غير خصم، كل كتاب بسعره</small>
             <strong>${formatCurrency(total, currency)}</strong>
           </span>
+          <button type="button" class="btn btn-ghost" data-share-auto-bundle="${escapeHtml(ids)}" aria-label="مشاركة الباكج أو نسخ رابطه" title="مشاركة / نسخ الرابط">
+            <i data-lucide="share-2"></i>
+            <span>مشاركة</span>
+          </button>
           <button type="button" class="btn btn-primary" data-add-bundle="${escapeHtml(ids)}">
             <i data-lucide="shopping-cart"></i>
             <span>حطّهم في السلة</span>
@@ -91,6 +129,25 @@ export function buildBookBundleHtml({ pageKey = "home", slot = 0, books = null, 
 }
 
 export function bindBookBundleEvents(root) {
+  root.querySelectorAll("[data-share-auto-bundle]").forEach((btn) => {
+    if (btn.dataset.boundShareBundle === "1") return;
+    btn.dataset.boundShareBundle = "1";
+    btn.addEventListener("click", () => {
+      const ids = (btn.getAttribute("data-share-auto-bundle") || "").split(",").filter(Boolean);
+      if (ids.length === 0) return;
+      const titles = ids
+        .map((id) => Store.books.find((b) => b.id === id)?.title)
+        .filter(Boolean);
+      shareBundleLink(
+        {
+          title: `باكج كتب من ${Store.labels.siteName}`,
+          text: titles.length ? `شوف الباكج ده: ${titles.join(" + ")}` : "شوف باكج الكتب ده",
+          url: serverAutoBundleHref(ids)
+        },
+        btn
+      );
+    });
+  });
   root.querySelectorAll("[data-add-bundle]").forEach((btn) => {
     if (btn.dataset.boundBundle === "1") return;
     btn.dataset.boundBundle = "1";

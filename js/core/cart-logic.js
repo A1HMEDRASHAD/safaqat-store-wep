@@ -40,6 +40,8 @@ export function sanitizeCartItem(item) {
     id: item.id,
     type,
     title: String(item.title || ""),
+    categoryId: String(item.categoryId || ""),
+    branchId: String(item.branchId || ""),
     unitPrice,
     image: typeof item.image === "string" ? item.image : "",
     qty: clampQty(item.qty ?? 1, cap),

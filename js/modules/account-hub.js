@@ -16,7 +16,12 @@ import {
   loginWithGoogle,
   logoutUser
 } from "../core/firebase-client.js";
-import { uploadAuthorMedia, requestInvoiceEmail, createOnlinePaymentSession } from "../core/bridge-client.js";
+import {
+  uploadAuthorMedia, requestInvoiceEmail, createOnlinePaymentSession,
+  createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig
+} from "../core/bridge-client.js";
+import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
+import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { buildOrderWhatsAppText } from "../core/checkout-messages.js";
 import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
@@ -101,6 +106,8 @@ const MAX_AUTHOR_IMAGE_BYTES = 8 * 1024 * 1024;
 let hubState = {
   tab: "cart", // cart | orders | favorites | author | support | settings
   manualCoupon: null,
+  shippingFlatEgp: 0,
+  shippingKnown: false,
   orders: [],
   tickets: [],
   mySnippets: []
@@ -187,38 +194,37 @@ async function loadMySnippets() {
 }
 
 function getEffectiveCartCoupon() {
-  return hubState.manualCoupon || getAutoCouponFor(["all", "specific_books"]);
+  return hubState.manualCoupon ||
+    getAutoCouponFor(["all", "specific_books", "categories", "branches"]);
+}
+
+/* رسم الشحن الحالي من إعداد الجسر الخادمي (عرض فقط؛ الحسم عند الجسر). */
+let shippingRefreshTried = false;
+async function refreshShippingConfig(container, ctx) {
+  if (shippingRefreshTried) return hubState.shippingFlatEgp;
+  shippingRefreshTried = true;
+  try {
+    const cfg = await getPaymentsConfig();
+    hubState.shippingFlatEgp = Math.max(0, Number(cfg?.shipping?.flatEgp) || 0);
+    hubState.shippingKnown = true;
+    if (container && hubState.shippingFlatEgp > 0) renderHub(container, ctx);
+  } catch (_) { /* يبقى 0 عرضاً والجسر يحسم عند الإنشاء */ }
+  return hubState.shippingFlatEgp;
 }
 
 function calculateCartTotals(coupon, cartOverride = null) {
-  const cleanCart = sanitizeCart(cartOverride || Store.cart);
-  const subtotal = Number(
-    cleanCart.reduce((s, it) => s + it.unitPrice * it.qty, 0).toFixed(2)
-  );
-  if (!coupon) return { subtotal, discount: 0, total: subtotal };
-  if (Number(coupon.minOrder || 0) > 0 && subtotal < Number(coupon.minOrder)) {
-    return { subtotal, discount: 0, total: subtotal, minNotMet: true };
-  }
-
-  let eligible = subtotal;
-  if (coupon.scope === "specific_books") {
-    const setIds = new Set(coupon.targetBookIds || []);
-    eligible = cleanCart
-      .filter((i) => i.type === "book" && setIds.has(i.id))
-      .reduce((s, it) => s + it.unitPrice * it.qty, 0);
-  }
-  if (eligible <= 0) return { subtotal, discount: 0, total: subtotal, noMatchingBook: true };
-
-  const couponValue = Math.max(0, Number(coupon.value) || 0);
-  let discount =
-    coupon.type === "percent"
-      ? (eligible * Math.min(100, couponValue)) / 100
-      : Math.min(eligible, couponValue);
-  discount = Number(Math.max(0, Math.min(eligible, discount)).toFixed(2));
-  return { subtotal, discount, total: Math.max(0, Number((subtotal - discount).toFixed(2))) };
+  const cleanCart = sanitizeCart(cartOverride || Store.cart).map((it) => {
+    if (it.categoryId && it.branchId) return it;
+    const book = (Store.books || []).find((b) => b.id === it.id);
+    return book
+      ? { ...it, categoryId: it.categoryId || book.categoryId || "", branchId: it.branchId || book.branchId || "" }
+      : it;
+  });
+  return calculateCouponTotals(coupon, cleanCart, hubState.shippingFlatEgp, Store.settings.currencyCode);
 }
 
 function renderHub(container, ctx) {
+  refreshShippingConfig(container, ctx);
   const user = Store.user;
   const vip = isVipSubscriber();
   const cartCount = Store.cart.reduce((s, i) => s + safeCount(i.qty), 0);
@@ -331,13 +337,7 @@ function renderHub(container, ctx) {
   container.querySelector("#btn-hub-upgrade")?.addEventListener("click", () => ctx.navigate("subscriptions"));
   container.querySelector("#btn-hub-cancel-renew")?.addEventListener("click", async () => {
     try {
-      await addDoc(collection(db, "subscription_orders"), {
-        ticketCode: "SFQ-CANCEL-" + Date.now(), kind: "cancel_auto_renew",
-        userId: Store.user?.uid || "", userEmail: Store.user?.email || "",
-        targetEmail: Store.user?.email || "", packageId: Store.subscription?.packageId || "",
-        packageName: Store.subscription?.packageName || "", durationDays: 0, total: 0,
-        status: "pending_verification", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-      });
+      await cancelAutoRenewViaBridge();
       showToast("وصل طلب إلغاء التجديد؛ يبقى اشتراكك فعالاً حتى نهاية فترته.", "success");
     } catch (e) { showToast(e?.message || "تعذر إرسال الطلب.", "danger"); }
   });
@@ -405,7 +405,7 @@ function renderCartIdentity() {
 }
 
 function renderCartTab() {
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   if (Store.cart.length === 0) {
     return `${renderCartIdentity()}
       <section class="glass-card empty-state">
@@ -517,6 +517,10 @@ function renderCartTab() {
               <strong class="tabular-nums">- ${formatCurrency(calc.discount, currency)}</strong>
             </div>
           ` : ""}
+          <div style="display:flex;justify-content:space-between;">
+            <span class="text-muted">الشحن</span>
+            <strong class="tabular-nums">${formatCurrency(calc.shipping || 0, currency)}</strong>
+          </div>
           <div style="display:flex;justify-content:space-between;font-size:1.15rem;padding-top:9px;border-top:1px solid var(--glass-border);">
             <strong>الإجمالي النهائي</strong>
             <strong class="text-brand tabular-nums">${formatCurrency(calc.total, currency)}</strong>
@@ -626,18 +630,9 @@ function bindCartEvents(container, ctx) {
           return false;
         }
         const candidate = { code: snap.id, ...snap.data() };
-        if (
-          candidate.active === false ||
-          (candidate.expiresAt && Date.parse(candidate.expiresAt) <= Date.now())
-        ) {
-          showToast("الكوبون منتهي الصلاحية أو متوقف.", "danger");
-          return false;
-        }
-        if (
-          Number(candidate.maxUses || 0) > 0 &&
-          Number(candidate.usedCount || 0) >= Number(candidate.maxUses)
-        ) {
-          showToast("انتهى الحد الأقصى لاستخدام هذا الكوبون.", "danger");
+        const windowError = couponWindowError(candidate, Date.now(), Store.settings.currencyCode);
+        if (windowError) {
+          showToast(windowError, "danger");
           return false;
         }
         if (candidate.scope === "packages") {
@@ -654,14 +649,14 @@ function bindCartEvents(container, ctx) {
           return false;
         }
         if (test.noMatchingBook) {
-          showToast("هذا الكوبون لكتاب محدد غير موجود في سلتك حالياً.", "warning");
+          showToast("الكوبون لا يسري على أي كتاب في سلتك (تحقق من الكتب/الفئات/الفروع المشمولة).", "warning");
           return false;
         }
 
         const current = getEffectiveCartCoupon();
         if (current && current.code !== candidate.code) {
           const curCalc = calculateCartTotals(current);
-          const currency = Store.settings.currency || "ر.س";
+          const currency = Store.settings.currency || "ج.م";
           openModal({
             title: "اختر الكوبون الأنسب لك",
             icon: "ticket-percent",
@@ -729,9 +724,12 @@ function bindCartEvents(container, ctx) {
  * نافذة إتمام الطلب: تحديد GPS تلقائي أو لصق رابط موقع + حفظ تلقائي للمسودة + تأكيد وحماية من التكرار
  */
 function openCheckoutModal(container, ctx) {
+  refreshShippingConfig();
+  const checkoutIdempotencyKey =
+    (crypto?.randomUUID ? crypto.randomUUID() : `chk-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const effectiveCoupon = getEffectiveCartCoupon();
   const calc = calculateCartTotals(effectiveCoupon);
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   const onlineOn = feature("payments.online");
   const draftKey = "checkout_order";
   let gps = { lat: null, lng: null };
@@ -916,51 +914,52 @@ function openCheckoutModal(container, ctx) {
     runButtonAction(
       submitBtn,
       async () => {
-        const orderNumber = generateLongInvoiceCode("SFQ");
-        const identity = buildOrderIdentity(Store.user, { name, phone, address });
-        const payload = {
-          orderNumber,
-          ...identity,
-          status: payOnline ? "pending_payment" : "pending_whatsapp",
-          paymentMode: payOnline ? "online" : (Store.runtime.paymentModeWeb || "whatsapp_cod"),
-          ...(payOnline ? { paymentProvider: "paypal", paymentStatus: "unpaid" } : {}),
-          items: validated.items.map((i) => ({
-            id: i.id,
-            type: i.type,
-            title: i.title,
-            unitPrice: i.unitPrice,
-            qty: i.qty,
-            image: safeUrl(i.image)
-          })),
-          subtotal: validated.subtotal,
-          discount: freshCalc.discount,
-          couponCode: freshCalc.discount > 0 ? (effectiveCoupon?.code || "") : "",
-          total: freshCalc.total,
-          location: { address, mapsUrl, ...gps },
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        };
-
         try {
-          const ref = await addDoc(collection(db, "orders"), payload);
-          // التأكيد داخل الموقع يكفي: الفاتورة تُطلب لبريد العميل افتراضياً
-          // (غير المدفوع إلكترونياً؛ الإلكتروني يرسلها الجسر بعد التقاط الدفع).
-          // ننتظر النتيجة لعرض نص صادق: sent / في الطابور / تعذّر التأكيد.
+          // إنشاء خادمي عبر الجسر: معرّفات وكميات وكوبون وبيانات توصيل فقط؛
+          // الأسعار والخصم والشحن والإجمالي والفاتورة من الجسر وحده.
+          const created = await createBookOrderViaBridge({
+            items: validated.items,
+            couponCode: effectiveCoupon?.code || "",
+            customer: { name, phone, address },
+            mapsUrl,
+            paymentMode: payOnline ? "paypal" : "whatsapp_cod",
+            idempotencyKey: checkoutIdempotencyKey
+          });
+          const payload = {
+            orderNumber: created.orderNumber,
+            isGuest: false,
+            userId: Store.user.uid,
+            userEmail: Store.user.email,
+            customer: { name, phone, address },
+            status: payOnline ? "pending_payment" : "pending_whatsapp",
+            paymentMode: payOnline ? "paypal_online" : "whatsapp_cod",
+            items: created.items || validated.items,
+            subtotal: created.subtotal,
+            discount: created.discount,
+            shipping: created.shipping ?? 0,
+            couponCode: created.couponCode || "",
+            total: created.total,
+            location: { address, mapsUrl, ...gps },
+            createdAt: new Date(),
+            updatedAt: new Date()
+          };
+          // الجسر أصدر الفاتورة وأرسلها لبريد العميل عند الإنشاء (غير
+          // الإلكتروني؛ الإلكتروني بعد التقاط الدفع). نعرض نتيجتها بصدق.
           let invoiceEmailResult = null;
           if (!payOnline) {
-            invoiceEmailResult = await requestInvoiceEmail("order", ref.id)
-              .catch(() => ({ ok: false, failed: true, deliveryStatus: "failed" }));
-          }
-          if (freshCalc.discount > 0 && effectiveCoupon?.code) {
-            updateDoc(doc(db, "coupons", effectiveCoupon.code), { usedCount: increment(1) }).catch(() => {});
+            const { normalizeInvoiceEmailResult } = await import("../core/invoice-email.js");
+            invoiceEmailResult = created.invoice
+              ? normalizeInvoiceEmailResult(created.invoice, true, 200)
+              : await requestInvoiceEmail("order", created.orderId)
+                .catch(() => ({ ok: false, failed: true, deliveryStatus: "failed" }));
           }
           clearFormDraft(draftKey);
           hubState.manualCoupon = null;
           await clearCart();
           if (payOnline) {
-            // الجسر ينشئ جلسة PayPal من إجمالي الطلب المحفوظ؛ المتصفح يحوّل فقط
+            // الجسر ينشئ طلب PayPal من إجمالي الطلب الخادمي؛ المتصفح يحوّل فقط
             try {
-              const session = await createOnlinePaymentSession("order", ref.id);
+              const session = await createOnlinePaymentSession("order", created.orderId);
               window.location.assign(session.approvalUrl);
               return true;
             } catch (payErr) {
@@ -974,7 +973,7 @@ function openCheckoutModal(container, ctx) {
           hubState.tab = "orders";
           closeModal();
           renderHub(container, ctx);
-          openOrderInvoiceModal({ id: ref.id, ...payload, createdAt: new Date() }, invoiceEmailResult);
+          openOrderInvoiceModal({ id: created.orderId, ...payload }, invoiceEmailResult);
           return true;
         } catch (err) {
           showToast(err?.message || "تعذر حفظ الطلب حالياً.", "danger");
@@ -989,7 +988,7 @@ function openCheckoutModal(container, ctx) {
 function buildWhatsAppLink(order) {
   const digits = normalizeWhatsAppNumber(Store.settings.salesWhatsapp || "");
   if (!digits) return "";
-  const currency = Store.settings.currency || "ر.س";
+  const currency = orderCurrencySymbol(order, Store.settings.currency || "ج.م");
   const text = buildOrderWhatsAppText(order, {
     siteName: Store.labels.siteName,
     email: Store.user?.email || "",
@@ -1002,7 +1001,7 @@ function buildWhatsAppLink(order) {
 function openOrderInvoiceModal(order, invoiceEmailResult = null) {
   const code = String(order.orderNumber || order.id.slice(0, 12)).replace(/^#/, "");
   const waUrl = buildWhatsAppLink(order);
-  const currency = Store.settings.currency || "ر.س";
+  const currency = orderCurrencySymbol(order, Store.settings.currency || "ج.م");
 
   openModal({
     title: `فاتورتك ${code}`,
@@ -1079,11 +1078,12 @@ function renderOrdersTab() {
     `;
   }
 
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
 
   return `
     <div style="display:flex;flex-direction:column;gap:16px;">
       ${hubState.orders.map((ord) => {
+        const currency = orderCurrencySymbol(ord, Store.settings.currency || "ج.م");
         const st = ORDER_STATUS_META[ord.status] || {
           label: ord.status || "جديد",
           cls: "badge-neutral",
@@ -1208,6 +1208,7 @@ function renderOrdersTab() {
                   <span class="text-success" style="display:inline-flex;align-items:center;gap:4px;">
                     <i data-lucide="ticket-percent" style="width:14px;height:14px;"></i>
                     <span>خصم (${escapeHtml(ord.couponCode || "تلقائي")}): <strong class="tabular-nums">- ${formatCurrency(ord.discount, currency)}</strong></span>
+                    <span>الشحن: <strong class="tabular-nums">${formatCurrency(Number(ord.shipping) || 0, currency)}</strong></span>
                   </span>
                 ` : ""}
               </div>
@@ -2127,7 +2128,7 @@ function bindSettingsEvents(container, ctx) {
  * ========================================================================== */
 
 function buildClientOrderPdfHtml(order) {
-  const currency = Store.settings.currency || "ر.س";
+  const currency = orderCurrencySymbol(order, Store.settings.currency || "ج.م");
   const siteName = Store.labels.siteName || "دار صفقات كتابية للنشر والتوزيع";
   const brandColor = Store.branding.primaryColor || "#C62828";
   const brandDark = Store.branding.primaryDark || "#991B1B";

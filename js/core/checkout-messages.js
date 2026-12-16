@@ -27,6 +27,7 @@ export function buildOrderWhatsAppText(order, { siteName, email = "", mapsUrl = 
   if (Number(order?.discount) > 0) {
     lines.push(`الخصم (${clean(order.couponCode) || "تلقائي"}): -${money(order.discount)}`);
   }
+  lines.push(`الشحن: ${money(Number(order?.shipping) || 0)}`);
   lines.push(`الإجمالي المستحق عند الاستلام: ${money(order?.total || 0)}`);
   lines.push("", "فاتورتي محفوظة في حسابي بالموقع، وأشكركم حسن تعاونكم. بانتظار تأكيدكم الكريم.");
   return lines.join("\n");

@@ -172,7 +172,7 @@ export async function render(container, ctx) {
     updateDoc(doc(db, "books", book.id), { viewsCount: increment(1) }).catch(() => {});
   }
 
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   const appName = Store.labels.appName || "ص";
   const canBuyPaper =
     feature("store.section.paperBooks") &&
@@ -202,6 +202,7 @@ export async function render(container, ctx) {
     image: book.coverUrl || Store.branding.ogImageUrl || "./assets/icon.svg",
     ogType: "product",
     price: canBuyPaper ? (book.paperPrice || 0) : "",
+    currencyCode: Store.settings.currencyCode || "EGP",
     availability: canBuyPaper ? "in stock" : "out of stock",
     canonicalUrl,
     jsonLd: {
@@ -226,7 +227,7 @@ export async function render(container, ctx) {
         ? {
             "@type": "Offer",
             url: canonicalUrl,
-            priceCurrency: "SAR",
+            priceCurrency: Store.settings.currencyCode || "EGP",
             price: Number(book.paperPrice || 0),
             availability: "https://schema.org/InStock"
           }

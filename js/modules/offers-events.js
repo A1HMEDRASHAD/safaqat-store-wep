@@ -2,11 +2,25 @@ import {
   Store,
   addToCart,
   ensureBundles,
+  ensureBookById,
   ensureEvents,
   ensureDistributors
 } from "../core/store.js";
 import { eventsContractsTabsHtml } from "./contracts-view.js";
-import { serverBookHref } from "../core/links.js";
+import {
+  serverBookHref,
+  serverBundleHref,
+  storedBundlePageHref,
+  autoBundlePageHref,
+  parseBundleIds,
+  pageHref,
+  SITE_ORIGIN
+} from "../core/links.js";
+import {
+  buildBookBundleCardHtml,
+  bindBookBundleEvents,
+  shareBundleLink
+} from "./book-bundles.js";
 import {
   buildBookCardHtml,
   bindBookCardEvents,
@@ -34,6 +48,269 @@ const EVENT_TYPE_META = {
 let activeEventFilter = "all";
 let activeCountryFilter = "all";
 
+/** بطاقة باكج مخزّن واحدة — نفسها في قائمة العروض وفي فتح رابط
+ * ?p=bundle&id=... حتى يرى المستلم نفس الباكج والسعر وزرّي السلة والمشاركة. */
+function buildStoredBundleCardHtml(bnd, currency) {
+  const books = (bnd.bookIds || [])
+    .map((id) => Store.books.find((b) => b.id === id))
+    .filter(Boolean);
+  const save = Math.max(
+    0,
+    Number(bnd.originalTotalPrice || 0) - Number(bnd.bundlePrice || 0)
+  );
+  return `
+    <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;">
+      ${bnd.coverUrl
+        ? `<img src="${escapeHtml(safeUrl(bnd.coverUrl))}" style="width:100%;height:185px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(bnd.title)}" loading="lazy" />`
+        : `<div style="height:132px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="gift" class="icon-float" style="width:36px;height:36px;"></i></div>`
+      }
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="badge badge-brand">
+          <i data-lucide="sparkles"></i>
+          <span>باكج خاص</span>
+        </span>
+        ${save > 0 ? `
+          <span class="discount-ribbon-anim">
+            <i data-lucide="tag" style="width:12px;height:12px;"></i>
+            <span>وفر ${formatCurrency(save, currency)}</span>
+          </span>
+        ` : ""}
+      </div>
+
+      <h3 style="font-size:1.08rem;"><a href="${escapeHtml(storedBundlePageHref(bnd.id))}">${escapeHtml(bnd.title)}</a></h3>
+      ${bnd.description ? `<p class="text-muted" style="font-size:0.86rem;line-height:1.7;">${escapeHtml(bnd.description)}</p>` : ""}
+
+      ${books.length > 0 ? `
+        <div style="display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);">
+          <small class="text-muted" style="font-weight:700;display:inline-flex;align-items:center;gap:5px;">
+            <i data-lucide="library" style="width:14px;height:14px;color:var(--brand-500);"></i>
+            <span>محتويات الباكج (${books.length} كتب):</span>
+          </small>
+          ${books.map((b) => `
+            <a class="link-btn" style="text-align:right;font-size:0.84rem;display:inline-flex;align-items:center;gap:6px;" href="${escapeHtml(serverBookHref(b.id))}" data-open-book="${escapeHtml(b.id)}">
+              <i data-lucide="book-open" style="width:13px;height:13px;color:var(--brand-500);flex-shrink:0;"></i>
+              <span>${escapeHtml(b.title)}</span>
+            </a>
+          `).join("")}
+        </div>
+      ` : ""}
+
+      <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:11px;border-top:1px solid var(--glass-border);">
+        <div>
+          <span class="price-tag" style="font-size:1.18rem;">${formatCurrency(bnd.bundlePrice || 0, currency)}</span>
+          ${Number(bnd.originalTotalPrice || 0) > Number(bnd.bundlePrice || 0) ? `<span class="price-old">${formatCurrency(bnd.originalTotalPrice, currency)}</span>` : ""}
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="btn btn-ghost btn-sm" data-share-stored-bundle="${escapeHtml(bnd.id)}" aria-label="مشاركة الباكج أو نسخ رابطه" title="مشاركة / نسخ الرابط">
+            <i data-lucide="share-2"></i>
+            <span>مشاركة</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" data-add-bundle="${escapeHtml(bnd.id)}">
+            <i data-lucide="shopping-bag"></i>
+            <span>أضف للسلة</span>
+          </button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function bindStoredBundleEvents(container) {
+  container.querySelectorAll("[data-share-stored-bundle]").forEach((btn) => {
+    if (btn.dataset.boundShareBundle === "1") return;
+    btn.dataset.boundShareBundle = "1";
+    btn.addEventListener("click", () => {
+      const bnd = Store.bundles.find((x) => x.id === btn.getAttribute("data-share-stored-bundle"));
+      if (!bnd) return;
+      shareBundleLink(
+        {
+          title: bnd.title,
+          text: `شوف باكج «${bnd.title}» من ${Store.labels.siteName}`,
+          url: serverBundleHref(bnd.id)
+        },
+        btn
+      );
+    });
+  });
+
+  container.querySelectorAll("[data-add-bundle]").forEach((btn) => {
+    if (btn.dataset.boundStoredBundle === "1") return;
+    btn.dataset.boundStoredBundle = "1";
+    btn.addEventListener("click", () => {
+      const bnd = Store.bundles.find((x) => x.id === btn.getAttribute("data-add-bundle"));
+      if (!bnd) return;
+
+      runButtonAction(
+        btn,
+        async () => {
+          const res = await addToCart({
+            id: bnd.id,
+            type: "bundle",
+            title: `باكج: ${bnd.title}`,
+            unitPrice: bnd.bundlePrice || 0,
+            image: bnd.coverUrl || "",
+            qty: 1,
+            stock: bnd.stock ?? bnd.quantity ?? bnd.inventory
+          });
+          if (res?.busy) return false;
+          if (res?.error) {
+            showToast("هذا الباكج غير متاح للشراء حالياً.", "warning", 2600);
+            return false;
+          }
+          showToast(
+            res?.capped ? `وصلت لأقصى كمية متاحة من باكج «${bnd.title}».` : `تمت إضافة باكج «${bnd.title}» إلى السلة.`,
+            res?.capped ? "warning" : "success",
+            2600
+          );
+          return true;
+        },
+        {
+          loadingText: "جاري الإضافة...",
+          doneText: "تمت الإضافة",
+          doneIcon: "check",
+          doneDuration: 1000,
+          burst: true,
+          burstColor: "#16A34A"
+        }
+      );
+    });
+  });
+}
+
+function bundleSkeletonHtml() {
+  return `
+    <div class="boot-skeleton" aria-hidden="true">
+      <div class="skeleton-block" style="height:56px;"></div>
+      <div class="skeleton-block skeleton-card"></div>
+    </div>
+  `;
+}
+
+function bundleNotFoundHtml() {
+  return `
+    <div class="glass-card empty-state">
+      <i data-lucide="gift"></i>
+      <p>الباكج ده مش متاح حالياً — ممكن يكون اتشال أو رابطه اتغيّر.</p>
+      <a class="btn btn-primary" href="${escapeHtml(pageHref("offers"))}">
+        <i data-lucide="gift"></i>
+        <span>شوف العروض والباكجات</span>
+      </a>
+    </div>
+  `;
+}
+
+/** فتح رابط باكج داخل SPA:
+ * ?p=bundle&ids=id1,id2 لباكج تلقائي بنفس كتبه، أو ?p=bundle&id=<storedId>
+ * لباكج مخزّن (تُحمَّل الباكجات أولاً إن لم تكن محمّلة). */
+export async function renderBundle(container, ctx) {
+  const ids = parseBundleIds(ctx.ids).slice(0, 12);
+  const storedId = String(ctx.id || "").trim();
+  const currency = Store.settings.currency || "ج.م";
+
+  if (ids.length > 0) {
+    if (ids.some((id) => !Store.books.some((b) => b.id === id))) {
+      container.innerHTML = bundleSkeletonHtml();
+    }
+    const found = await Promise.all(ids.map((id) => ensureBookById(id).catch(() => null)));
+    if (ctx.isStale?.()) return;
+    const books = found.filter(Boolean);
+
+    if (books.length === 0) {
+      updateSeoMeta({
+        title: `باكج كتب | ${Store.labels.siteName}`,
+        description: `باكجات وعروض ${Store.labels.siteName}.`,
+        canonicalUrl: `${SITE_ORIGIN}/${autoBundlePageHref(ids)}`
+      });
+      container.innerHTML = bundleNotFoundHtml();
+      refreshIcons(container);
+      return;
+    }
+
+    const titles = books.map((b) => b.title).filter(Boolean);
+    updateSeoMeta({
+      title: `باكج كتب: ${titles.join(" + ")} | ${Store.labels.siteName}`,
+      description: `باكج يضم ${titles.join("، ")} من ${Store.labels.siteName}.`,
+      image: books.find((b) => b.coverUrl)?.coverUrl || Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon.svg",
+      canonicalUrl: `${SITE_ORIGIN}/${autoBundlePageHref(ids)}`
+    });
+
+    container.innerHTML = `
+      <div class="section-header" style="margin-bottom:0;">
+        <h1 class="section-title">
+          <i data-lucide="gift" class="icon-wiggle"></i>
+          <span>باكج كتب</span>
+        </h1>
+        <span class="badge badge-brand tabular-nums">
+          <i data-lucide="package"></i>
+          <span>${books.length} كتب</span>
+        </span>
+      </div>
+      ${buildBookBundleCardHtml(books, { shared: true })}
+      ${books.length < ids.length ? `<p class="text-muted" style="font-size:0.86rem;">بعض كتب الباكج لم تعد متاحة، والمعروض هو المتاح منها حالياً.</p>` : ""}
+    `;
+    bindBookBundleEvents(container);
+    refreshIcons(container);
+    return;
+  }
+
+  if (storedId) {
+    if (!Store.bundlesLoaded) container.innerHTML = bundleSkeletonHtml();
+    await ensureBundles();
+    if (ctx.isStale?.()) return;
+    const bnd = Store.bundles.find((x) => x.id === storedId);
+
+    if (!bnd) {
+      updateSeoMeta({
+        title: `باكج كتب | ${Store.labels.siteName}`,
+        description: `باكجات وعروض ${Store.labels.siteName}.`,
+        canonicalUrl: `${SITE_ORIGIN}/${storedBundlePageHref(storedId)}`
+      });
+      container.innerHTML = bundleNotFoundHtml();
+      refreshIcons(container);
+      return;
+    }
+
+    const missingBookIds = (bnd.bookIds || []).filter(
+      (id) => !Store.books.some((b) => b.id === id)
+    );
+    if (missingBookIds.length > 0) {
+      await Promise.all(missingBookIds.map((id) => ensureBookById(id).catch(() => null)));
+      if (ctx.isStale?.()) return;
+    }
+
+    updateSeoMeta({
+      title: `${bnd.title} | ${Store.labels.siteName}`,
+      description: bnd.description || `باكج «${bnd.title}» من ${Store.labels.siteName}.`,
+      image: bnd.coverUrl || Store.branding.ogImageUrl || Store.branding.logoUrl || "./assets/icon.svg",
+      canonicalUrl: `${SITE_ORIGIN}/${storedBundlePageHref(bnd.id)}`
+    });
+
+    container.innerHTML = `
+      <div class="section-header" style="margin-bottom:0;">
+        <h1 class="section-title">
+          <i data-lucide="gift" class="icon-wiggle"></i>
+          <span>تفاصيل الباكج</span>
+        </h1>
+        <a class="btn btn-ghost btn-sm" href="${escapeHtml(pageHref("offers"))}">
+          <i data-lucide="arrow-right"></i>
+          <span>كل العروض</span>
+        </a>
+      </div>
+      <div class="cards-grid">
+        ${buildStoredBundleCardHtml(bnd, currency)}
+      </div>
+    `;
+    bindStoredBundleEvents(container);
+    bindBookCardEvents(container, ctx);
+    refreshIcons(container);
+    return;
+  }
+
+  container.innerHTML = bundleNotFoundHtml();
+  refreshIcons(container);
+}
+
 /* ============================================================================
  * 1. العروض والباكجات المجمّعة
  * ========================================================================== */
@@ -54,7 +331,7 @@ export async function renderOffers(container, ctx) {
   await ensureBundles();
   if (ctx.isStale?.()) return;
 
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   const discountedBooks = Store.books.filter(
     (b) => b.oldPaperPrice && Number(b.oldPaperPrice) > Number(b.paperPrice || 0)
   );
@@ -100,65 +377,7 @@ export async function renderOffers(container, ctx) {
         </div>
       ` : `
         <div class="cards-grid">
-          ${Store.bundles.map((bnd) => {
-            const books = (bnd.bookIds || [])
-              .map((id) => Store.books.find((b) => b.id === id))
-              .filter(Boolean);
-            const save = Math.max(
-              0,
-              Number(bnd.originalTotalPrice || 0) - Number(bnd.bundlePrice || 0)
-            );
-            return `
-              <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;">
-                ${bnd.coverUrl
-                  ? `<img src="${escapeHtml(safeUrl(bnd.coverUrl))}" style="width:100%;height:185px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(bnd.title)}" loading="lazy" />`
-                  : `<div style="height:132px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="gift" class="icon-float" style="width:36px;height:36px;"></i></div>`
-                }
-
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span class="badge badge-brand">
-                    <i data-lucide="sparkles"></i>
-                    <span>باكج خاص</span>
-                  </span>
-                  ${save > 0 ? `
-                    <span class="discount-ribbon-anim">
-                      <i data-lucide="tag" style="width:12px;height:12px;"></i>
-                      <span>وفر ${formatCurrency(save, currency)}</span>
-                    </span>
-                  ` : ""}
-                </div>
-
-                <h3 style="font-size:1.08rem;">${escapeHtml(bnd.title)}</h3>
-                ${bnd.description ? `<p class="text-muted" style="font-size:0.86rem;line-height:1.7;">${escapeHtml(bnd.description)}</p>` : ""}
-
-                ${books.length > 0 ? `
-                  <div style="display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);">
-                    <small class="text-muted" style="font-weight:700;display:inline-flex;align-items:center;gap:5px;">
-                      <i data-lucide="library" style="width:14px;height:14px;color:var(--brand-500);"></i>
-                      <span>محتويات الباكج (${books.length} كتب):</span>
-                    </small>
-                    ${books.map((b) => `
-                      <a class="link-btn" style="text-align:right;font-size:0.84rem;display:inline-flex;align-items:center;gap:6px;" href="${escapeHtml(serverBookHref(b.id))}" data-open-book="${escapeHtml(b.id)}">
-                        <i data-lucide="book-open" style="width:13px;height:13px;color:var(--brand-500);flex-shrink:0;"></i>
-                        <span>${escapeHtml(b.title)}</span>
-                      </a>
-                    `).join("")}
-                  </div>
-                ` : ""}
-
-                <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:11px;border-top:1px solid var(--glass-border);">
-                  <div>
-                    <span class="price-tag" style="font-size:1.18rem;">${formatCurrency(bnd.bundlePrice || 0, currency)}</span>
-                    ${Number(bnd.originalTotalPrice || 0) > Number(bnd.bundlePrice || 0) ? `<span class="price-old">${formatCurrency(bnd.originalTotalPrice, currency)}</span>` : ""}
-                  </div>
-                  <button type="button" class="btn btn-primary btn-sm" data-add-bundle="${escapeHtml(bnd.id)}">
-                    <i data-lucide="shopping-bag"></i>
-                    <span>أضف للسلة</span>
-                  </button>
-                </div>
-              </article>
-            `;
-          }).join("")}
+          ${Store.bundles.map((bnd) => buildStoredBundleCardHtml(bnd, currency)).join("")}
         </div>
       `}
     </section>
@@ -185,46 +404,7 @@ export async function renderOffers(container, ctx) {
     })}
   `;
 
-  container.querySelectorAll("[data-add-bundle]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const bnd = Store.bundles.find((x) => x.id === btn.getAttribute("data-add-bundle"));
-      if (!bnd) return;
-
-      runButtonAction(
-        btn,
-        async () => {
-          const res = await addToCart({
-            id: bnd.id,
-            type: "bundle",
-            title: `باكج: ${bnd.title}`,
-            unitPrice: bnd.bundlePrice || 0,
-            image: bnd.coverUrl || "",
-            qty: 1,
-            stock: bnd.stock ?? bnd.quantity ?? bnd.inventory
-          });
-          if (res?.busy) return false;
-          if (res?.error) {
-            showToast("هذا الباكج غير متاح للشراء حالياً.", "warning", 2600);
-            return false;
-          }
-          showToast(
-            res?.capped ? `وصلت لأقصى كمية متاحة من باكج «${bnd.title}».` : `تمت إضافة باكج «${bnd.title}» إلى السلة.`,
-            res?.capped ? "warning" : "success",
-            2600
-          );
-          return true;
-        },
-        {
-          loadingText: "جاري الإضافة...",
-          doneText: "تمت الإضافة",
-          doneIcon: "check",
-          doneDuration: 1000,
-          burst: true,
-          burstColor: "#16A34A"
-        }
-      );
-    });
-  });
+  bindStoredBundleEvents(container);
 
   container.querySelectorAll("[data-go]").forEach((el) => {
     el.addEventListener("click", () => ctx.navigate(el.getAttribute("data-go")));

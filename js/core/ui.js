@@ -665,7 +665,7 @@ export function generateLongInvoiceCode(prefix = "SFQ") {
   return `${prefix}-${y}${m}${d}-${rand}`;
 }
 
-export function formatCurrency(amount, currency = "ر.س") {
+export function formatCurrency(amount, currency = "ج.م") {
   return `${Number(amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`;
 }
 
@@ -841,7 +841,7 @@ export function updateSeoMeta({
   image,
   ogType = "website",
   price = "",
-  currencyCode = "SAR",
+  currencyCode = "EGP",
   availability = "in stock",
   canonicalUrl = window.location.href,
   jsonLd = null,

@@ -183,7 +183,7 @@ function openAssistant() {
 }
 
 const ASSISTANT_ROUTE_LABELS = {
-  home: "الرئيسية", catalog: "المكتبة", authors: "المؤلفون", offers: "العروض",
+  home: "الرئيسية", catalog: "المكتبة", authors: "المؤلفون", offers: "العروض", bundle: "باكج كتب",
   events: "الفعاليات", distribution: "نقاط التوزيع", subscriptions: "باقات الاشتراك",
   account: "حسابك", "account/cart": "سلة المشتريات", "account/orders": "طلباتك",
   assistant: "محادثة المساعد"
@@ -908,6 +908,14 @@ async function renderRoute() {
   } else if (page === "author" && id) {
     currentRouteKey = "authors";
     await AuthorsView.renderDetail(els.storeView, { ...ctx, id });
+  } else if (page === "bundle") {
+    currentRouteKey = "offers";
+    restoreMainDock();
+    await OffersEvents.renderBundle(els.storeView, {
+      ...ctx,
+      id,
+      ids: params.get("ids") || ""
+    });
   } else if (page === "offers") {
     currentRouteKey = "offers";
     restoreMainDock();
@@ -1059,6 +1067,26 @@ async function syncStaffEntryVisibility(user) {
 }
 
 let coreLoaded = false;
+let paypalReturnTried = false;
+/* عودة العميل من PayPal: الالتقاط عند الجسر بمعرّفات فقط، مرة واحدة
+ * بعد توفر جلسة الدخول؛ المتصفح لا يوسم شيئاً مدفوعاً بنفسه. */
+async function completePaypalReturnOnce() {
+  if (paypalReturnTried) return;
+  paypalReturnTried = true;
+  try {
+    const { completePaypalReturnIfAny } = await import("./core/bridge-client.js");
+    const result = await completePaypalReturnIfAny();
+    if (!result) return;
+    if (result.ok) {
+      showToast("تم تأكيد دفعك الإلكتروني بنجاح، وفاتورتك في طريقها لبريدك المسجل.", "success", 6000);
+      renderRoute();
+    } else {
+      showToast(result.message || "تعذر تأكيد الدفع الإلكتروني؛ راجع حالة طلبك في «طلباتي».", "warning", 6000);
+    }
+  } catch (err) {
+    showToast(err?.message || "تعذر تأكيد الدفع الإلكتروني؛ راجع حالة طلبك في «طلباتي».", "danger", 6000);
+  }
+}
 async function bootstrap() {
   applySiteChrome();
   refreshIcons(els.storeShell);
@@ -1070,6 +1098,7 @@ async function bootstrap() {
     authResolved = true;
 
     await syncUserSession(user).catch(() => {});
+    if (nextUid) completePaypalReturnOnce();
     syncStaffEntryVisibility(user).catch(() => {});
     syncHeaderAccountUI();
     if (nextUid) loadRemoteAssistantPrefs(nextUid);

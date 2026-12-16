@@ -11,6 +11,7 @@
 import { Store, addToCart, getCartTotalCount, isVipSubscriber, ensureAllAuthors } from "../core/store.js";
 import { auth, db, collection, doc, getDoc, getDocs, addDoc, query, where, serverTimestamp } from "../core/firebase-client.js";
 import { refreshIcons, escapeHtml, updateSeoMeta, formatCurrency } from "../core/ui.js";
+import { orderCurrencySymbol } from "../core/currency.js";
 import {
   getSavedPersona,
   savePersona,
@@ -231,7 +232,7 @@ function pickBooks(filterFn, limit = 3) {
 }
 
 function picksReply(intro, picks) {
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   const lines = picks.map((b) => `• ${b.title}${b.authorName ? ` — ${b.authorName}` : ""}${b.paperPrice ? ` (${formatCurrency(b.paperPrice, currency)})` : ""}`).join("\n");
   return {
     text: `${intro}\n${lines}`,
@@ -406,11 +407,11 @@ async function executeAction(action, ctx) {
         pushAssistant("لا طلبات في حسابك بعد. نبدأ من المكتبة؟", [{ label: "تصفح المكتبة", route: "catalog", icon: "book-open" }]);
         return;
       }
-      const currency = Store.settings.currency || "ر.س";
+      const currency = Store.settings.currency || "ج.م";
       const lines = orders.slice(0, 8).map((o) => {
         const code = String(o.orderNumber || o.id.slice(0, 12)).replace(/^#/, "");
         const total = o.total ?? o.grandTotal ?? o.totalAmount;
-        return `• فاتورة ${code} — ${ORDER_STATUS_AR[o.status] || o.status || "جديد"}${total != null ? ` — ${formatCurrency(total, currency)}` : ""}${o.createdAt ? ` — ${fmtDate(o.createdAt)}` : ""}`;
+        return `• فاتورة ${code} — ${ORDER_STATUS_AR[o.status] || o.status || "جديد"}${total != null ? ` — ${formatCurrency(total, orderCurrencySymbol(o, currency))}` : ""}${o.createdAt ? ` — ${fmtDate(o.createdAt)}` : ""}`;
       }).join("\n");
       pushAssistant(`طلباتك وفواتيرك (${orders.length}):\n${lines}`,
         [{ label: "افتح طلباتي كاملة", route: "account/orders", icon: "receipt" }]);
@@ -574,7 +575,7 @@ async function tryDeterministic(text, ctx) {
   if (/(سعر|بكم|ثمن)/.test(q)) {
     const book = findBookInText(text);
     if (book) {
-      const currency = Store.settings.currency || "ر.س";
+      const currency = Store.settings.currency || "ج.م";
       pushAssistant(`«${book.title}»${book.authorName ? ` لـ ${book.authorName}` : ""}${book.paperPrice ? ` سعره الورقي ${formatCurrency(book.paperPrice, currency)}` : " — تحقق من سعره في صفحته"}.`,
         [{ label: `افتح «${book.title}»`, route: `book/${book.id}`, icon: "book-open" }],
         [{ label: `أضف «${book.title}» للسلة`, kind: "add-cart", bookId: book.id, icon: "shopping-bag" }]);

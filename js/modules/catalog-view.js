@@ -126,7 +126,7 @@ export async function render(container, ctx) {
   const books = filterAndSortBooks(Store.books, activeCatObj);
   const modeClass =
     Store.viewMode === "shelf" ? "shelf-mode" : Store.viewMode === "list" ? "list-mode" : "";
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   const appName = Store.labels.appName || "ص";
 
   const hasActiveFilters =

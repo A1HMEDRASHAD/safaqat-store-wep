@@ -36,7 +36,7 @@ import {
  * بطاقة الكتاب الموحدة (هالة متحركة للكتب المختارة وعند التفاعل + شارة الخصم + الشارة القرمزية + زر سلة حي)
  */
 export function buildBookCardHtml(book) {
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   const isFav = Store.favorites.has(book.id);
   const canBuyPaper =
     feature("store.section.paperBooks") &&
@@ -287,7 +287,7 @@ export function buildSubscriptionShowcaseHtml({
   }
 
   const appName = Store.labels.appName || "ص";
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   const featuredPkg = Store.packages.find((p) => p.isPopular) || Store.packages[0];
   const hasDisc = featuredPkg.oldPrice && Number(featuredPkg.oldPrice) > Number(featuredPkg.price || 0);
   const discPct = hasDisc

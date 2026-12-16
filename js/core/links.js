@@ -51,6 +51,27 @@ export const bookHref = (id) => pageHref("book", id);
 export const API_ORIGIN = "https://api.safaqatkitabiya.com";
 export const serverBookHref = (id) => `${API_ORIGIN}/book/${encodeURIComponent(id)}`;
 export const authorHref = (id) => pageHref("author", id);
+
+/** تطبيع معرّفات باكج تلقائي من مصفوفة أو نص مفصول بفواصل: ترتيب ثابت،
+ * بلا فراغات أو تكرار، حتى يبقى رابط المشاركة ثابتاً لنفس التشكيلة. */
+export function parseBundleIds(ids) {
+  const raw = Array.isArray(ids) ? ids.join(",") : String(ids || "");
+  return [...new Set(raw.split(",").map((id) => id.trim()).filter(Boolean))];
+}
+
+/** رابط مشاركة خادمي ثابت لباكج تلقائي: المعرّفات مفصولة بنقطة كما في الجسر. */
+export const serverAutoBundleHref = (ids) =>
+  `${API_ORIGIN}/bundle/auto/${parseBundleIds(ids).map((id) => encodeURIComponent(id)).join(".")}`;
+
+/** رابط مشاركة خادمي ثابت لباكج مخزّن في العروض. */
+export const serverBundleHref = (id) => `${API_ORIGIN}/bundle/${encodeURIComponent(id)}`;
+
+/** فتح نفس الباكج التلقائي داخل SPA (المعرّفات مفصولة بفاصلة في الاستعلام). */
+export const autoBundlePageHref = (ids) =>
+  `?p=bundle&ids=${parseBundleIds(ids).map((id) => encodeURIComponent(id)).join(",")}`;
+
+/** فتح باكج مخزّن داخل SPA. */
+export const storedBundlePageHref = (id) => pageHref("bundle", id);
 export const contractHref = (id) => pageHref("contract", id);
 export const contractsHref = () => pageHref("contracts");
 export const eventsHref = () => pageHref("events");

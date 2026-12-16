@@ -18,6 +18,7 @@ import {
   serverTimestamp
 } from "./firebase-client.js";
 import { safeUrl } from "./safe.js";
+import { applyCurrencyConfig, couponCurrencyError } from "./currency.js";
 import { normalizeFeatures, isFeatureOn } from "./features.js";
 import {
   sanitizeCart,
@@ -119,7 +120,9 @@ export const Store = {
   labels: { ...DEFAULT_LABELS },
   branding: structuredClone(DEFAULT_BRANDING),
   settings: {
-    currency: "ر.س",
+    // رمز عرض فقط؛ مصدر الحقيقة إعداد عملة الجسر ويُفرض فوقه عند الإقلاع
+    currency: "ج.م",
+    currencyCode: "EGP",
     salesWhatsapp: "",
     supportWhatsapp: "",
     siteSubscriptionSalesEnabled: true,
@@ -148,6 +151,7 @@ export const Store = {
     socialLinks: {}
   },
   features: {},
+  currencyConfig: null,
   runtime: {
     maintenanceMode: false,
     maintenanceMessage: "بنحدّث الموقع حالياً عشان نرجع لك بتجربة أحلى وأسرع!",
@@ -303,6 +307,12 @@ export async function refreshFeatures({ timeoutMs = 4000 } = {}) {
   if (!data || typeof data !== "object" || !data.flags || typeof data.flags !== "object") {
     return { ok: false, changed: false, changedKeys: [] };
   }
+  // عملة المتجر من الجسر مع الميزات: انعكاس فوري بلا انتظار Firestore
+  let currencyChanged = false;
+  if (data.currency?.baseCurrency) {
+    Store.currencyConfig = data.currency;
+    currencyChanged = applyCurrencyConfig(Store.settings, data.currency);
+  }
   const previewImg = data.previewImageUrl || data.ogImageUrl || data.branding?.previewImageUrl || data.branding?.ogImageUrl || "";
   if (previewImg && previewImg !== Store.branding.ogImageUrl) {
     Store.branding = { ...Store.branding, ogImageUrl: previewImg, previewImageUrl: previewImg };
@@ -314,6 +324,7 @@ export async function refreshFeatures({ timeoutMs = 4000 } = {}) {
     .filter((k) => prev[k] !== next[k]);
   Store.features = next;
   applyFeatureChrome();
+  if (currencyChanged) notifyStore();
   if (changedKeys.length) {
     saveBootCache();
     notifyStore();
@@ -445,6 +456,8 @@ export async function loadInitialCoreData() {
     ]);
 
     if (pubSnap?.exists()) Store.settings = deepMerge(Store.settings, pubSnap.data());
+    // إعداد عملة الجسر يغلب أي رمز قديم في settings/public
+    if (Store.currencyConfig) applyCurrencyConfig(Store.settings, Store.currencyConfig);
     if (lblSnap?.exists()) Store.labels = deepMerge({ ...DEFAULT_LABELS }, lblSnap.data());
     if (brdSnap?.exists()) Store.branding = deepMerge(structuredClone(DEFAULT_BRANDING), brdSnap.data());
     else if (pubSnap?.exists() && pubSnap.data().logoUrl && !Store.branding.logoUrl) {
@@ -515,6 +528,8 @@ export async function loadInitialCoreData() {
       .map((d) => ({ code: d.id, ...d.data() }))
       .filter((c) => {
         if (c.active === false) return false;
+        // كوبون بعملة أخرى لا يُعلن ولا يُطبق تلقائياً على عملة المتجر
+        if (couponCurrencyError(c, Store.settings.currencyCode)) return false;
         if (c.expiresAt && Date.parse(c.expiresAt) <= Date.now()) return false;
         if (Number(c.maxUses || 0) > 0 && Number(c.usedCount || 0) >= Number(c.maxUses)) return false;
         return true;

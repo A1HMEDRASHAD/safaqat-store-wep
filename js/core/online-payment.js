@@ -3,26 +3,60 @@
  * خلف مفتاح payments.online (مطفأ افتراضياً). المزوّد المقترح PayPal بصفحته
  * المستضافة: لا SDK ولا مفاتيح ولا مبالغ في المتصفح إطلاقاً.
  *
- * التسلسل: يُحفظ الطلب أولاً في Firestore بحالة pending_payment، ثم يطلب
- * المتصفح من الجسر (POST /payments/create-session) إنشاء جلسة دفع مرسلاً
- * نوع الطلب ومعرّفه والمزوّد فقط مع توكن Firebase. الجسر يتحقق من ملكية
- * الطلب والبريد الموثّق ومن تفعيل المفتاح عنده، ويقرأ الإجمالي والعملة من
- * الطلب نفسه (لا يثق بأي مبلغ من العميل)، وينشئ طلب PayPal بمفاتيحه
- * السرية، ويعيد approvalUrl فقط. عودة العميل وإلغاؤه على مسارات الجسر
- * نفسه (return/cancel مضبوطة عنده بقائمة سماح)، والجسر وحده يلتقط الدفع
- * (capture) ويعلّم الطلب مدفوعاً — المتصفح لا يعلّم شيئاً مدفوعاً أبداً. */
+ * التسلسل: يُنشأ الطلب أولاً عبر الجسر مسعّراً خادمياً بحالة
+ * pending_payment، ثم يطلب المتصفح من الجسر
+ * (POST /payments/paypal/create) إنشاء طلب PayPal مرسلاً نوع الطلب
+ * ومعرّفه فقط مع توكن Firebase. الجسر يتحقق من ملكية الطلب والبريد
+ * الموثّق ومن تفعيل المفتاح عنده، ويقرأ الإجمالي من وثيقة الطلب نفسه
+ * (لا يثق بأي مبلغ من العميل) ويحوّله بسعر بيئته، وينشئ طلب PayPal
+ * بمفاتيحه السرية ويعيد approveUrl. عند عودة العميل من PayPal
+ * (?token=...&PayerID=...) يطلب المتصفح من الجسر الالتقاط
+ * (POST /payments/paypal/capture) بمعرّفات فقط، والجسر وحده يطابق
+ * المبلغ/العملة/الربط ويلتقط ويعلّم الطلب مدفوعاً — المتصفح لا يعلّم
+ * شيئاً مدفوعاً أبداً. */
 
 export const ONLINE_PAYMENT_PROVIDER = "paypal";
 export const ONLINE_PAYMENT_LABEL = "دفع إلكتروني (PayPal)";
 
-const KINDS = new Set(["order", "subscription_order"]);
+const KIND_MAP = { order: "order", subscription: "subscription", subscription_order: "subscription" };
 
-/** حمولة طلب إنشاء جلسة الدفع: نوع + معرّف + مزوّد فقط، بلا مبلغ ولا روابط عودة. */
-export function buildOnlinePaymentRequest(kind, id) {
-  const cleanKind = String(kind || "").trim();
+/** حمولة إنشاء/التقاط الدفع للجسر: نوع + معرّف طلب فقط، بلا مبلغ ولا روابط عودة. */
+export function buildOnlinePaymentRequest(kind, id, paypalOrderId = "") {
+  const cleanKind = KIND_MAP[String(kind || "").trim()];
   const cleanId = String(id || "").trim();
-  if (!KINDS.has(cleanKind) || !cleanId || cleanId.length > 128) return null;
-  return { kind: cleanKind, id: cleanId, provider: ONLINE_PAYMENT_PROVIDER };
+  if (!cleanKind || !cleanId || cleanId.length > 128) return null;
+  const payload = { kind: cleanKind, orderId: cleanId };
+  const pp = String(paypalOrderId || "").trim();
+  if (pp) payload.paypalOrderId = pp.slice(0, 128);
+  return payload;
+}
+
+/** عودة PayPal: ?token=PAYPAL_ORDER_ID&PayerID=... — معرّفات فقط. */
+export function parsePaypalReturn(search) {
+  try {
+    const params = new URLSearchParams(String(search || ""));
+    const token = String(params.get("token") || "").trim();
+    const payerId = String(params.get("PayerID") || "").trim();
+    if (!token || !payerId || token.length > 128) return null;
+    return { paypalOrderId: token, payerId };
+  } catch {
+    return null;
+  }
+}
+
+/** محاولة دفع معلّقة تُحفظ محلياً قبل التحويل لPayPal لتُستكمل عند العودة. */
+export function serializePendingPayment(kind, orderId, paypalOrderId) {
+  const req = buildOnlinePaymentRequest(kind, orderId, paypalOrderId);
+  return req ? JSON.stringify(req) : "";
+}
+
+export function parsePendingPayment(raw) {
+  try {
+    const data = JSON.parse(String(raw || ""));
+    return buildOnlinePaymentRequest(data?.kind, data?.orderId, data?.paypalOrderId);
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -44,53 +44,141 @@ export async function uploadTransferReceipt(file) {
   }
 }
 
-/**
- * طلب إرسال فاتورة PDF لبريد العميل عبر الجسر (مفعّل افتراضياً عند التأكيد).
- * يُرسل النوع والمعرّف فقط؛ الجسر يتحقق من الملكية والبريد الموثّق ويقرأ
- * الطلب وبيانات التسجيل ويولّد PDF ويرسله. الفشل لا يكسر الطلب أبداً.
- */
-/**
- * إنشاء جلسة دفع إلكتروني عبر الجسر (خلف مفتاح payments.online).
- * يُرسل النوع والمعرّف والمزوّد فقط — لا مبلغ ولا مفاتيح ولا روابط عودة من
- * المتصفح. الجسر يتحقق من الملكية والبريد الموثّق والمفتاح، ويقرأ الإجمالي
- * من الطلب في Firestore، وينشئ طلب PayPal بمفاتيحه، ويعيد approvalUrl.
- * يُرفض أي رابط موافقة خارج paypal.com. يرمي عند الفشل ليبقى الطلب محفوظاً
- * بحالة pending_payment وقابلاً لإكمال الدفع لاحقاً من «طلباتي».
- */
-export async function createOnlinePaymentSession(kind, id) {
-  const { buildOnlinePaymentRequest, isAllowedApprovalUrl } = await import("./online-payment.js");
-  const payload = buildOnlinePaymentRequest(kind, id);
-  if (!payload) throw new Error("طلب الدفع غير صالح.");
+async function bridgePost(path, payload, { idempotencyKey = "" } = {}) {
   const token = await getFreshIdToken().catch(() => null);
-  if (!token) throw new Error("سجّل دخولك بحساب موثّق لإتمام الدفع الإلكتروني.");
-  const res = await fetch(`${BRIDGE_BASE_URL}/payments/create-session`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
+  if (!token) throw new Error("سجّل دخولك بحساب وبريد موثّق أولاً.");
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  const res = await fetch(`${BRIDGE_BASE_URL}${path}`, {
+    method: "POST", headers, body: JSON.stringify(payload || {}),
+    signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false || !isAllowedApprovalUrl(data.approvalUrl)) {
-    throw new Error(data.message || "تعذر بدء الدفع الإلكتروني حالياً، طلبك محفوظ ويمكنك إكمال الدفع لاحقاً.");
+  if (!res.ok || data.ok === false) {
+    const err = new Error(data.message || `تعذر إتمام الطلب حالياً (${res.status}).`);
+    err.code = data.code || "";
+    err.status = res.status;
+    throw err;
   }
-  return { approvalUrl: data.approvalUrl };
+  return data;
 }
 
+/**
+ * إنشاء طلب كتب عبر الجسر مسعّراً خادمياً: المتصفح يرسل معرّفات الكتب
+ * والكميات ورمز الكوبون وبيانات التوصيل فقط — لا سعر ولا إجمالي ولا خصم
+ * ولا شحن. الجسر يقرأ الأسعار والمخزون والكوبون والشحن من عنده ويعيد
+ * المبالغ النهائية والفاتورة. مفتاح عدم تكرار يجعل إعادة الإرسال آمنة.
+ */
+export async function createBookOrderViaBridge({ items, couponCode = "", customer, mapsUrl = "", paymentMode = "", idempotencyKey = "" } = {}) {
+  return bridgePost("/orders/create", {
+    items: (items || []).map((i) => ({ bookId: i.id || i.bookId, qty: i.qty, type: i.type || "book" })),
+    couponCode: couponCode || undefined,
+    customer, mapsUrl: mapsUrl || undefined,
+    paymentMode: paymentMode || undefined,
+    // الدفع الإلكتروني: الفاتورة تُصدر بعد الالتقاط؛ غيره تُرسل فوراً
+    sendInvoice: paymentMode !== "paypal"
+  }, { idempotencyKey });
+}
+
+/** إنشاء طلب اشتراك عبر الجسر: باقة وكوبون وبيانات فقط، السعر والمدة خادميان. */
+export async function createSubscriptionOrderViaBridge(payload = {}) {
+  const { idempotencyKey = "", ...body } = payload;
+  return bridgePost("/subscriptions/order", {
+    ...body,
+    sendInvoice: body.paymentMode !== "paypal"
+  }, { idempotencyKey });
+}
+
+/** تجربة مجانية خادمية: المدة من وثيقة الباقة عند الجسر لا من المتصفح. */
+export async function createTrialViaBridge(packageId) {
+  return bridgePost("/subscriptions/trial", { packageId });
+}
+
+/** إلغاء التجديد التلقائي خادمياً من وثيقة اشتراك العميل نفسه. */
+export async function cancelAutoRenewViaBridge() {
+  return bridgePost("/subscriptions/cancel-auto-renew", {});
+}
+
+let paymentsConfigCache = null;
+/** إعداد الدفع العام من الجسر (شحن ثابت حالي وحالة الدفع) بلا أسرار. */
+export async function getPaymentsConfig() {
+  if (paymentsConfigCache) return paymentsConfigCache;
+  const res = await fetch(`${BRIDGE_BASE_URL}/payments/config`, { cache: "no-store" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) throw new Error(data.message || "تعذر قراءة إعداد الدفع.");
+  paymentsConfigCache = data;
+  return data;
+}
+
+const PENDING_PAYMENT_KEY = "safaqat_pending_paypal";
+
+/**
+ * إنشاء طلب PayPal عبر الجسر (خلف مفتاح payments.online المطفأ افتراضياً):
+ * نوع ومعرّف طلب فقط — المبلغ من وثيقة الطلب المسعّرة خادمياً عند الجسر.
+ * تُحفظ المحاولة محلياً قبل التحويل لتُستكمل بالالتقاط عند العودة.
+ * يُرفض أي رابط موافقة خارج paypal.com.
+ */
+export async function createOnlinePaymentSession(kind, id) {
+  const { buildOnlinePaymentRequest, isAllowedApprovalUrl, serializePendingPayment } =
+    await import("./online-payment.js");
+  const payload = buildOnlinePaymentRequest(kind, id);
+  if (!payload) throw new Error("طلب الدفع غير صالح.");
+  const data = await bridgePost("/payments/paypal/create", payload);
+  if (!isAllowedApprovalUrl(data.approveUrl)) {
+    throw new Error("تعذر بدء الدفع الإلكتروني حالياً، طلبك محفوظ ويمكنك إكمال الدفع لاحقاً.");
+  }
+  try {
+    sessionStorage.setItem(PENDING_PAYMENT_KEY,
+      serializePendingPayment(payload.kind, payload.orderId, data.paypalOrderId));
+  } catch (_) { /* التخزين المحلي اختياري؛ الالتقاط ممكن من طلباتي */ }
+  return { approvalUrl: data.approveUrl, paypalOrderId: data.paypalOrderId, amount: data.amount, currency: data.currency };
+}
+
+/** التقاط دفع PayPal عبر الجسر بمعرّفات فقط؛ الجسر يطابق ويلتقط ويوسم مدفوعاً. */
+export async function captureOnlinePayment(kind, orderId, paypalOrderId) {
+  const { buildOnlinePaymentRequest } = await import("./online-payment.js");
+  const payload = buildOnlinePaymentRequest(kind, orderId, paypalOrderId);
+  if (!payload?.paypalOrderId) throw new Error("بيانات تأكيد الدفع غير مكتملة.");
+  const data = await bridgePost("/payments/paypal/capture", payload);
+  try { sessionStorage.removeItem(PENDING_PAYMENT_KEY); } catch (_) {}
+  return data;
+}
+
+/**
+ * استكمال عودة PayPal عند فتح المتجر: إن وُجدت محاولة معلّقة ورمز عودة
+ * مطابق، يُطلب الالتقاط من الجسر. يعيد نتيجة أو null إن لا عودة.
+ */
+export async function completePaypalReturnIfAny() {
+  const { parsePaypalReturn, parsePendingPayment } = await import("./online-payment.js");
+  const ret = parsePaypalReturn(window.location.search);
+  if (!ret) return null;
+  let pending = null;
+  try { pending = parsePendingPayment(sessionStorage.getItem(PENDING_PAYMENT_KEY)); } catch (_) {}
+  // نظّف رموز PayPal من الرابط دائماً حتى لا تُعاد المحاولة عند التحديث
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("token");
+    url.searchParams.delete("PayerID");
+    window.history.replaceState({}, "", url.toString());
+  } catch (_) {}
+  if (!pending || pending.paypalOrderId !== ret.paypalOrderId) {
+    return { ok: false, unknown: true, message: "عدت من PayPal لكن لا محاولة دفع محفوظة لهذا الرابط؛ أكمل الدفع من «طلباتي» إن لم يُوسم طلبك مدفوعاً." };
+  }
+  return captureOnlinePayment(pending.kind, pending.orderId, ret.paypalOrderId);
+}
+
+/**
+ * طلب إرسال فاتورة PDF لبريد العميل عبر الجسر: نوع ومعرّف فقط، والجسر
+ * يتحقق من الملكية ويقرأ الطلب ويولّد ويرسل. الفشل لا يكسر الطلب أبداً.
+ */
 export async function requestInvoiceEmail(kind, id) {
   const { buildInvoiceEmailRequest, normalizeInvoiceEmailResult } = await import("./invoice-email.js");
   const payload = buildInvoiceEmailRequest(kind, id);
   if (!payload) return { ok: false, failed: true, deliveryStatus: "failed", skipped: true };
-  const token = await getFreshIdToken().catch(() => null);
-  if (!token) return { ok: false, failed: true, deliveryStatus: "failed", skipped: true };
   try {
-    const res = await fetch(`${BRIDGE_BASE_URL}/invoice-email`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined
-    });
-    const data = await res.json().catch(() => ({}));
-    return normalizeInvoiceEmailResult(data, res.ok, res.status);
-  } catch {
-    return { ok: false, failed: true, deliveryStatus: "failed" };
+    const data = await bridgePost("/invoices/email", payload);
+    return normalizeInvoiceEmailResult(data.invoice || data, true, 200);
+  } catch (err) {
+    return normalizeInvoiceEmailResult({ ok: false }, false, err?.status || 0);
   }
 }

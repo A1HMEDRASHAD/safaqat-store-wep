@@ -1,20 +1,20 @@
 /* عقد فاتورة البريد مع الجسر — دوال نقية قابلة للاختبار بـ Node.
  *
  * الأمان: المتصفح لا يرسل بريداً ولا مبالغ ولا PDF. يرسل نوع الطلب ومعرّفه
- * فقط مع توكن Firebase، والجسر (POST /invoice-email) يتحقق أن الطلب لصاحب
+ * فقط مع توكن Firebase، والجسر (POST /invoices/email) يتحقق أن الطلب لصاحب
  * التوكن وبريده موثّق، ثم يقرأ الطلب وبيانات تسجيل العميل من Firestore،
  * ويولّد PDF مؤسسياً ويرسله لبريد العميل المسجل. أي حقل إضافي من العميل
  * يجب أن يتجاهله الجسر. إرسال الفاتورة مفعّل افتراضياً عند تأكيد الطلب
  * داخل الموقع، وتبقى محفوظة في حساب العميل وظاهرة عنده؛ وتأكيد واتساب
  * يدوي اختياري لتسريع المراجعة (لا API ولا ربط واتساب). */
 
-const KINDS = new Set(["order", "subscription_order"]);
+const KIND_MAP = { order: "order", subscription: "subscription", subscription_order: "subscription" };
 
 export function buildInvoiceEmailRequest(kind, id) {
-  const cleanKind = String(kind || "").trim();
+  const cleanKind = KIND_MAP[String(kind || "").trim()];
   const cleanId = String(id || "").trim();
-  if (!KINDS.has(cleanKind) || !cleanId || cleanId.length > 128) return null;
-  return { kind: cleanKind, id: cleanId };
+  if (!cleanKind || !cleanId || cleanId.length > 128) return null;
+  return { kind: cleanKind, orderId: cleanId };
 }
 
 /** نص مؤسسي مرجعي يطابقه الجسر عند توليد الرسالة (لا يُرسل من المتصفح). */

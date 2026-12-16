@@ -11,7 +11,12 @@ import {
   increment,
   serverTimestamp
 } from "../core/firebase-client.js";
-import { uploadTransferReceipt, requestInvoiceEmail, createOnlinePaymentSession } from "../core/bridge-client.js";
+import {
+  uploadTransferReceipt, requestInvoiceEmail, createOnlinePaymentSession,
+  createSubscriptionOrderViaBridge, createTrialViaBridge
+} from "../core/bridge-client.js";
+import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
+import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { buildSubscriptionWhatsAppText } from "../core/checkout-messages.js";
 import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
@@ -107,7 +112,7 @@ function getRemainingDays(expiresAt) {
 function buildSubWhatsAppUrl(ord) {
   const salesDigits = normalizeWhatsAppNumber(Store.settings.salesWhatsapp || "");
   if (!salesDigits) return "";
-  const currency = Store.settings.currency || "ر.س";
+  const currency = orderCurrencySymbol(ord, Store.settings.currency || "ج.م");
   const text = buildSubscriptionWhatsAppText(ord, {
     siteName: Store.labels.siteName,
     money: (n) => formatCurrency(n, currency)
@@ -141,7 +146,7 @@ export async function render(container, ctx) {
   if (ctx.isStale?.() || !container.isConnected) return;
 
   const appName = Store.labels.appName || "ص";
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   const salesOpen = feature("store.subscriptions");
   const extCenter = Store.branding.externalSubCenter || {};
   const vip = isVipSubscriber();
@@ -371,13 +376,7 @@ export async function render(container, ctx) {
       const pkg = Store.packages.find((p) => p.id === btn.getAttribute("data-trial-pkg"));
       if (!pkg) return;
       try {
-        await addDoc(collection(db, "subscription_orders"), {
-          ticketCode: generateLongInvoiceCode("SFQ-TRIAL"), kind: "trial",
-          userId: Store.user.uid, userEmail: Store.user.email, targetEmail: Store.user.email,
-          packageId: pkg.id, packageName: pkg.name, durationDays: Number(pkg.trialDays),
-          maxDevices: Number(pkg.maxDevices || 5), subtotal: 0, discount: 0, total: 0,
-          status: "pending_verification", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-        });
+        await createTrialViaBridge(pkg.id);
         showToast("وصل طلب تجربتك المجانية، تُفعّل بعد مراجعة سريعة من الدار.", "success");
       } catch (e) { showToast(e?.message || "تعذر إرسال طلب التجربة.", "danger"); }
     });
@@ -419,6 +418,7 @@ export async function render(container, ctx) {
 
         <div style="display:flex;flex-direction:column;gap:14px;">
           ${mySubOrders.map((ord) => {
+            const currency = orderCurrencySymbol(ord, Store.settings.currency || "ج.م");
             const st = SUB_ORDER_META[ord.status] || {
               label: ord.status || "قيد المراجعة",
               cls: "badge-neutral",
@@ -621,7 +621,7 @@ export async function render(container, ctx) {
 function openSubscribeFlowModal(pkg, autoCoupon) {
   // الاشتراكات والشراء بحساب وبريد موثّق دائماً، لا شراء كضيف أبداً
   if (!Store.user || Store.user.emailVerified === false) return;
-  const currency = Store.settings.currency || "ر.س";
+  const currency = Store.settings.currency || "ج.م";
   const onlineOn = feature("payments.online");
   const myEmail = (Store.user?.email || "").toLowerCase();
   const draftKey = `sub_flow_${pkg.id}`;
@@ -638,16 +638,12 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
   const computeTotals = (couponOverride = undefined) => {
     const cp = couponOverride !== undefined ? couponOverride : getEffectiveCoupon();
     const base = Number(pkg.price || 0);
-    if (!cp) return { base, discount: 0, total: base, coupon: null };
-    if (Number(cp.minOrder || 0) > 0 && base < Number(cp.minOrder)) {
-      return { base, discount: 0, total: base, coupon: null, minNotMet: true };
-    }
-    let discount =
-      cp.type === "percent"
-        ? (base * Number(cp.value || 0)) / 100
-        : Math.min(base, Number(cp.value || 0));
-    discount = Number(Math.min(base, discount).toFixed(2));
-    return { base, discount, total: Math.max(0, Number((base - discount).toFixed(2))), coupon: cp };
+    const calc = calculateCouponTotals(cp, [{ id: pkg.id, unitPrice: base, qty: 1 }], 0, Store.settings.currencyCode);
+    return {
+      base, discount: calc.discount, shipping: 0, total: calc.total,
+      coupon: calc.discount > 0 ? cp : null,
+      minNotMet: Boolean(calc.minNotMet)
+    };
   };
 
   const cleanupPreviewUrl = () => {
@@ -956,12 +952,9 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
           return false;
         }
         const cp = { code: snap.id, ...snap.data() };
-        if (cp.active === false || (cp.expiresAt && Date.parse(cp.expiresAt) <= Date.now())) {
-          showToast("الكوبون منتهي الصلاحية أو متوقف حالياً.", "danger");
-          return false;
-        }
-        if (Number(cp.maxUses || 0) > 0 && Number(cp.usedCount || 0) >= Number(cp.maxUses)) {
-          showToast("انتهى الحد الأقصى لاستخدام هذا الكوبون.", "danger");
+        const windowError = couponWindowError(cp, Date.now(), Store.settings.currencyCode);
+        if (windowError) {
+          showToast(windowError, "danger");
           return false;
         }
         if (cp.scope !== "packages" && cp.scope !== "all") {
@@ -1100,54 +1093,67 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
     });
     if (!ok) return;
 
+    const subscribeIdempotencyKey =
+      (crypto?.randomUUID ? crypto.randomUUID() : `sub-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     runButtonAction(
       submitBtn,
       async () => {
         const bank = Store.paymentMethods.find((m) => m.id === selectedBankId);
-        const ticketCode = generateLongInvoiceCode("SFQ-SUB");
-        const payload = {
-          ticketCode,
-          userId: Store.user.uid,
-          userEmail: myEmail,
-          targetEmail,
-          customerName,
-          customerPhone,
-          packageId: pkg.id,
-          packageName: pkg.name,
-          durationDays: Number(pkg.durationDays || 30),
-          maxDevices: Number(pkg.maxDevices || 5),
-          subtotal: totals.base,
-          discount: totals.discount,
-          couponCode: totals.discount > 0 ? (totals.coupon?.code || "") : "",
-          total: totals.total,
-          paymentMethodId: payOnline ? "" : (bank?.id || ""),
-          paymentMethodName: payOnline ? ONLINE_PAYMENT_LABEL : (bank?.bankName || "تحويل مباشر"),
-          ...(payOnline ? { paymentMode: "online", paymentProvider: "paypal", paymentStatus: "unpaid" } : {}),
-          receiptUrl: payOnline ? "" : receiptUrl,
-          receiptKey: payOnline ? "" : receiptKey,
-          status: payOnline ? "pending_payment" : (receiptUrl ? "pending_verification" : "pending_whatsapp"),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        };
-
         try {
-          const ref = await addDoc(collection(db, "subscription_orders"), payload);
-          // التأكيد داخل الموقع يكفي: الفاتورة تُطلب لبريد العميل افتراضياً
-          // (غير المدفوع إلكترونياً؛ الإلكتروني يرسلها الجسر بعد التقاط الدفع).
+          // إنشاء خادمي عبر الجسر: باقة وكوبون وبيانات وإيصال فقط؛ السعر
+          // والمدة والخصم والإجمالي والفاتورة من الجسر وحده (شحن 0 صراحة).
+          const created = await createSubscriptionOrderViaBridge({
+            packageId: pkg.id,
+            couponCode: totals.coupon?.code || "",
+            customerName,
+            customerPhone,
+            targetEmail,
+            paymentMode: payOnline ? "paypal" : "bank_transfer",
+            paymentMethodId: payOnline ? "" : (bank?.id || ""),
+            paymentMethodName: payOnline ? ONLINE_PAYMENT_LABEL : (bank?.bankName || "تحويل مباشر"),
+            receiptUrl: payOnline ? "" : receiptUrl,
+            receiptKey: payOnline ? "" : receiptKey,
+            idempotencyKey: subscribeIdempotencyKey
+          });
+          const payload = {
+            ticketCode: created.ticketCode,
+            userId: Store.user.uid,
+            userEmail: myEmail,
+            targetEmail,
+            customerName,
+            customerPhone,
+            packageId: pkg.id,
+            packageName: pkg.name,
+            durationDays: created.durationDays,
+            maxDevices: Number(pkg.maxDevices || 5),
+            subtotal: created.subtotal,
+            discount: created.discount,
+            shipping: created.shipping ?? 0,
+            couponCode: created.couponCode || "",
+            total: created.total,
+            paymentMethodId: payOnline ? "" : (bank?.id || ""),
+            paymentMethodName: payOnline ? ONLINE_PAYMENT_LABEL : (bank?.bankName || "تحويل مباشر"),
+            ...(payOnline ? { paymentMode: "paypal_online", paymentProvider: "paypal", paymentStatus: "unpaid" } : {}),
+            receiptUrl: payOnline ? "" : receiptUrl,
+            receiptKey: payOnline ? "" : receiptKey,
+            status: payOnline ? "pending_payment" : (receiptUrl ? "pending_verification" : "pending_whatsapp"),
+            createdAt: new Date(),
+            updatedAt: new Date()
+          };
           let invoiceEmailResult = null;
           if (!payOnline) {
-            invoiceEmailResult = await requestInvoiceEmail("subscription_order", ref.id)
-              .catch(() => ({ ok: false, failed: true, deliveryStatus: "failed" }));
-          }
-          if (totals.discount > 0 && totals.coupon?.code) {
-            updateDoc(doc(db, "coupons", totals.coupon.code), { usedCount: increment(1) }).catch(() => {});
+            const { normalizeInvoiceEmailResult } = await import("../core/invoice-email.js");
+            invoiceEmailResult = created.invoice
+              ? normalizeInvoiceEmailResult(created.invoice, true, 200)
+              : await requestInvoiceEmail("subscription", created.orderId)
+                .catch(() => ({ ok: false, failed: true, deliveryStatus: "failed" }));
           }
           cleanupPreviewUrl();
           clearFormDraft(draftKey);
           if (payOnline) {
-            // الجسر ينشئ جلسة PayPal من إجمالي الطلب المحفوظ؛ المتصفح يحوّل فقط
+            // الجسر ينشئ طلب PayPal من إجمالي الطلب الخادمي؛ المتصفح يحوّل فقط
             try {
-              const session = await createOnlinePaymentSession("subscription_order", ref.id);
+              const session = await createOnlinePaymentSession("subscription", created.orderId);
               window.location.assign(session.approvalUrl);
               return true;
             } catch (payErr) {
@@ -1157,7 +1163,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
             }
           }
           closeModal();
-          openSubscriptionSuccessModal({ id: ref.id, ...payload, createdAt: new Date() }, invoiceEmailResult);
+          openSubscriptionSuccessModal({ id: created.orderId, ...payload }, invoiceEmailResult);
           return true;
         } catch (err) {
           showToast(err?.message || "حصل خطأ أثناء حفظ الطلب.", "danger");
@@ -1171,7 +1177,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
 
 function openSubscriptionSuccessModal(ord, invoiceEmailResult = null) {
   const waUrl = buildSubWhatsAppUrl(ord);
-  const currency = Store.settings.currency || "ر.س";
+  const currency = orderCurrencySymbol(ord, Store.settings.currency || "ج.م");
 
   openModal({
     title: `فاتورة الاشتراك ${ord.ticketCode}`,
@@ -1223,7 +1229,7 @@ function openSubscriptionSuccessModal(ord, invoiceEmailResult = null) {
 }
 
 function buildSubscriptionPdfHtml(ord) {
-  const currency = Store.settings.currency || "ر.س";
+  const currency = orderCurrencySymbol(ord, Store.settings.currency || "ج.م");
   const siteName = Store.labels.siteName || "دار صفقات كتابية للنشر والتوزيع";
   const appName = Store.labels.appName || "ص";
   const brandColor = Store.branding.primaryColor || "#C62828";
