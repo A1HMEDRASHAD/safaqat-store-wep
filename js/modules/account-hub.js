@@ -17,7 +17,7 @@ import {
   logoutUser
 } from "../core/firebase-client.js";
 import {
-  uploadAuthorMedia, requestInvoiceEmail, createOnlinePaymentSession,
+  uploadAuthorMedia, deleteFromBridge, requestInvoiceEmail, createOnlinePaymentSession,
   createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig
 } from "../core/bridge-client.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
@@ -1759,7 +1759,7 @@ function bindAuthorEvents(container, ctx) {
     uploadingCount++;
     st.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-600);"><span class="btn-spinner"></span><span>جاري رفع الصورة...</span></span>`;
     try {
-      const res = await uploadAuthorMedia(file);
+      const res = await uploadAuthorMedia(file, avatarKey !== (au.avatarKey || "") ? avatarKey : "");
       avatarUrl = res.url;
       avatarKey = res.key;
       st.innerHTML = `<span style="color:var(--success);font-weight:700;">تم رفع الصورة، اضغط «حفظ التعديلات» لاعتمادها.</span>`;
@@ -1782,7 +1782,7 @@ function bindAuthorEvents(container, ctx) {
     uploadingCount++;
     st.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-600);"><span class="btn-spinner"></span><span>جاري رفع البنر...</span></span>`;
     try {
-      const res = await uploadAuthorMedia(file);
+      const res = await uploadAuthorMedia(file, bannerKey !== (au.bannerKey || "") ? bannerKey : "");
       bannerUrl = res.url;
       bannerKey = res.key;
       st.innerHTML = `<span style="color:var(--success);font-weight:700;">تم رفع البنر، اضغط «حفظ التعديلات» لاعتماده.</span>`;
@@ -1826,7 +1826,10 @@ function bindAuthorEvents(container, ctx) {
           },
           updatedAt: serverTimestamp()
         };
+        const prevAvatarKey = au.avatarKey, prevBannerKey = au.bannerKey;
         await updateDoc(doc(db, "authors", au.id), updates);
+        if (prevAvatarKey && prevAvatarKey !== avatarKey) await deleteFromBridge(prevAvatarKey);
+        if (prevBannerKey && prevBannerKey !== bannerKey) await deleteFromBridge(prevBannerKey);
         Object.assign(au, updates);
         notifyStore();
         showToast("تم تحديث صفحتك كمؤلف بنجاح.", "success");

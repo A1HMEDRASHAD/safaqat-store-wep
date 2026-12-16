@@ -2,13 +2,14 @@ import { getFreshIdToken } from "./firebase-client.js";
 
 export const BRIDGE_BASE_URL = "https://safaqat-bridge.a1hmedrashad.workers.dev";
 
-async function postFile(file, folder) {
+async function postFile(file, folder, oldKey = "") {
   const token = await getFreshIdToken();
   if (!token) throw new Error("سجّل دخولك الأول عشان تقدر ترفع الصورة.");
 
   const formData = new FormData();
   formData.append("file", file);
   formData.append("folder", folder);
+  if (oldKey) formData.append("oldKey", oldKey);
 
   const res = await fetch(`${BRIDGE_BASE_URL}/upload`, {
     method: "POST",
@@ -25,8 +26,20 @@ async function postFile(file, folder) {
   return data;
 }
 
-export async function uploadAuthorMedia(file) {
-  return await postFile(file, "public/avatars");
+export async function uploadAuthorMedia(file, oldKey = "") {
+  return await postFile(file, "public/avatars", oldKey);
+}
+
+/** حذف ملف قديم من الخزنة بعد استبداله وحفظ الجديد (قاعدة الاستبدال العامة) */
+export async function deleteFromBridge(key) {
+  if (!key) return;
+  const token = await getFreshIdToken().catch(() => null);
+  if (!token) return;
+  await fetch(`${BRIDGE_BASE_URL}/delete`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ key })
+  }).catch(() => {});
 }
 
 /**
