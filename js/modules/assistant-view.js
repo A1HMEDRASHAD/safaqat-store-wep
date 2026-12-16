@@ -601,12 +601,12 @@ async function askAiModel(text) {
   const categories = [...new Set(Store.books.flatMap((b) => [b.category, b.branchName]).filter(Boolean))].slice(0, 40);
   const catalogTitles = Store.books.slice(0, 80).map((b) => b.title).filter(Boolean);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), 30000);
   try {
     const res = await fetch(`${API_BASE}/ai/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, context: { persona: AssistantState.persona, catalogTitles, categories } }),
+      body: JSON.stringify({ message: text, context: ("الشخصية: " + AssistantState.persona + "\nالفئات: " + categories.join("، ") + "\nعناوين من كتالوج الدار: " + catalogTitles.join("، ")).slice(0, 3500) }),
       signal: controller.signal
     });
     if (!res.ok) return null;

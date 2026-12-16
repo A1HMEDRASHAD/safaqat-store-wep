@@ -197,7 +197,7 @@ function syncQuotePlacement(page, force = false) {
 
 async function loadVerifiedQuotes() {
   try {
-    const res = await fetch("https://api.safaqatkitabiya.com/catalog/quotes.json");
+    const res = await fetch("https://api.safaqatkitabiya.com/catalog/quotes.json", { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
     const verified = (Array.isArray(data?.quotes) ? data.quotes : [])
