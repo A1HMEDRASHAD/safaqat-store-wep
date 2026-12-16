@@ -570,7 +570,7 @@ function renderDockWithAssistant(items, opts = {}) {
         id: "assistant",
         label: `المساعدة مع ${getPersonaMeta(getSavedPersona()).name}`,
         className: "dock-assistant-btn",
-        avatarHtml: `<span class="dock-assistant-icon" aria-hidden="true"><i data-lucide="messages-square"></i></span><span class="dock-assistant-name">${getPersonaMeta(getSavedPersona()).name}</span>`,
+        avatarHtml: `<span class="dock-assistant-icon" aria-hidden="true"><svg class="saf-ai-star-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="currentColor" /><path d="M19 3L19.8 5.2L22 6L19.8 6.8L19 9L18.2 6.8L16 6L18.2 5.2L19 3Z" fill="currentColor" opacity="0.85" /></svg></span><span class="dock-assistant-name">${getPersonaMeta(getSavedPersona()).name}</span>`,
         noActive: true,
         onClick: openAssistant
       }]

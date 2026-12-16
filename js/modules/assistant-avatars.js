@@ -862,12 +862,14 @@ export function savePersona(personaId) {
 
 /* ============================================================================
  * تفضيلات المساعد (تُدار من إعدادات الحساب فقط — account-hub):
- * visible: إظهار/إخفاء المساعد كلياً (الجسم + أيقونة الشريط)
- * home:    منزل المساعد الحي فوق الشريط (مشي/جلوس/قهوة/سماعة) — مفعّل افتراضياً
- * motion:  "lively" حركة حية كاملة | "calm" هدوء (جالس يقرأ بلا مشي)
+ * visible:  إظهار/إخفاء المساعد كلياً (الجسم + أيقونة الشريط)
+ * home:     منزل المساعد الحي فوق الشريط (مشي/جلوس/قهوة/سماعة) — مفعّل افتراضياً
+ * motion:   "lively" حركة حية كاملة | "calm" هدوء (جالس يقرأ بلا مشي)
+ * together: «يعيشان معاً» اختياري (افتراضياً مطفأ): جسما مي وراوي معاً فوق
+ *           الشريط، والرد دائماً من الشخصية المختارة فقط ولا تبديل إلا من هنا
  * ========================================================================== */
 const ASSISTANT_PREFS_KEY = "safaqat_assistant_prefs_v1";
-export const ASSISTANT_PREFS_DEFAULTS = { visible: true, home: true, motion: "lively" };
+export const ASSISTANT_PREFS_DEFAULTS = { visible: true, home: true, motion: "lively", together: false };
 
 export function getAssistantPrefs() {
   try {
@@ -875,7 +877,8 @@ export function getAssistantPrefs() {
     return {
       visible: raw.visible !== false,
       home: raw.home !== false,
-      motion: raw.motion === "calm" ? "calm" : "lively"
+      motion: raw.motion === "calm" ? "calm" : "lively",
+      together: raw.together === true
     };
   } catch {
     return { ...ASSISTANT_PREFS_DEFAULTS };
@@ -887,6 +890,7 @@ export function saveAssistantPrefs(patch = {}) {
   next.visible = next.visible !== false;
   next.home = next.home !== false;
   next.motion = next.motion === "calm" ? "calm" : "lively";
+  next.together = next.together === true;
   try { localStorage.setItem(ASSISTANT_PREFS_KEY, JSON.stringify(next)); } catch (_) {}
   return next;
 }
@@ -1002,8 +1006,16 @@ function buildFullBodySvg(personaId, u) {
       </linearGradient>
       <clipPath id="fb-head-clip-${u}"><circle cx="70" cy="44" r="27" /></clipPath>
     </defs>
-    <ellipse class="av-fb-glow" cx="70" cy="92" rx="62" ry="86" fill="url(#fb-glow-${u})" />
-    <ellipse class="av-fb-shadow" cx="70" cy="209" rx="34" ry="5.5" fill="rgba(45,16,16,0.20)" />`;
+    <ellipse class="av-fb-glow" cx="70" cy="92" rx="62" ry="86" fill="url(#fb-glow-${u})" />`;
+  /* ظل الأرض عنصر HTML مستقل يقوده المحرك فيزيائياً (لا ظل ثابت داخل SVG) */
+
+  /* خوف الحافة: قطرات/نجمات دهشة فوق الرأس (للمي يداها مرفوعتان أصلاً) */
+  const scareMarks = `
+    <g class="av-pose av-pose-balance" aria-hidden="true">
+      <path d="M112 18 q5 8 0 12 q-5 -4 0 -12" fill="#7DD3FC" />
+      <path d="M28 14 q5 8 0 12 q-5 -4 0 -12" fill="#7DD3FC" />
+      <path d="M121 44 L122.6 48.8 L127.4 50.4 L122.6 52 L121 56.8 L119.4 52 L114.6 50.4 L119.4 48.8 Z" fill="#D97706" />
+    </g>`;
 
   if (isMai) {
     /* مي: صورتها الكاملة الشفافة + طبقات الوضعيات فوقها */
@@ -1012,10 +1024,16 @@ function buildFullBodySvg(personaId, u) {
       ${defs}
       <g class="av-fb-figure av-mai-figure">
         <image class="av-mai-body" href="${MAI_IMAGE_DATA_URI}" x="39" y="4" width="62" height="205" preserveAspectRatio="xMidYMid meet" />
+        <!-- خطوات مي: مقدّمتا حذائها تتناوبان التقدم والارتفاع بتزامن سرعة المشي -->
+        <g class="av-mai-shoes" aria-hidden="true">
+          <g class="av-mai-shoe av-mai-shoe-left"><path d="M52 203 Q60 197 68 202 L69 208 Q60 211 51 208 Z" fill="#FFFFFF" stroke="rgba(90,70,70,0.45)" stroke-width="1.1" /></g>
+          <g class="av-mai-shoe av-mai-shoe-right"><path d="M72 203 Q80 197 88 202 L89 208 Q80 211 71 208 Z" fill="#FFFFFF" stroke="rgba(90,70,70,0.45)" stroke-width="1.1" /></g>
+        </g>
         <g class="av-pose av-pose-book"><g transform="translate(7 -13) scale(0.9)">${bookOpen}</g></g>
         <g class="av-pose av-pose-coffee"><g class="av-mai-cup" transform="translate(103 78)">${cup}</g></g>
         <g class="av-pose av-pose-phones">${headphones}</g>
         <g class="av-pose av-pose-wave">${waveSparkles}</g>
+        ${scareMarks}
       </g>
       ${thinkDots}
     </svg>`;
@@ -1116,6 +1134,13 @@ function buildFullBodySvg(personaId, u) {
           ${waveSparkles}
         </g>
 
+        <!-- خوف الحافة: ذراعان مفرودتان للتوازن مع دهشة -->
+        <g class="av-pose av-pose-balance" aria-hidden="true">
+          <g class="av-balance-arm av-balance-arm-left">${armStroke("M46 88 L25 72 L13 80")}${hand(12, 82)}</g>
+          <g class="av-balance-arm av-balance-arm-right">${armStroke("M94 88 L115 72 L127 80")}${hand(128, 82)}</g>
+        </g>
+        ${scareMarks}
+
         <!-- الرأس: صورة راوي الحقيقية مقصوصة دائرياً على الجسم -->
         <g class="av-fb-head">
           <rect x="61" y="62" width="18" height="20" rx="7" fill="${skin}" />
@@ -1184,60 +1209,137 @@ export function buildPersonaSwitchHtml(activePersona = "mai") {
 
 /* ============================================================================
  * منزل المساعد الحي فوق الشريط السفلي العائم (overlay ثابت لا يدفع المحتوى):
- * دورة حياة متسلسلة: مشي ذهاباً وإياباً فوق الشريط كجسر ← جلوس متكئ يقرأ
- * ← قهوة يشربها ويقرأ ← سماعة رأس، ثم تعود الدورة. يرافق المستخدم عند
- * التنقل الداخلي (يمشي/يلوّح + فقاعة كلام صغيرة تؤكد الوجهة) ويبقى ظاهراً.
- * الإلغاء/الهدوء/الإخفاء من إعدادات الحساب فقط (getAssistantPrefs)،
- * وprefers-reduced-motion أو الهدوء = جالس ساكن يقرأ بلا مشي.
+ * جسما «مي» (صورتها الكاملة) و«راوي» (صورته على جسمه) أكبر وبمظهر ثلاثي
+ * الأبعاد: منظور وطبقات وظل أرضي فيزيائي ودوران rotateY عند تغيير الاتجاه.
+ * مشي فيزيائي: تسارع وتباطؤ، خطوات متزامنة مع المسافة والسرعة، القدمان على
+ * سطح الشريط تماماً (يُقاس سطحه كل إطار فيتبع طفوه)، عند الحافة توقف خائف
+ * (نظرة لأسفل ثم ميلان للخلف وذراعا توازن) ثم عودة، وجلوس على الحافة
+ * بساقين متدليتين، ودخول/خروج من أيقونة الشريط (رمز الذكاء الاصطناعي).
+ * إعداد «يعيشان معاً» (من إعدادات الحساب فقط): الجسمان معاً يمشيان ويجلسان
+ * ويدخلان/يخرجان، لكن الرد والفقاعة والاسم من الشخصية المختارة فقط،
+ * ولا تبديل شخصية إلا من الإعدادات. يرافق التنقل الداخلي ويبقى ظاهراً.
+ * الهدوء/تقليل الحركة/المحادثة مفتوحة = جلوس ساكن يقرأ. بلا اهتزاز إطلاقاً:
+ * كل حركة منحنيات ناعمة وسرعات محدودة التسارع.
  * ========================================================================== */
-const HOME_PHASES = ["walk", "read", "coffee", "phones"];
-const HOME_PHASE_MS = { read: 7000, coffee: 7500, phones: 7000 };
-const HOME_SEAT_Y = { mai: 124 / 216, rawi: 148 / 216 };   // خط الجلوس (الورك) داخل الإطار
+const HOME_SEAT_Y = { mai: 128 / 216, rawi: 148 / 216 };   // خط الجلوس (الورك) داخل الإطار
 const HOME_FEET_Y = { mai: 209 / 216, rawi: 206 / 216 };   // خط القدمين عند المشي
+const HOME_SPEED = 86;          // سرعة المشي القصوى px/s
+const HOME_ESCORT_SPEED = 134;  // سرعة مرافقة التنقل
+const HOME_ACCEL = 330;         // التسارع الأقصى px/s²
+const HOME_BRAKE = 300;         // التباطؤ عند الاقتراب من الهدف px/s²
+const HOME_STRIDE = 46;         // px لكل دورة خطوات كاملة (خطوتان)
+const HOME_TURN_BASE = { "1": -16, "-1": 196 }; // زاوية rotateY ثلاثية الأرباع لكل اتجاه
+
+const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const lerpNum = (a, b, t) => a + (b - a) * t;
+const smooth01 = (t) => { const c = clampNum(t, 0, 1); return c * c * (3 - 2 * c); };
+const easeInOut01 = (t) => { const c = clampNum(t, 0, 1); return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2; };
+/* أقصر فرق زاوي مكافئ (لالتفاف rotateY دون قفزات) */
+const angleDiff = (target, current) => ((target - current) % 360 + 540) % 360 - 180;
 
 export function mountAssistantHome({ onOpen } = {}) {
   if (typeof document === "undefined") return null;
   document.getElementById("sa-assistant-home")?.remove();
 
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.id = "sa-assistant-home";
-  btn.className = "sa-home-btn";
-  btn.innerHTML = `
-    <span class="sa-home-bubble" role="status" aria-live="polite"></span>
-    <span class="sa-home-figure"></span>
-    <span class="sa-home-dot" aria-hidden="true"></span>`;
-  document.body.appendChild(btn);
-  const bubbleEl = btn.querySelector(".sa-home-bubble");
-  const figureEl = btn.querySelector(".sa-home-figure");
+  const layer = document.createElement("div");
+  layer.id = "sa-assistant-home";
+  layer.className = "sa-home-layer";
+  layer.innerHTML = `<span class="sa-home-bubble" role="status" aria-live="polite"></span>`;
+  document.body.appendChild(layer);
+  const bubbleEl = layer.querySelector(".sa-home-bubble");
 
   const reduceMq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let persona = getSavedPersona();
   let prefs = getAssistantPrefs();
-  let frameEl = null;
+  let cast = [];        // الممثلون الحاليون: [المختار، الشريك عند «يعيشان معاً»]
+  let leaving = [];     // جسد يغادر إلى داخل الأيقونة ثم يُزال
+  let routine = [];
+  let step = null;
+  let cycle = 0;
   let raf = 0;
   let destroyed = false;
-  let phase = "read";
-  let phaseStartedAt = performance.now();
-  let walkPath = [];
-  let escort = null;            // { targetX, waveUntil, label }
-  let x = null;                 // مركز الشخصية أفقياً (px من يسار الشاشة)
-  let y = null;                 // أعلى الإطار (px)
-  let facing = 1;
+  let lastNow = performance.now();
   let bubbleTimer = 0;
-  let lastDockSig = "";
+  let lastGeo = null;
 
   const lively = () => prefs.visible && prefs.home && prefs.motion === "lively" && !reduceMq?.matches;
   const shown = () => prefs.visible && prefs.home;
+  const otherPersona = (id) => (id === "rawi" ? "mai" : "rawi");
+  const desiredCast = () => (prefs.together ? [persona, otherPersona(persona)] : [persona]);
 
-  function paintFigure() {
-    figureEl.innerHTML = buildAvatarHtml(persona, { size: "sm", variant: "dock" });
-    frameEl = figureEl.querySelector("[data-sa-avatar]");
-    frameEl?.setAttribute("data-life", phase);
-    btn.setAttribute("aria-label", `المساعدة مع ${getPersonaMeta(persona).name} — اضغط لفتح المحادثة`);
-    btn.title = `المساعدة مع ${getPersonaMeta(persona).name}`;
+  /* ---------- بناء ممثل (جسم واحد) ---------- */
+  function createActor(personaId, { emerging = false } = {}) {
+    const shadowEl = document.createElement("span");
+    shadowEl.className = "sa-home-shadow";
+    shadowEl.setAttribute("aria-hidden", "true");
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "sa-home-actor";
+    el.dataset.persona = personaId;
+    el.innerHTML = `<span class="sa-home-aura-pos" aria-hidden="true"><span class="sa-home-aura"></span></span><span class="sa-home-figure"></span><span class="sa-home-dot" aria-hidden="true"></span>`;
+    layer.appendChild(shadowEl);
+    layer.appendChild(el);
+    const actor = {
+      persona: personaId, el, shadowEl,
+      figureEl: el.querySelector(".sa-home-figure"),
+      frameEl: null,
+      x: null, topY: 0, vx: 0, axSmooth: 0,
+      facing: 1, angle: 0, turn: null,
+      sit: emerging ? 0 : 1, wantSit: emerging ? 0 : 1,
+      phase: "read", poseName: emerging ? "wave" : "book",
+      pose: { walk: 0, book: emerging ? 0 : 1, coffee: 0, phones: 0, wave: emerging ? 1 : 0, balance: 0 },
+      stepPhase: 0, iconAmt: emerging ? 1 : 0, iconTarget: 0,
+      scare: 0, peek: 0, scareTarget: 0, peekTarget: 0,
+      targetX: null, speedCap: HOME_SPEED, faceToward: 0, arrived: true,
+      selected: false, leaving: false
+    };
+    actor.figureEl.innerHTML = buildAvatarHtml(personaId, { size: "sm", variant: "dock" });
+    actor.frameEl = actor.figureEl.querySelector("[data-sa-avatar]");
+    el.addEventListener("click", () => onOpen?.());
+    return actor;
   }
 
+  function refreshActorAria() {
+    const selectedName = getPersonaMeta(persona).name;
+    for (const actor of [...cast, ...leaving]) {
+      actor.selected = actor.persona === persona && cast.includes(actor);
+      actor.el.classList.toggle("is-selected", actor.selected);
+      if (actor.selected) {
+        actor.el.removeAttribute("aria-hidden");
+        actor.el.removeAttribute("tabindex");
+        actor.el.setAttribute("aria-label", `المساعدة مع ${selectedName} — اضغط لفتح المحادثة`);
+        actor.el.title = `المساعدة مع ${selectedName}`;
+      } else {
+        /* الشريك مرافق بصري فقط: الرد والتحكم من الشخصية المختارة وحدها */
+        actor.el.setAttribute("aria-hidden", "true");
+        actor.el.setAttribute("tabindex", "-1");
+        actor.el.removeAttribute("aria-label");
+        actor.el.title = `${getPersonaMeta(actor.persona).name} يرافق ${selectedName}`;
+      }
+    }
+  }
+
+  /* مزامنة الطاقم مع الشخصية المختارة وإعداد «يعيشان معاً»:
+     القادم يخرج من أيقونة الشريط والمغادر يدخلها، دون أي تبديل ردّ */
+  function syncCast(animate) {
+    const desired = desiredCast();
+    const keep = [];
+    for (const actor of cast) {
+      if (desired.includes(actor.persona) && !keep.some((a) => a.persona === actor.persona)) {
+        keep.push(actor);
+      } else if (animate && lively()) {
+        actor.leaving = true;
+        leaving.push(actor);
+      } else {
+        actor.el.remove(); actor.shadowEl.remove();
+      }
+    }
+    cast = desired.map((id) => keep.find((a) => a.persona === id) || createActor(id, { emerging: animate && lively() }));
+    refreshActorAria();
+    restartRoutine(animate ? 900 : 5200);
+  }
+
+  /* ---------- هندسة الشريط (تُقاس كل إطار: القدمان على سطحه دائماً) ---------- */
   function dockGeometry() {
     const dock = document.getElementById("store-dock");
     if (!dock) return null;
@@ -1247,165 +1349,438 @@ export function mountAssistantHome({ onOpen } = {}) {
     if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return null;
     const slot = dock.querySelector(".dock-assistant-btn");
     const slotRect = slot?.getBoundingClientRect();
-    const seatX = slotRect && slotRect.width ? slotRect.left + slotRect.width / 2 : rect.left + rect.width / 2;
+    const iconX = slotRect && slotRect.width ? slotRect.left + slotRect.width / 2 : rect.left + rect.width / 2;
     return {
-      top: rect.top,
-      seatX,
-      minX: rect.left + 38,
-      maxX: rect.right - 38
+      top: rect.top, iconX,
+      minX: rect.left + 30, maxX: rect.right - 30,
+      edgeL: rect.left + 24, edgeR: rect.right - 24
     };
   }
 
-  function place(geo, walking, bob = 0) {
-    const h = btn.offsetHeight || 112;
-    const w = btn.offsetWidth || 73;
-    const targetY = walking
-      ? geo.top - HOME_FEET_Y[persona] * h + 2
-      : geo.top - HOME_SEAT_Y[persona] * h + 7;
-    if (y === null || !lively()) y = targetY;
-    else y += (targetY - y) * 0.12;               // انتقال ناعم وقوفاً/جلوساً بلا قفز
-    if (x === null) x = geo.seatX;
-    x = Math.max(geo.minX - 6, Math.min(geo.maxX + 6, x));
-    btn.style.transform = `translate3d(${Math.round(x - w / 2)}px, ${Math.round(y - bob)}px, 0)`;
-    btn.classList.toggle("is-facing-left", facing < 0);
-    // إبقاء فقاعة الكلام داخل الشاشة مهما كان موضع الشخصية
-    const bubbleHalf = Math.min(96, (bubbleEl.offsetWidth || 0) / 2);
-    const shift = Math.max(8 + bubbleHalf - x, Math.min(0, window.innerWidth - 8 - bubbleHalf - x));
-    bubbleEl.style.transform = `translateX(calc(-50% + ${Math.round(shift)}px))`;
+  /* مواضع الطاقم حول مرساة: المختار والشريك جنباً إلى جنب */
+  function spotsFor(anchorX, geo, spread = 82) {
+    return cast.map((_, i) => clampNum(anchorX + (i - (cast.length - 1) / 2) * spread, geo.minX, geo.maxX));
   }
 
-  function setPhase(next, now) {
-    phase = next;
-    phaseStartedAt = now;
-    frameEl?.setAttribute("data-life", next);
-    if (next === "walk") {
-      const geo = dockGeometry();
-      if (geo) {
-        const far = Math.abs(geo.maxX - (x ?? geo.seatX)) > Math.abs((x ?? geo.seatX) - geo.minX) ? geo.maxX : geo.minX;
-        walkPath = [far, far === geo.maxX ? geo.minX : geo.maxX, geo.seatX];
+  /* ---------- دورة الحياة ---------- */
+  function buildRoutine(firstHoldMs = 5200) {
+    const far = cycle % 2 === 0 ? "right" : "left";
+    const near = far === "right" ? "left" : "right";
+    return [
+      { kind: "sit", phase: "read", anchor: "seat", hold: firstHoldMs },
+      { kind: "edge", side: far },
+      { kind: "sit", phase: "coffee", anchor: `edge:${far}`, hold: 7200 },
+      { kind: "sit", phase: "phones", anchor: "seat", hold: 7000 },
+      { kind: "icon", holdInside: 3400 },
+      { kind: "edge", side: near },
+      { kind: "sit", phase: "read", anchor: `edge:${near}`, hold: 7200 },
+      { kind: "sit", phase: "coffee", anchor: "seat", hold: 7000 }
+    ];
+  }
+
+  function restartRoutine(firstHoldMs = 5200) {
+    routine = buildRoutine(firstHoldMs);
+    step = null;
+  }
+
+  function anchorXFor(anchor, geo) {
+    if (anchor === "edge:left") return geo.minX + 18;
+    if (anchor === "edge:right") return geo.maxX - 18;
+    return geo.iconX;
+  }
+
+  const actorSettled = (a) => a.arrived && !a.turn && a.iconAmt < 0.05 && Math.abs(a.vx) < 14;
+
+  /* قيادة خطوة الدورة الحالية: تضبط هدف كل ممثل ووضعيته، وتتقدّم عند الاكتمال */
+  function driveStep(now, geo) {
+    if (!step) {
+      if (!routine.length) { cycle += 1; routine = buildRoutine(); }
+      step = routine.shift();
+      step.stage = "go";
+      step.until = 0;
+      step.queue = null;
+    }
+    const setControl = (actor, targetX, { wantSit = 0, pose = "walk", speed = HOME_SPEED, faceToward = 0 } = {}) => {
+      actor.targetX = targetX;
+      actor.wantSit = wantSit;
+      actor.poseName = pose;
+      actor.speedCap = speed;
+      actor.faceToward = faceToward;
+      actor.scareTarget = 0;
+      actor.peekTarget = 0;
+    };
+
+    if (step.kind === "sit" || step.kind === "escort") {
+      const anchor = step.kind === "escort" ? step.anchorX : anchorXFor(step.anchor, geo);
+      const spots = spotsFor(anchor, geo);
+      const speed = step.kind === "escort" ? HOME_ESCORT_SPEED : HOME_SPEED;
+      if (step.stage === "go") {
+        cast.forEach((actor, i) => {
+          const dist = Math.abs(spots[i] - (actor.x ?? spots[i]));
+          setControl(actor, spots[i], {
+            wantSit: dist < 3 ? 1 : 0,
+            pose: dist < 3 ? (step.kind === "escort" ? "wave" : step.phase) : "walk",
+            speed
+          });
+        });
+        if (cast.every((a) => actorSettled(a) && a.sit > 0.96)) {
+          step.stage = "hold";
+          step.until = now + (step.kind === "escort" ? step.hold : step.hold);
+        }
+      } else {
+        cast.forEach((actor, i) => setControl(actor, spots[i], {
+          wantSit: 1, pose: step.kind === "escort" ? "wave" : step.phase, speed
+        }));
+        if (now >= step.until) {
+          if (step.kind === "escort") restartRoutine(2600);
+          step = null;
+        }
+      }
+      return;
+    }
+
+    if (step.kind === "edge") {
+      const dir = step.side === "right" ? 1 : -1;
+      const edgeX = step.side === "right" ? geo.edgeR : geo.edgeL;
+      /* المختار في المقدمة عند الحافة تماماً، والشريك خلفه بخطوة */
+      const spots = cast.map((_, i) => clampNum(edgeX - dir * i * 74, geo.minX - 13, geo.maxX + 13));
+      if (step.stage === "go") {
+        cast.forEach((actor, i) => setControl(actor, spots[i], { wantSit: 0, pose: "walk", faceToward: dir }));
+        if (cast.every(actorSettled)) { step.stage = "peek"; step.until = now + 640; }
+      } else if (step.stage === "peek") {
+        /* وصل الحافة: ينظر لأسفل مستطلعاً العمق */
+        cast.forEach((actor, i) => {
+          setControl(actor, spots[i], { wantSit: 0, pose: "stand", faceToward: dir });
+          actor.peekTarget = 1;
+        });
+        if (now >= step.until) { step.stage = "scare"; step.until = now + 1250; }
+      } else {
+        /* خوف: ميلان للخلف وذراعا توازن، ثم الخطوة التالية تعيده ماشياً */
+        cast.forEach((actor, i) => {
+          setControl(actor, spots[i], { wantSit: 0, pose: "balance", faceToward: dir });
+          actor.scareTarget = 1;
+        });
+        if (now >= step.until) step = null;
+      }
+      return;
+    }
+
+    if (step.kind === "icon") {
+      /* يدخلان أيقونة الشريط واحداً تلو الآخر (الشريك أولاً)، ويخرجان
+         بالمختار أولاً ثم يلوّحان — والأيقونة تنبض وهما بالداخل */
+      const enterOrder = [...cast].reverse();
+      if (!step.queue) step.queue = [...enterOrder];
+      if (step.stage === "go") {
+        const spots = spotsFor(geo.iconX, geo);
+        cast.forEach((actor, i) => setControl(actor, spots[i], { wantSit: 0, pose: "walk" }));
+        if (cast.every((a, i) => Math.abs((a.x ?? spots[i]) - spots[i]) < 12 && a.iconAmt < 0.05)) {
+          step.stage = "enter";
+        }
+      } else if (step.stage === "enter") {
+        const current = step.queue[0];
+        cast.forEach((actor, i) => setControl(actor,
+          actor === current ? geo.iconX : geo.iconX + (i === 0 ? -66 : 66),
+          { wantSit: 0, pose: actor === current ? "wave" : "stand" }));
+        if (current) {
+          current.iconTarget = 1;
+          if (current.iconAmt > 0.97) step.queue.shift();
+        }
+        if (!step.queue.length) { step.stage = "inside"; step.until = now + step.holdInside; step.queue = [...cast]; }
+      } else if (step.stage === "inside") {
+        cast.forEach((actor) => setControl(actor, geo.iconX, { wantSit: 0, pose: "stand" }));
+        if (now >= step.until) step.stage = "exit";
+      } else if (step.stage === "exit") {
+        const current = step.queue[0];
+        cast.forEach((actor, i) => setControl(actor,
+          actor === current || actor.iconAmt > 0.03 ? geo.iconX : geo.iconX + (i === 0 ? -66 : 66),
+          { wantSit: 0, pose: "wave" }));
+        if (current) {
+          current.iconTarget = 0;
+          if (current.iconAmt < 0.03) step.queue.shift();
+        }
+        if (!step.queue.length) { step.stage = "wave"; step.until = now + 1700; }
+      } else {
+        const spots = spotsFor(geo.iconX, geo);
+        cast.forEach((actor, i) => setControl(actor, spots[i], { wantSit: 0, pose: "wave" }));
+        if (now >= step.until) step = null;
       }
     }
   }
 
-  function moveToward(targetX, dtMs, speed = 82) {
-    const dx = targetX - x;
-    const step = (speed * dtMs) / 1000;
-    if (Math.abs(dx) <= Math.max(step, 1.5)) { x = targetX; return true; }
-    facing = dx > 0 ? 1 : -1;
-    x += Math.sign(dx) * step;
-    return false;
+  /* هدوء/تقليل حركة/محادثة مفتوحة: جلوس ساكن يقرأ عند المقعد */
+  function driveCalm(geo, snap) {
+    const spots = spotsFor(geo.iconX, geo);
+    cast.forEach((actor, i) => {
+      const dist = Math.abs(spots[i] - (actor.x ?? spots[i]));
+      actor.targetX = spots[i];
+      actor.wantSit = dist < 7 ? 1 : 0;
+      actor.poseName = dist < 7 ? "book" : "walk";
+      actor.faceToward = 0;
+      actor.scareTarget = 0;
+      actor.peekTarget = 0;
+      actor.iconTarget = 0;
+      if (snap) {
+        actor.x = spots[i]; actor.vx = 0; actor.sit = 1; actor.angle = 0;
+        actor.iconAmt = 0; actor.turn = null;
+        actor.pose = { walk: 0, book: 1, coffee: 0, phones: 0, wave: 0, balance: 0 };
+      }
+    });
+  }
+
+  /* ---------- فيزياء ممثل واحد ورسمه ---------- */
+  function integrateActor(actor, dt, geo, calm) {
+    const h = actor.el.offsetHeight || 148;
+    const w = actor.el.offsetWidth || 96;
+    if (actor.x === null) actor.x = geo.iconX;
+    const targetX = clampNum(actor.targetX ?? actor.x, geo.minX - 14, geo.maxX + 14);
+    const dist = targetX - actor.x;
+    const dir = Math.sign(dist);
+
+    /* الدوران rotateY عند تغيير الاتجاه: تباطؤ، التفاف عبر الجانب، ثم انطلاق */
+    const needTurn = !calm && actor.sit < 0.4 && actor.iconAmt < 0.4 &&
+      ((dir !== 0 && dir !== actor.facing && Math.abs(dist) > 6) ||
+       (actor.faceToward !== 0 && actor.faceToward !== actor.facing && Math.abs(dist) <= 6));
+    if (!actor.turn && needTurn && Math.abs(actor.vx) < 12) {
+      const to = dir !== 0 && Math.abs(dist) > 6 ? dir : actor.faceToward;
+      let end = HOME_TURN_BASE[String(to)];
+      while (end - actor.angle < 130) end += 360;
+      actor.turn = { from: actor.angle, to, end, t: 0, dur: Math.max(0.34, (end - actor.angle) / 460) };
+      actor.vx = 0;
+    }
+
+    if (actor.turn) {
+      actor.turn.t += dt;
+      const p = clampNum(actor.turn.t / actor.turn.dur, 0, 1);
+      actor.angle = lerpNum(actor.turn.from, actor.turn.end, easeInOut01(p));
+      actor.vx = 0;
+      actor.axSmooth *= 0.8;
+      if (p >= 1) { actor.facing = actor.turn.to; actor.turn = null; }
+    } else {
+      let vDes = 0;
+      const seatedBlock = actor.sit > 0.06 && actor.wantSit === 0;   // يقوم أولاً ثم يمشي
+      const sittingDown = actor.wantSit === 1 && Math.abs(dist) < 3; // وصل: يجلس مكانه
+      if (!seatedBlock && !sittingDown && Math.abs(dist) > 0.6) {
+        if (needTurn) {
+          vDes = 0; // يتباطأ حتى يقف ثم يلتفت
+        } else {
+          const capByBrake = Math.sqrt(2 * HOME_BRAKE * Math.abs(dist));
+          vDes = dir * Math.min(actor.speedCap, capByBrake, Math.abs(dist) * 3 + 8);
+        }
+      }
+      if (calm) vDes = clampNum(dist * 2.4, -70, 70);
+      if (actor.iconAmt > 0.35) vDes = 0; // يخرج من الأيقونة أولاً ثم يمشي
+      const dv = clampNum(vDes - actor.vx, -HOME_ACCEL * dt, HOME_ACCEL * dt);
+      actor.vx += dv;
+      actor.axSmooth = lerpNum(actor.axSmooth, dt > 0 ? dv / dt : 0, 0.18);
+      actor.x += actor.vx * dt;
+      if (Math.abs(targetX - actor.x) < 1.4 && Math.abs(actor.vx) < 16) { actor.x = targetX; actor.vx = 0; }
+      /* خطوات متزامنة مع المسافة المقطوعة فعلياً: لا انزلاق قدم أبداً */
+      if (actor.sit < 0.35) actor.stepPhase += (Math.abs(actor.vx) * dt / HOME_STRIDE) * Math.PI * 2;
+      if (actor.vx > 5) actor.facing = 1;
+      else if (actor.vx < -5) actor.facing = -1;
+    }
+    actor.x = clampNum(actor.x, geo.minX - 16, geo.maxX + 16);
+    actor.arrived = Math.abs(targetX - actor.x) < 2.6 && Math.abs(actor.vx) < 14;
+
+    /* انتقالات ناعمة: جلوس/قيام، دخول الأيقونة، الخوف، الوضعيات */
+    const approach = (cur, tgt, rate) => cur + clampNum(tgt - cur, -rate * dt, rate * dt);
+    actor.sit = approach(actor.sit, actor.wantSit, 1 / 0.62);
+    actor.iconAmt = approach(actor.iconAmt, actor.iconTarget, 1 / 0.68);
+    actor.scare = approach(actor.scare, actor.scareTarget, 3.2);
+    actor.peek = approach(actor.peek, actor.peekTarget, 3.6);
+    const poseTargets = {
+      walk: { walk: 1 }, stand: { walk: 1 }, book: { book: 1 }, read: { book: 1 },
+      coffee: actor.persona === "mai" ? { coffee: 1, book: 1 } : { coffee: 1 },
+      phones: { phones: 1 }, wave: { wave: 1 }, balance: { balance: 1 }
+    }[actor.poseName] || { book: 1 };
+    for (const key of Object.keys(actor.pose)) {
+      const tgt = poseTargets[key] || 0;
+      actor.pose[key] += (tgt - actor.pose[key]) * Math.min(1, dt * 4.6);
+    }
+
+    /* زاوية الجسم ثلاثية الأبعاد خارج الالتفاف الكامل */
+    if (!actor.turn) {
+      const speedNorm0 = clampNum(Math.abs(actor.vx) / HOME_SPEED, 0, 1);
+      let angleTarget;
+      if (actor.sit > 0.55) {
+        angleTarget = Math.round(actor.angle / 180) * 180; // جالس يواجه المشاهد
+      } else if (speedNorm0 > 0.04 || actor.poseName === "balance" || actor.peek > 0.05) {
+        angleTarget = HOME_TURN_BASE[String(actor.facing)] + Math.sin(actor.stepPhase) * 2.2 * speedNorm0;
+      } else {
+        angleTarget = Math.round(actor.angle / 180) * 180;
+      }
+      actor.angle += angleDiff(angleTarget, actor.angle) * Math.min(1, dt * 5.5);
+    }
+
+    /* الرسم: القدمان/الورك على سطح الشريط، ظل أرضي، طبقات ومنظور */
+    const sitS = smooth01(actor.sit);
+    const speedNorm = clampNum(Math.abs(actor.vx) / HOME_SPEED, 0, 1);
+    const bob = -Math.abs(Math.sin(actor.stepPhase)) * 2.8 * speedNorm * (1 - sitS);
+    const contactFrac = lerpNum(HOME_FEET_Y[actor.persona], HOME_SEAT_Y[actor.persona], sitS);
+    actor.topY = geo.top - contactFrac * h + bob - Math.sin(sitS * Math.PI) * 2.4;
+    const iconScale = 1 - 0.9 * easeInOut01(actor.iconAmt);
+    const lean = clampNum(actor.axSmooth * 0.01, -4.5, 4.5)
+      + actor.scare * -actor.facing * 8.5
+      + actor.peek * actor.facing * 4.5
+      + Math.sin(actor.stepPhase) * (actor.persona === "mai" ? 2.6 : 1.3) * speedNorm * (1 - sitS);
+    const figTilt = sitS * (actor.persona === "mai" ? -2.2 : 1.2) + actor.scare * -actor.facing * 3;
+    const headTilt = actor.pose.book * 2 + actor.peek * 10 - actor.scare * 6;
+    const headDown = actor.pose.book * 2 + actor.peek * 4.5;
+
+    actor.el.style.transform = `translate3d(${(actor.x - w / 2).toFixed(2)}px, ${actor.topY.toFixed(2)}px, 0)`;
+    const st = actor.el.style;
+    st.setProperty("--turn", `${actor.angle.toFixed(2)}deg`);
+    st.setProperty("--lean", `${lean.toFixed(2)}deg`);
+    st.setProperty("--fig-tilt", `${figTilt.toFixed(2)}deg`);
+    st.setProperty("--head-tilt", `${headTilt.toFixed(2)}deg`);
+    st.setProperty("--head-down", `${headDown.toFixed(2)}px`);
+    st.setProperty("--step-sin", Math.sin(actor.stepPhase).toFixed(3));
+    st.setProperty("--step-cos", Math.cos(actor.stepPhase).toFixed(3));
+    st.setProperty("--swing", `${(6 + 13 * speedNorm).toFixed(1)}deg`);
+    st.setProperty("--pose-walk", actor.pose.walk.toFixed(3));
+    st.setProperty("--pose-book", actor.pose.book.toFixed(3));
+    st.setProperty("--pose-coffee", actor.pose.coffee.toFixed(3));
+    st.setProperty("--pose-phones", actor.pose.phones.toFixed(3));
+    st.setProperty("--pose-wave", actor.pose.wave.toFixed(3));
+    st.setProperty("--pose-balance", actor.pose.balance.toFixed(3));
+    st.setProperty("--legs-walk", (1 - sitS).toFixed(3));
+    st.setProperty("--legs-sit", sitS.toFixed(3));
+    st.setProperty("--shoes", (actor.pose.walk * (1 - sitS) * clampNum(speedNorm * 2.2, 0, 1)).toFixed(3));
+    st.setProperty("--actor-scale", iconScale.toFixed(3));
+    st.setProperty("--actor-opacity", (1 - Math.pow(actor.iconAmt, 1.6)).toFixed(3));
+    st.setProperty("--icon-y", `${(actor.iconAmt * 36).toFixed(1)}px`);
+    /* طبقات عمق Gemini: الهالة الخلفية تنزاح عكس الدوران (parallax) */
+    st.setProperty("--parallax", `${(-Math.sin(actor.angle * Math.PI / 180) * 7).toFixed(2)}px`);
+    actor.el.style.opacity = actor.iconAmt > 0.98 ? "0" : "";
+    actor.el.style.pointerEvents = actor.iconAmt > 0.6 ? "none" : "";
+
+    const life = actor.poseName === "stand" ? "walk" : actor.poseName === "book" ? "read" : actor.poseName;
+    if (actor.frameEl && actor.frameEl.dataset.life !== life) actor.frameEl.dataset.life = life;
+
+    /* ظل أرضي على سطح الشريط: يضيق ويبهت عند الجلوس/الدخول، ويتمدد مع الخطوة */
+    const shadowScaleX = (0.95 - 0.34 * sitS) * (1 - 0.55 * actor.iconAmt)
+      * (1 + 0.1 * Math.abs(Math.sin(actor.stepPhase)) * speedNorm);
+    actor.shadowEl.style.transform =
+      `translate3d(${(actor.x + lean * 1.1 - 40).toFixed(2)}px, ${(geo.top - 6).toFixed(2)}px, 0) rotateX(74deg) scale(${shadowScaleX.toFixed(3)}, ${(1 - 0.3 * sitS).toFixed(3)})`;
+    actor.shadowEl.style.opacity = (0.38 * (1 - 0.42 * sitS) * (1 - actor.iconAmt)).toFixed(3);
+  }
+
+  function placeBubble(geo) {
+    const selected = cast.find((a) => a.selected) || cast[0];
+    if (!selected || !layer.classList.contains("has-bubble")) return;
+    const bw = bubbleEl.offsetWidth || 160;
+    const bx = clampNum(selected.x ?? geo.iconX, bw / 2 + 8, window.innerWidth - bw / 2 - 8);
+    const by = (selected.iconAmt > 0.6 ? geo.top - 14 : selected.topY - 8);
+    bubbleEl.style.transform = `translate3d(${bx.toFixed(1)}px, ${by.toFixed(1)}px, 0) translate(-50%, -100%)`;
   }
 
   function tick(now) {
     if (destroyed) return;
     raf = requestAnimationFrame(tick);
-    if (!shown() || document.hidden) { btn.classList.add("is-hidden"); return; }
-    const geo = dockGeometry();
-    if (!geo) { btn.classList.add("is-hidden"); return; }
-    btn.classList.remove("is-hidden");
-    if (x === null) x = geo.seatX;
-
-    const chatOpen = Boolean(document.getElementById("sa-widget-panel"));
-    if (!lively() || chatOpen) {
-      // هدوء/تقليل حركة/المحادثة مفتوحة: جالس ساكن يقرأ عند مقعده فوق الشريط
-      if (phase !== "read") setPhase("read", now);
-      escort = null;
-      x += (geo.seatX - x) * 0.14;
-      if (Math.abs(geo.seatX - x) < 0.6) x = geo.seatX;
-      place(geo, false);
+    const dt = clampNum((now - lastNow) / 1000, 0, 0.05);
+    lastNow = now;
+    const dockBtn = document.querySelector(".dock-assistant-btn");
+    if (!shown() || document.hidden) {
+      layer.classList.add("is-hidden");
+      dockBtn?.classList.remove("is-home-inside");
       return;
     }
+    const geo = dockGeometry();
+    if (!geo) { layer.classList.add("is-hidden"); return; }
+    lastGeo = geo;
+    layer.classList.remove("is-hidden");
+    layer.classList.toggle("is-calm", !lively());
+    for (const actor of cast) if (actor.x === null) actor.x = geo.iconX;
 
-    const dt = Math.min(64, now - (tick.last || now));
-    tick.last = now;
-    let walking = false;
-    let bob = 0;
-
-    if (escort) {
-      if (now < escort.waveUntil) {
-        if (phase !== "wave") { phase = "wave"; frameEl?.setAttribute("data-life", "wave"); }
-      } else if (moveToward(escort.targetX, dt, 105)) {
-        escort = null;
-        setPhase("walk", now);            // يكمل دورته عائداً فوق الشريط
-      } else {
-        walking = true;
-        if (phase !== "walk") { phase = "walk"; frameEl?.setAttribute("data-life", "walk"); }
-      }
-    } else if (phase === "walk") {
-      walking = true;
-      if (!walkPath.length) setPhase("read", now);
-      else if (moveToward(walkPath[0], dt)) walkPath.shift();
-      if (phase === "walk" && !walkPath.length) setPhase("read", now);
-    } else if (now - phaseStartedAt > (HOME_PHASE_MS[phase] || 7000)) {
-      const idx = HOME_PHASES.indexOf(phase);
-      setPhase(HOME_PHASES[(idx + 1) % HOME_PHASES.length], now);
-      walking = phase === "walk";
+    const chatOpen = Boolean(document.getElementById("sa-widget-panel"));
+    const calm = !lively() || chatOpen;
+    if (calm) {
+      driveCalm(geo, Boolean(reduceMq?.matches));
+      step = null;
+      routine = buildRoutine(4200);
+    } else {
+      driveStep(now, geo);
     }
-    if (walking) bob = Math.abs(Math.sin(now / 150)) * 2.4;   // خطوات ناعمة بلا رجفة
-    place(geo, walking || phase === "walk", bob);
+
+    /* المغادر يدخل الأيقونة ثم يُزال نهائياً */
+    for (const actor of [...leaving]) {
+      actor.targetX = geo.iconX;
+      actor.wantSit = 0;
+      actor.poseName = "wave";
+      actor.speedCap = HOME_SPEED;
+      if (Math.abs((actor.x ?? geo.iconX) - geo.iconX) < 24) actor.iconTarget = 1;
+      integrateActor(actor, dt, geo, false);
+      if (actor.iconAmt > 0.98) {
+        actor.el.remove(); actor.shadowEl.remove();
+        leaving = leaving.filter((a) => a !== actor);
+      }
+    }
+    for (const actor of cast) integrateActor(actor, dt, geo, calm);
+    placeBubble(geo);
+    dockBtn?.classList.toggle("is-home-inside",
+      [...cast, ...leaving].some((a) => a.iconAmt > 0.85));
   }
 
   function showBubble(text, ms = 3400) {
     if (!shown() || !text) return;
     bubbleEl.textContent = text;
-    btn.classList.add("has-bubble");
+    layer.classList.add("has-bubble");
     clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => btn.classList.remove("has-bubble"), ms);
-    const geo = dockGeometry();
-    if (geo) place(geo, phase === "walk");
+    bubbleTimer = setTimeout(() => layer.classList.remove("has-bubble"), ms);
+    if (lastGeo) placeBubble(lastGeo);
   }
 
-  btn.addEventListener("click", () => onOpen?.());
-  const onResize = () => { lastDockSig = ""; const geo = dockGeometry(); if (geo && shown()) place(geo, phase === "walk"); };
-  window.addEventListener("resize", onResize);
-  reduceMq?.addEventListener?.("change", () => { phaseStartedAt = performance.now(); });
-
-  btn.classList.toggle("is-calm", prefs.motion === "calm" || Boolean(reduceMq?.matches));
-  paintFigure();
+  reduceMq?.addEventListener?.("change", () => { restartRoutine(3200); });
+  syncCast(false);
   raf = requestAnimationFrame(tick);
 
   return {
-    sync() { onResize(); },
+    sync() { if (lastGeo) placeBubble(lastGeo); },
     setPersona(next) {
       const safe = next === "rawi" ? "rawi" : "mai";
       if (safe === persona) return;
       persona = safe;
-      y = null;
-      paintFigure();
+      /* في «يعيشان معاً» يتبدل المُجيب فقط والجسمان باقيان؛ وحده يخرج
+         القادم من الأيقونة ويدخلها المغادر — والتبديل من الإعدادات حصراً */
+      syncCast(true);
     },
     setPrefs(next) {
+      const wasTogether = prefs.together;
       prefs = { ...prefs, ...next };
-      btn.classList.toggle("is-calm", prefs.motion === "calm" || Boolean(reduceMq?.matches));
-      if (!shown()) btn.classList.add("is-hidden");
-      else btn.classList.remove("is-hidden");
-      if (!lively()) { phase = "read"; frameEl?.setAttribute("data-life", "read"); }
-      phaseStartedAt = performance.now();
-      onResize();
+      prefs.together = prefs.together === true;
+      if (prefs.together !== wasTogether) syncCast(true);
+      layer.classList.toggle("is-calm", !lively());
+      if (!shown()) layer.classList.add("is-hidden");
+      else layer.classList.remove("is-hidden");
     },
     showBubble,
-    /* مرافقة تنقل داخلي: يلوّح/يمشي نحو الوجهة مع فقاعة تؤكدها، ويبقى حاضراً بعد الوصول */
+    /* مرافقة تنقل داخلي: يمشي الطاقم نحو الوجهة مع فقاعة من المختار تؤكدها،
+       وعند الوصول يلوّح ويبقى حاضراً ثم يكمل دورته */
     accompany({ label = "", targetX = null, arrived = false } = {}) {
       if (!shown()) return;
       const geo = dockGeometry();
-      const name = getPersonaMeta(persona).name;
       if (arrived) {
         showBubble(label ? `وصلنا إلى ${label}، وأنا معك هنا` : `وصلنا، وأنا معك هنا`, 3600);
-        if (lively() && geo) escort = { targetX: geo.seatX, waveUntil: performance.now() + 1900 };
+        if (lively() && geo) {
+          const selected = cast.find((a) => a.selected) || cast[0];
+          routine = [];
+          step = { kind: "escort", anchorX: selected?.x ?? geo.iconX, hold: 2100, stage: "go", until: 0, queue: null };
+        }
         return;
       }
       showBubble(label ? `تمام، نروح إلى ${label}` : `تمام، أنا معك`, 3000);
       if (lively() && geo) {
-        const dest = targetX === null ? geo.seatX : Math.max(geo.minX, Math.min(geo.maxX, targetX));
-        escort = { targetX: dest, waveUntil: 0 };
+        const dest = targetX === null ? geo.iconX : clampNum(targetX, geo.minX, geo.maxX);
+        routine = [];
+        step = { kind: "escort", anchorX: dest, hold: 1500, stage: "go", until: 0, queue: null };
       }
-      void name;
     },
     destroy() {
       destroyed = true;
       cancelAnimationFrame(raf);
       clearTimeout(bubbleTimer);
-      window.removeEventListener("resize", onResize);
-      btn.remove();
+      document.querySelector(".dock-assistant-btn")?.classList.remove("is-home-inside");
+      layer.remove();
     }
   };
 }
