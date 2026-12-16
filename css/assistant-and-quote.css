@@ -836,3 +836,9 @@ transition: opacity 0.34s ease;
 .vip-ring::after{content:"";position:absolute;top:-13px;left:50%;width:24px;height:18px;transform:translateX(-50%) rotate(-8deg);
  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M2 16 L4 5 L9 10 L12 3 L15 10 L20 5 L22 16 Z' fill='%23f5c542' stroke='%238a5a00' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='8' r='1.6' fill='%23c62828'/%3E%3C/svg%3E") center/contain no-repeat;
  filter:drop-shadow(0 2px 3px rgba(138,90,0,.55))}
+
+/* محادثة صفحة كاملة اختيارية، والنافذة تبقى الأصل */
+.sa-panel.sa-panel-full{position:fixed!important;inset:0!important;width:100dvw!important;height:100dvh!important;max-height:none!important;border-radius:0!important;z-index:9995}
+.sa-panel.sa-panel-full .sa-messages{padding:20px max(16px,calc((100dvw - 760px)/2))}
+.sa-panel.sa-panel-full .sa-quick-chips{flex-wrap:wrap;overflow:visible;padding-inline:max(14px,calc((100dvw - 760px)/2))}
+.sa-panel.sa-panel-full .sa-input-form{padding-inline:max(14px,calc((100dvw - 760px)/2))}

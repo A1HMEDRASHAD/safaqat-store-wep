@@ -934,6 +934,9 @@ export function mountAssistantWidget(ctx = {}) {
             <span class="sa-state-caption"><span class="sa-state-dot" aria-hidden="true"></span><span id="sa-state-label">${escapeHtml(st.label)}</span></span>
           </div>
           <div class="sa-panel-head-actions">
+            <button type="button" class="icon-only-btn" id="sa-btn-expand-chat" aria-label="فتح المحادثة صفحة كاملة" title="صفحة كاملة">
+              <i data-lucide="expand"></i>
+            </button>
             <button type="button" class="icon-only-btn" id="sa-btn-reset-chat" aria-label="محادثة جديدة" title="محادثة جديدة">
               <i data-lucide="rotate-ccw"></i>
             </button>
@@ -952,6 +955,14 @@ export function mountAssistantWidget(ctx = {}) {
     renderedPersona = AssistantState.persona;
     renderedMessagesSig = "";
 
+    host.querySelector("#sa-btn-expand-chat")?.addEventListener("click", (e) => {
+      const panel = host.querySelector("#sa-widget-panel");
+      const full = panel?.classList.toggle("sa-panel-full");
+      e.currentTarget.setAttribute("aria-label", full ? "تصغير المحادثة إلى نافذة" : "فتح المحادثة صفحة كاملة");
+      e.currentTarget.innerHTML = `<i data-lucide="${full ? "shrink" : "expand"}"></i>`;
+      refreshIcons(host);
+      host.querySelector("#sa-widget-messages")?.scrollTo({ top: 1e9 });
+    });
     host.querySelector("#sa-btn-close-panel")?.addEventListener("click", () => {
       AssistantState.widgetOpen = false;
       stopAssistantLife();
