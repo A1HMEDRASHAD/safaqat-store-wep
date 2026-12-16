@@ -8,6 +8,8 @@
 export const FEATURE_CATALOG = [
   { key: "contracts.tab", label: "تبويبة تعاقدات الدار داخل الفعاليات", scope: "public", defaultOn: false, major: true },
   { key: "contracts.home_strip", label: "شريط أحدث التعاقدات في الرئيسية", scope: "public", defaultOn: false, major: true },
+  { key: "assistant.mai", label: "المساعدة مي/راوي (فقاعة ونافذة وصفحة كاملة، تنفيذ مباشر داخل المتجر)", scope: "public", defaultOn: true, major: true },
+  { key: "assistant.quotes", label: "المقولات المتداولة كل دقيقتين (هيرو الرئيسية وشريط بقية الصفحات)", scope: "public", defaultOn: true, major: true },
   { key: "design.glass_v2", label: "اللوك الزجاجي الجديد (إطارات شفافة وبطاقات زجاجية)", scope: "public", defaultOn: false, major: true },
   { key: "orders.invoice_email", label: "إرسال فاتورة PDF آلياً لبريد العميل عبر الجسر", scope: "public", defaultOn: false, major: true },
   { key: "payments.online", label: "الدفع الإلكتروني (PayPal مقترحاً) بجانب الدفع عند الاستلام والتحويل البنكي", scope: "public", defaultOn: false, major: true },

@@ -219,12 +219,12 @@ export function renderMorphingDock(items, { activeId = null, mode = "main" } = {
   wrap.innerHTML = items.map((item, idx) => `
     <button
       type="button"
-      class="dock-icon-btn ${item.id === activeId ? "active" : ""} ${item.variant ? `ctx-${escapeHtml(item.variant)}` : ""}"
+      class="dock-icon-btn ${item.id === activeId ? "active" : ""} ${item.variant ? `ctx-${escapeHtml(item.variant)}` : ""} ${item.className ? escapeHtml(item.className) : ""}"
       data-dock-idx="${idx}"
       aria-label="${escapeHtml(item.label || "")}"
       title="${escapeHtml(item.label || "")}"
     >
-      <i data-lucide="${escapeHtml(item.icon)}"></i>
+      ${item.avatarHtml ? item.avatarHtml : `<i data-lucide="${escapeHtml(item.icon)}"></i>`}
       ${item.showText && item.label ? `<span>${escapeHtml(item.label)}</span>` : ""}
     </button>
   `).join("");
@@ -235,7 +235,7 @@ export function renderMorphingDock(items, { activeId = null, mode = "main" } = {
     btn.addEventListener("click", () => {
       const chosen = items[Number(btn.getAttribute("data-dock-idx"))];
       if (!chosen) return;
-      if (mode === "main") {
+      if (mode === "main" && !chosen.noActive) {
         wrap.querySelectorAll(".dock-icon-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         moveDockIndicatorTo(btn);

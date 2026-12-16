@@ -401,12 +401,13 @@ export async function render(container, ctx) {
                 <i data-lucide="sparkles" class="icon-sparkle"></i>
                 <span>${escapeHtml(hero.badge || siteName)}</span>
               </div>
-              <h1 style="font-size:clamp(1.4rem,3vw,2.15rem);line-height:1.32;margin-bottom:10px;">
+              <h1 class="hero-title-one-line" style="line-height:1.32;margin-bottom:10px;">
                 ${escapeHtml(hero.title || `كتابك الورقي لحد باب بيتك، والرقمي في تطبيق ${appName}`)}
               </h1>
-              <p class="text-muted" style="font-size:0.95rem;margin-bottom:18px;max-width:540px;">
+              <p id="hero-subtitle" class="text-muted hidden" style="font-size:0.95rem;margin-bottom:18px;max-width:540px;">
                 ${escapeHtml(hero.subtitle || "")}
               </p>
+              <div id="hero-quote-root"></div>
               <div style="display:flex;gap:10px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary" data-go="catalog">
                   <i data-lucide="book-open"></i>

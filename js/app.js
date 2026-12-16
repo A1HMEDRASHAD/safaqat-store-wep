@@ -40,6 +40,10 @@ import * as OffersEvents from "./modules/offers-events.js";
 import * as SubscriptionsView from "./modules/subscriptions-view.js";
 import * as AccountHub from "./modules/account-hub.js";
 import * as ContractsView from "./modules/contracts-view.js";
+import * as AssistantView from "./modules/assistant-view.js";
+import { mountAssistantWidget, cleanupWidget, toggleAssistantWidget } from "./modules/assistant-view.js";
+import { buildAvatarHtml, getSavedPersona, getPersonaMeta } from "./modules/assistant-avatars.js";
+import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITERARY_QUOTES } from "./modules/quote-bar.js";
 
 // 1. إقلاع فوري من التخزين المحلي بصفر انتظار
 hydrateFromCache();
@@ -117,6 +121,126 @@ const els = {
   searchInput: document.getElementById("smart-global-search"),
   searchResults: document.getElementById("smart-global-results")
 };
+
+/* ============================================================================
+ * المساعدة مي/راوي + المقولات: تركيب بعد الإقلاع بمفاتيح إيقاف فوري
+ * assistant.mai / assistant.quotes (افتراضياً مفعّلان) مع تحقق دوري كل
+ * 20 ثانية من جسر الدار فيُخفى/يُظهر كل منهما فوراً دون إعادة تحميل.
+ * الرئيسية: الاقتباس داخل الهيرو مكان الوصف المخفي؛ بقية الصفحات: الشريط
+ * النحيف تحت البنر. لا شريط تحت البنر في الرئيسية.
+ * ========================================================================== */
+let assistantMaiOn = true;
+let assistantQuotesOn = true;
+let assistantBooted = false;
+let assistantWidgetMounted = false;
+let mergedQuotes = LITERARY_QUOTES;
+let mountedQuoteMode = null;
+let mountedQuoteHost = null;
+let featurePollTimer = null;
+
+function maiEnabled() { return assistantBooted ? assistantMaiOn : feature("assistant.mai"); }
+function quotesEnabled() { return assistantBooted ? assistantQuotesOn : feature("assistant.quotes"); }
+
+function assistantCtx() {
+  return { navigate, promptLogin };
+}
+
+function applyAssistantVisibility() {
+  if (!assistantBooted) return;
+  if (assistantMaiOn && !assistantWidgetMounted) {
+    mountAssistantWidget(assistantCtx());
+    assistantWidgetMounted = true;
+  } else if (!assistantMaiOn) {
+    if (assistantWidgetMounted) {
+      cleanupWidget();
+      AssistantView.cleanup();
+      assistantWidgetMounted = false;
+    }
+    if (parseCurrentRoute().page === "assistant") navigate("home");
+  }
+}
+
+function syncQuotePlacement(page, force = false) {
+  const root = document.getElementById("quote-bar-root");
+  const heroHost = document.getElementById("hero-quote-root");
+  const subtitle = document.getElementById("hero-subtitle");
+  if (!quotesEnabled()) {
+    cleanupQuoteBar();
+    cleanupHeroQuote();
+    mountedQuoteMode = null;
+    mountedQuoteHost = null;
+    root?.classList.add("hidden");
+    subtitle?.classList.remove("hidden");
+    return;
+  }
+  if (page === "home") {
+    cleanupQuoteBar();
+    root?.classList.add("hidden");
+    if (!heroHost) { cleanupHeroQuote(); mountedQuoteMode = null; mountedQuoteHost = null; return; }
+    subtitle?.classList.add("hidden");
+    if (force || mountedQuoteMode !== "hero" || mountedQuoteHost !== heroHost) {
+      mountHeroQuote(heroHost, { quotes: mergedQuotes });
+      mountedQuoteMode = "hero";
+      mountedQuoteHost = heroHost;
+    }
+    return;
+  }
+  cleanupHeroQuote();
+  if (!root) return;
+  root.classList.remove("hidden");
+  if (force || mountedQuoteMode !== "bar" || mountedQuoteHost !== root) {
+    mountQuoteBar(root, { quotes: mergedQuotes });
+    mountedQuoteMode = "bar";
+    mountedQuoteHost = root;
+  }
+}
+
+async function loadVerifiedQuotes() {
+  try {
+    const res = await fetch("https://api.safaqatkitabiya.com/catalog/quotes.json");
+    if (!res.ok) return;
+    const data = await res.json();
+    const verified = (Array.isArray(data?.quotes) ? data.quotes : [])
+      .filter((q) => q && q.verified === true && String(q.text || "").trim())
+      .map((q) => ({ text: String(q.text).trim(), author: String(q.author || "").trim() }));
+    if (!verified.length) return;
+    const seen = new Set(LITERARY_QUOTES.map((q) => q.text));
+    mergedQuotes = [...LITERARY_QUOTES, ...verified.filter((q) => !seen.has(q.text))];
+    syncQuotePlacement(parseCurrentRoute().page, true);
+  } catch (_) {}
+}
+
+async function pollAssistantFeatures() {
+  try {
+    const res = await fetch("https://api.safaqatkitabiya.com/features", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    const flags = data?.flags || {};
+    const nextMai = typeof flags["assistant.mai"] === "boolean" ? flags["assistant.mai"] : true;
+    const nextQuotes = typeof flags["assistant.quotes"] === "boolean" ? flags["assistant.quotes"] : true;
+    if (nextMai !== assistantMaiOn) {
+      assistantMaiOn = nextMai;
+      applyAssistantVisibility();
+      if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
+    }
+    if (nextQuotes !== assistantQuotesOn) {
+      assistantQuotesOn = nextQuotes;
+      syncQuotePlacement(parseCurrentRoute().page, true);
+    }
+  } catch (_) {}
+}
+
+function startAssistantSystems() {
+  assistantMaiOn = feature("assistant.mai");
+  assistantQuotesOn = feature("assistant.quotes");
+  assistantBooted = true;
+  applyAssistantVisibility();
+  syncQuotePlacement(parseCurrentRoute().page, true);
+  loadVerifiedQuotes();
+  pollAssistantFeatures();
+  if (featurePollTimer) clearInterval(featurePollTimer);
+  featurePollTimer = setInterval(pollAssistantFeatures, 20000);
+}
 
 /**
  * تحويل مسار داخلي إلى رابط نظيف قابل للفهرسة (?p=book&id=...)
@@ -348,6 +472,33 @@ function applySiteChrome() {
   syncHeaderAccountUI();
 }
 
+let lastDockRender = null;
+
+function renderDockWithAssistant(items, opts = {}) {
+  lastDockRender = { items, opts };
+  const withAssistant = maiEnabled()
+    ? [...items, {
+        id: "assistant",
+        label: `المساعدة مع ${getPersonaMeta(getSavedPersona()).name}`,
+        className: "dock-assistant-btn",
+        avatarHtml: `${buildAvatarHtml(getSavedPersona(), { size: "sm" })}<span class="dock-assistant-name">${getPersonaMeta(getSavedPersona()).name}</span>`,
+        noActive: true,
+        onClick: () => {
+          if (!assistantWidgetMounted) {
+            mountAssistantWidget(assistantCtx());
+            assistantWidgetMounted = true;
+          }
+          toggleAssistantWidget(assistantCtx());
+        }
+      }]
+    : items;
+  renderMorphingDock(withAssistant, opts);
+}
+
+window.addEventListener("safaqat:assistant-persona", () => {
+  if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
+});
+
 function restoreMainDock() {
   const items = [
     { id: "home", icon: "home", label: "الرئيسية", visible: true },
@@ -361,11 +512,11 @@ function restoreMainDock() {
     .slice(0, 6)
     .map((i) => ({ ...i, onClick: () => navigate(i.id) }));
 
-  renderMorphingDock(items, { activeId: currentRouteKey, mode: "main" });
+  renderDockWithAssistant(items, { activeId: currentRouteKey, mode: "main" });
 }
 
 function setContextualDock(items) {
-  renderMorphingDock(items, { mode: "contextual" });
+  renderDockWithAssistant(items, { mode: "contextual" });
 }
 
 function syncHeaderAccountUI() {
@@ -612,6 +763,7 @@ async function renderRoute() {
   const myToken = ++routeRenderSeq;
   AccountHub.cleanup();
   SubscriptionsView.cleanup();
+  AssistantView.cleanup();
 
   const { page, id, params } = parseCurrentRoute();
   const ctx = {
@@ -683,11 +835,20 @@ async function renderRoute() {
       { id: "subs", icon: "crown", label: "الاشتراكات", onClick: () => navigate("subscriptions") }
     ]);
     await AccountHub.render(els.storeView, { ...ctx, initialTab: id || params.get("tab") || null });
+  } else if (page === "assistant" && maiEnabled()) {
+    currentRouteKey = "home";
+    setContextualDock([
+      { id: "back", icon: "arrow-right", label: "رجوع", onClick: () => navigate("home") },
+      { id: "catalog", icon: "book-open", label: "المكتبة", onClick: () => navigate("catalog") },
+      { id: "account", icon: "user-round", label: "حسابك", showText: true, onClick: () => navigate("account") }
+    ]);
+    await AssistantView.render(els.storeView, ctx);
   } else {
     currentRouteKey = "home";
     restoreMainDock();
     await HomeView.render(els.storeView, ctx);
   }
+  syncQuotePlacement(page === "assistant" && !maiEnabled() ? "home" : page);
 
   if (myToken !== routeRenderSeq) return;
   syncHeaderAccountUI();
@@ -781,6 +942,7 @@ async function bootstrap() {
 
   applySiteChrome();
   await renderRoute();
+  startAssistantSystems();
 
   onAuthStateChanged(auth, async (user) => {
     const nextUid = user?.uid || null;

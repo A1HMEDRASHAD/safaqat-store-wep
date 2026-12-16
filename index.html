@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="./css/variables.css" />
   <link rel="stylesheet" href="./css/layout.css" />
   <link rel="stylesheet" href="./css/components.css" />
+  <link rel="stylesheet" href="./css/assistant-and-quote.css" />
   <!-- إصدار مثبت: 0.563.0 يدعم الأسماء القديمة المستخدمة (check-circle-2 وغيرها) كأسماء بديلة، فلا تنكسر الأيقونات صامتاً مع إصدار جديد -->
   <script src="https://unpkg.com/lucide@0.563.0/dist/umd/lucide.min.js"></script>
 </head>
@@ -128,6 +129,9 @@
         </div>
       </div>
     </header>
+
+    <!-- شريط الاقتباس النحيف تحت البنر (بقية الصفحات؛ الرئيسية اقتباسها داخل الهيرو) -->
+    <div id="quote-bar-root" class="hidden"></div>
 
     <!-- بطاقة اقتراح تثبيت الموقع كتطبيق ويب PWA -->
     <div id="pwa-nudge-wrap" class="nudge-wrap hidden">
@@ -319,7 +323,5 @@
   <div id="print-invoice-area" class="print-only"></div>
 
   <script type="module" src="./js/app.js"></script>
-  <script>window.SAFAQAT_ASSISTANT={mode:"store"}</script>
-  <script src="./js/assistant.js?v=20261216a" defer></script>
 </body>
 </html>

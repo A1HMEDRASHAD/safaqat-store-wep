@@ -1,0 +1,1022 @@
+/* ============================================================================
+ * css/assistant-and-quote.css
+ * مكوّن شريط الاقتباس تحت البنر + المساعدة «مي» وبديلها «راوي الشاب»
+ * عربي RTL • زجاجي منحني أحمر وأبيض • أيقونات Lucide فقط • بدون إيموجي
+ * ========================================================================== */
+
+/* ============================================================================
+ * 1. شريط الاقتباس الأدبي النحيف أسفل البنر مباشرة (غير متراكب ولا مزاحم)
+ * ========================================================================== */
+.quote-ribbon-host {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border-bottom: 1px solid rgba(198, 40, 40, 0.10);
+  box-shadow: 0 4px 16px rgba(45, 16, 16, 0.035);
+}
+
+.quote-ribbon-inner {
+  max-width: var(--container-max, 1180px);
+  margin: 0 auto;
+  padding: 7px 20px;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.quote-ribbon-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--brand-soft, rgba(198, 40, 40, 0.10));
+  color: var(--brand-600, #A51D24);
+  flex-shrink: 0;
+}
+
+.quote-ribbon-icon i,
+.quote-ribbon-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.quote-ribbon-content {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+  transition: opacity 0.34s var(--spring, cubic-bezier(0.22, 1, 0.36, 1)),
+              transform 0.34s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.quote-ribbon-content.is-fading {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.quote-ribbon-text {
+  font-size: 0.83rem;
+  font-weight: 500;
+  color: var(--ink-800, #2C2222);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.quote-ribbon-author {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--brand-600, #A51D24);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.quote-ribbon-author::before {
+  content: "— ";
+  opacity: 0.7;
+}
+
+.quote-ribbon-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.quote-ribbon-pause-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-500, #C62828);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.quote-ribbon-host.is-paused .quote-ribbon-pause-dot {
+  opacity: 0.75;
+}
+
+.quote-ribbon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #8B7E7E);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.quote-ribbon-btn:hover,
+.quote-ribbon-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--brand-border, rgba(198, 40, 40, 0.22));
+  color: var(--brand-600, #A51D24);
+}
+
+.quote-ribbon-btn:active {
+  transform: scale(0.9);
+}
+
+.quote-ribbon-btn i,
+.quote-ribbon-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ============================================================================
+ * 2. الأفاتار الحي المرسوم بالكامل بـ SVG («مي» و«راوي الشاب») وحالاته البصرية
+ * ========================================================================== */
+.sa-avatar-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.sa-avatar-frame.size-sm { width: 46px; height: 46px; }
+.sa-avatar-frame.size-md { width: 62px; height: 62px; }
+.sa-avatar-frame.size-lg { width: 128px; height: 128px; }
+
+.sa-avatar-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+/* حلقة الهالة النابضة حسب الحالة */
+.sa-avatar-svg .av-halo {
+  transform-origin: 70px 70px;
+  opacity: 0.45;
+  transition: opacity 0.3s ease;
+  animation: avHaloBreath 4.2s ease-in-out infinite alternate;
+}
+
+/* التنفس الخفيف للجذع والكتفين */
+.sa-avatar-svg .av-breathe {
+  transform-origin: 70px 118px;
+  animation: avBreathe 4.6s ease-in-out infinite alternate;
+}
+
+/* حركة الرأس والشعر/الحجاب الهادئة */
+.sa-avatar-svg .av-head {
+  transform-origin: 70px 84px;
+  animation: avHeadSway 6.2s ease-in-out infinite alternate;
+  transition: transform 0.35s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.sa-avatar-svg .av-sway-accent {
+  transform-origin: 70px 44px;
+  animation: avAccentSway 5.4s ease-in-out infinite alternate;
+}
+
+/* رمش طبيعي متقطع غير مزعج */
+.sa-avatar-svg .av-blink {
+  transform-origin: 70px 64px;
+  animation: avNaturalBlink 5.6s ease-in-out infinite;
+}
+
+/* لمعان هادئ على عدسات النظّارة */
+.sa-avatar-svg .av-lens-glint {
+  opacity: 0.45;
+  animation: avLensGlint 7s ease-in-out infinite;
+}
+
+/* الكتاب الصغير */
+.sa-avatar-svg .av-book {
+  transform-origin: 42px 112px;
+  animation: avBookFloat 4.8s ease-in-out infinite alternate;
+}
+
+/* يد التلويح الترحيبي (تظهر وتلوّح عند الترحيب أو التمرير) */
+.sa-avatar-svg .av-wave-hand {
+  transform-origin: 104px 104px;
+  opacity: 0;
+  transform: translate(0, 8px) rotate(12deg);
+  transition: opacity 0.28s ease, transform 0.35s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* تعبيرات الفم حسب الحالة */
+.sa-avatar-svg .av-mouth-calm  { opacity: 1; transition: opacity 0.2s ease; }
+.sa-avatar-svg .av-mouth-smile { opacity: 0; transition: opacity 0.2s ease; }
+.sa-avatar-svg .av-mouth-think { opacity: 0; transition: opacity 0.2s ease; }
+
+/* مؤشرات التفكير والكتابة المدمجة في الـ SVG */
+.sa-avatar-svg .av-think-dots,
+.sa-avatar-svg .av-type-sparks {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+/* --- حالة الترحيب (welcome) أو التمرير على الفقاعة --- */
+.sa-avatar-frame[data-state="welcome"] .av-mouth-calm,
+.sa-launcher-btn:hover .av-mouth-calm {
+  opacity: 0;
+}
+
+.sa-avatar-frame[data-state="welcome"] .av-mouth-smile,
+.sa-launcher-btn:hover .av-mouth-smile {
+  opacity: 1;
+}
+
+.sa-avatar-frame[data-state="welcome"] .av-wave-hand,
+.sa-launcher-btn:hover .av-wave-hand {
+  opacity: 1;
+  animation: avWelcomeWave 0.9s ease-in-out 2;
+}
+
+.sa-avatar-frame[data-state="welcome"] .av-halo {
+  opacity: 0.85;
+}
+
+/* --- حالة التفكير (thinking) --- */
+.sa-avatar-frame[data-state="thinking"] .av-head {
+  animation: avHeadThink 2.2s ease-in-out infinite alternate;
+}
+
+.sa-avatar-frame[data-state="thinking"] .av-eyes-pupils {
+  transform: translate(1.8px, -1.6px);
+  transition: transform 0.3s ease;
+}
+
+.sa-avatar-frame[data-state="thinking"] .av-mouth-calm  { opacity: 0; }
+.sa-avatar-frame[data-state="thinking"] .av-mouth-think { opacity: 1; }
+
+.sa-avatar-frame[data-state="thinking"] .av-think-dots {
+  opacity: 1;
+}
+
+.sa-avatar-frame[data-state="thinking"] .av-think-dot-1 { animation: avDotPulse 1.2s ease-in-out infinite 0s; }
+.sa-avatar-frame[data-state="thinking"] .av-think-dot-2 { animation: avDotPulse 1.2s ease-in-out infinite 0.2s; }
+.sa-avatar-frame[data-state="thinking"] .av-think-dot-3 { animation: avDotPulse 1.2s ease-in-out infinite 0.4s; }
+
+/* --- حالة الكتابة (typing) --- */
+.sa-avatar-frame[data-state="typing"] .av-head {
+  animation: avHeadType 1.15s ease-in-out infinite alternate;
+}
+
+.sa-avatar-frame[data-state="typing"] .av-eyes-pupils {
+  transform: translate(0, 1.4px);
+  transition: transform 0.25s ease;
+}
+
+.sa-avatar-frame[data-state="typing"] .av-book {
+  animation: avBookType 0.8s ease-in-out infinite alternate;
+}
+
+.sa-avatar-frame[data-state="typing"] .av-type-sparks {
+  opacity: 1;
+  animation: avSparkPulse 1.1s ease-in-out infinite alternate;
+}
+
+/* حركات SVG الأساسية */
+@keyframes avHaloBreath {
+  0%   { transform: scale(0.97); opacity: 0.36; }
+  100% { transform: scale(1.03); opacity: 0.68; }
+}
+
+@keyframes avBreathe {
+  0%   { transform: translateY(0px) scaleY(1); }
+  100% { transform: translateY(-1.4px) scaleY(1.015); }
+}
+
+@keyframes avHeadSway {
+  0%   { transform: rotate(-1.6deg) translateY(0px); }
+  100% { transform: rotate(1.6deg) translateY(-1px); }
+}
+
+@keyframes avAccentSway {
+  0%   { transform: rotate(-1deg); }
+  100% { transform: rotate(1.2deg); }
+}
+
+@keyframes avNaturalBlink {
+  0%, 44%, 48%, 94%, 100% { transform: scaleY(1); }
+  46%, 96%                { transform: scaleY(0.08); }
+}
+
+@keyframes avLensGlint {
+  0%, 72%, 100% { opacity: 0.35; }
+  84%           { opacity: 0.78; }
+}
+
+@keyframes avBookFloat {
+  0%   { transform: translateY(0px) rotate(-2deg); }
+  100% { transform: translateY(-1.8px) rotate(1deg); }
+}
+
+@keyframes avWelcomeWave {
+  0%   { transform: translate(0, 0) rotate(0deg); }
+  25%  { transform: translate(0, -1px) rotate(-14deg); }
+  55%  { transform: translate(0, -1px) rotate(12deg); }
+  80%  { transform: translate(0, -1px) rotate(-10deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+@keyframes avHeadThink {
+  0%   { transform: rotate(3.5deg) translateY(-1px); }
+  100% { transform: rotate(6deg) translateY(-2px); }
+}
+
+@keyframes avHeadType {
+  0%   { transform: rotate(-1deg) translateY(0.5px); }
+  100% { transform: rotate(1deg) translateY(2px); }
+}
+
+@keyframes avBookType {
+  0%   { transform: translateY(0px) rotate(-2deg); }
+  100% { transform: translateY(-2.5px) rotate(2deg); }
+}
+
+@keyframes avDotPulse {
+  0%, 100% { opacity: 0.35; transform: translateY(0px); }
+  50%      { opacity: 1; transform: translateY(-2.5px); }
+}
+
+@keyframes avSparkPulse {
+  0%   { opacity: 0.45; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1.08); }
+}
+
+/* ============================================================================
+ * 3. فقاعة المساعدة العائمة ونافذة المحادثة الزجاجية المنحنية
+ * ========================================================================== */
+.sa-widget-root {
+  position: fixed;
+  left: 22px;
+  bottom: calc(24px + var(--safe-bottom, 0px));
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.sa-widget-root > * {
+  pointer-events: auto;
+}
+
+/* زر الفقاعة العائمة */
+.sa-launcher-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 16px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1.5px solid var(--brand-border, rgba(198, 40, 40, 0.24));
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow:
+    0 14px 36px rgba(45, 16, 16, 0.16),
+    0 4px 14px var(--brand-soft, rgba(198, 40, 40, 0.12)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  color: var(--ink-900, #1C1616);
+  cursor: pointer;
+  transition: transform 0.25s var(--spring, cubic-bezier(0.22, 1, 0.36, 1)),
+              box-shadow 0.25s var(--spring, cubic-bezier(0.22, 1, 0.36, 1)),
+              border-color 0.2s ease;
+}
+
+.sa-launcher-btn:hover {
+  transform: translateY(-3px);
+  border-color: var(--brand-500, #C62828);
+  box-shadow:
+    0 20px 44px rgba(45, 16, 16, 0.20),
+    0 6px 20px var(--brand-glow, rgba(198, 40, 40, 0.26));
+}
+
+.sa-launcher-btn:active {
+  transform: scale(0.95);
+}
+
+.sa-launcher-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: right;
+  line-height: 1.25;
+}
+
+.sa-launcher-text strong {
+  font-family: var(--font-display, 'Tajawal', sans-serif);
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ink-900, #1C1616);
+}
+
+.sa-launcher-text small {
+  font-size: 0.72rem;
+  color: var(--brand-600, #A51D24);
+  font-weight: 600;
+}
+
+.sa-launcher-status-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--success-bright, #16A34A);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.35);
+}
+
+/* نافذة المحادثة العائمة */
+.sa-panel {
+  width: min(392px, calc(100vw - 28px));
+  max-height: min(600px, calc(100vh - 130px));
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.93);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid var(--brand-border, rgba(198, 40, 40, 0.22));
+  box-shadow:
+    0 26px 64px rgba(38, 14, 14, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform-origin: bottom left;
+  animation: saPanelRise 0.28s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+@keyframes saPanelRise {
+  from { opacity: 0; transform: translateY(14px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.sa-panel-header {
+  padding: 14px 16px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(254, 242, 242, 0.88));
+  border-bottom: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sa-panel-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sa-persona-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sa-persona-meta h3 {
+  font-size: 1rem;
+  line-height: 1.25;
+  color: var(--ink-900, #1C1616);
+}
+
+.sa-state-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--brand-600, #A51D24);
+}
+
+.sa-state-caption i,
+.sa-state-caption svg {
+  width: 12px;
+  height: 12px;
+}
+
+.sa-panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* مفتاح التبديل الواضح بين «مي» و«راوي الشاب» */
+.sa-persona-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill, 999px);
+  background: rgba(34, 24, 24, 0.055);
+  border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
+}
+
+.sa-persona-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill, 999px);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #5D5151);
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sa-persona-opt i,
+.sa-persona-opt svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sa-persona-opt.active {
+  background: linear-gradient(135deg, var(--brand-500, #C62828), var(--brand-600, #A51D24));
+  color: #fff;
+  box-shadow: 0 5px 14px var(--brand-glow, rgba(198, 40, 40, 0.28));
+}
+
+/* منطقة المحادثة والرسائل */
+.sa-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  background: rgba(250, 247, 245, 0.56);
+}
+
+.sa-msg-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 88%;
+}
+
+.sa-msg-row.assistant {
+  align-self: flex-start;
+}
+
+.sa-msg-row.user {
+  align-self: flex-end;
+}
+
+.sa-bubble {
+  padding: 10px 14px;
+  border-radius: 18px;
+  font-size: 0.87rem;
+  line-height: 1.72;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+.sa-msg-row.assistant .sa-bubble {
+  background: #fff;
+  color: var(--ink-900, #1C1616);
+  border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
+  border-top-right-radius: 6px;
+  box-shadow: 0 4px 14px rgba(45, 16, 16, 0.045);
+}
+
+.sa-msg-row.user .sa-bubble {
+  background: linear-gradient(135deg, var(--brand-500, #C62828), var(--brand-600, #A51D24));
+  color: #fff;
+  border-top-left-radius: 6px;
+  box-shadow: 0 6px 16px var(--brand-glow, rgba(198, 40, 40, 0.24));
+}
+
+.sa-msg-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sa-msg-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--brand-border, rgba(198, 40, 40, 0.24));
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--brand-600, #A51D24);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.sa-msg-link-chip:hover {
+  background: var(--brand-500, #C62828);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.sa-msg-link-chip i,
+.sa-msg-link-chip svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* مؤشر التفكير / الكتابة داخل المحادثة */
+.sa-typing-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 18px;
+  border-top-right-radius: 6px;
+  background: #fff;
+  border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
+  color: var(--text-secondary, #5D5151);
+  font-size: 0.8rem;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.sa-typing-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.sa-typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-500, #C62828);
+  animation: saTypingBounce 1.1s ease-in-out infinite;
+}
+
+.sa-typing-dots span:nth-child(2) { animation-delay: 0.16s; }
+.sa-typing-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes saTypingBounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+  40%           { transform: translateY(-4px); opacity: 1; }
+}
+
+/* شريط الاقتراحات السريعة وإدخال الرسالة */
+.sa-quick-chips {
+  padding: 8px 14px 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: rgba(255, 255, 255, 0.86);
+  border-top: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
+}
+
+.sa-quick-chips::-webkit-scrollbar { display: none; }
+
+.sa-quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.09));
+  background: var(--bg-paper, #FAF7F5);
+  color: var(--ink-800, #2C2222);
+  font-size: 0.77rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.sa-quick-chip:hover {
+  background: var(--brand-soft, rgba(198, 40, 40, 0.10));
+  border-color: var(--brand-border, rgba(198, 40, 40, 0.24));
+  color: var(--brand-600, #A51D24);
+}
+
+.sa-quick-chip i,
+.sa-quick-chip svg {
+  width: 13px;
+  height: 13px;
+  color: var(--brand-500, #C62828);
+}
+
+.sa-input-form {
+  padding: 10px 14px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+}
+
+.sa-input-field {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.10));
+  background: var(--bg-paper, #FAF7F5);
+  color: var(--ink-900, #1C1616);
+  font-size: 0.88rem;
+}
+
+.sa-input-field:focus {
+  outline: none;
+  border-color: var(--brand-500, #C62828);
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--brand-soft, rgba(198, 40, 40, 0.10));
+}
+
+.sa-send-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, var(--brand-500, #C62828), var(--brand-600, #A51D24));
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px var(--brand-glow, rgba(198, 40, 40, 0.26));
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.sa-send-btn:hover:not(:disabled) { transform: scale(1.06); }
+.sa-send-btn:active:not(:disabled) { transform: scale(0.92); }
+.sa-send-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.sa-send-btn i,
+.sa-send-btn svg { width: 17px; height: 17px; }
+
+/* ============================================================================
+ * 4. نسخة الصفحة الكاملة للمساعدة (Desktop Split + Mobile Stacked)
+ * ========================================================================== */
+.sa-page-grid {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.sa-page-sidebar {
+  padding: 24px 20px;
+  border-radius: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.90), rgba(254, 242, 242, 0.84));
+}
+
+.sa-page-bio {
+  font-size: 0.86rem;
+  color: var(--text-secondary, #5D5151);
+  line-height: 1.72;
+}
+
+.sa-page-capabilities {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: right;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
+}
+
+.sa-cap-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-800, #2C2222);
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.07));
+}
+
+.sa-cap-item i,
+.sa-cap-item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--brand-500, #C62828);
+  flex-shrink: 0;
+}
+
+.sa-page-chat-card {
+  border-radius: 28px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 540px;
+  max-height: 74vh;
+}
+
+.sa-page-chat-bar {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
+  background: rgba(255, 255, 255, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ============================================================================
+ * 5. التجاوب مع الشاشات الصغيرة واحترام prefers-reduced-motion
+ * ========================================================================== */
+@media (max-width: 860px) {
+  .sa-page-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sa-page-sidebar {
+    padding: 18px 16px;
+  }
+
+  .sa-avatar-frame.size-lg {
+    width: 96px;
+    height: 96px;
+  }
+
+  .sa-page-chat-card {
+    min-height: 440px;
+    max-height: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .quote-ribbon-inner {
+    padding: 6px 12px;
+    gap: 8px;
+    justify-content: space-between;
+  }
+
+  .quote-ribbon-content {
+    text-align: right;
+    justify-content: flex-start;
+  }
+
+  .quote-ribbon-text {
+    font-size: 0.78rem;
+  }
+
+  .quote-ribbon-author {
+    font-size: 0.72rem;
+  }
+
+  /* إبعاد الفقاعة العائمة عن الشريط السفلي .store-dock بمساحة مريحة وآمنة */
+  .sa-widget-root {
+    left: 14px;
+    bottom: calc(82px + var(--safe-bottom, 0px));
+  }
+
+  .sa-launcher-btn {
+    padding: 5px;
+    border-radius: 50%;
+  }
+
+  .sa-launcher-text {
+    display: none;
+  }
+
+  .sa-panel {
+    width: calc(100vw - 24px);
+    max-height: min(68vh, 520px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-avatar-svg .av-halo,
+  .sa-avatar-svg .av-breathe,
+  .sa-avatar-svg .av-head,
+  .sa-avatar-svg .av-sway-accent,
+  .sa-avatar-svg .av-blink,
+  .sa-avatar-svg .av-lens-glint,
+  .sa-avatar-svg .av-book,
+  .sa-avatar-svg .av-wave-hand,
+  .sa-avatar-svg .av-think-dot-1,
+  .sa-avatar-svg .av-think-dot-2,
+  .sa-avatar-svg .av-think-dot-3,
+  .sa-avatar-svg .av-type-sparks,
+  .sa-typing-dots span {
+    animation: none !important;
+  }
+
+  .quote-ribbon-content {
+    transform: none !important;
+    transition: opacity 0.15s ease !important;
+  }
+}
+
+/* ============================================================================
+ * 3. اقتباس هيرو الرئيسية (تعديل أحمد): مكان الوصف المخفي، شفاف تماماً
+ *    بلا زجاج/بطاقة، بنفس خط وحجم الوصف، بعلامتي اقتباس جانبيتين.
+ *    العنوان أصغر في سطر واحد. الشريط النحيف يبقى لبقية الصفحات فقط.
+ * ========================================================================== */
+.hero-title-one-line {
+  font-size: clamp(0.98rem, 4.4vw, 1.45rem);
+  white-space: nowrap;
+}
+.hero-quote-host {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  margin: 0 0 18px;
+  max-width: 540px;
+}
+.hero-quote-content {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--text-muted, #8B7E7E);
+  transition: opacity 0.34s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.hero-quote-content.is-fading { opacity: 0; }
+.hero-quote-mark {
+  flex-shrink: 0;
+  font-size: 1.15em;
+  line-height: 1;
+  color: var(--brand-500, #C62828);
+  opacity: 0.75;
+  user-select: none;
+}
+.hero-quote-text { margin: 0; font-size: inherit; }
+.hero-quote-author {
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--brand-600, #A51D24);
+}
+.hero-quote-author::before { content: "— "; opacity: 0.7; }
+
+/* ============================================================================
+ * 4. المساعدة داخل الشريط السفلي العائم (المورفينغ دوك) — لا فقاعة منفصلة.
+ *    زر أفاتار مي/راوي داخل الدوك يفتح نفس نافذة Gemini فوق الدوك.
+ * ========================================================================== */
+.dock-icon-btn.dock-assistant-btn {
+  min-width: 46px;
+  padding: 0 7px;
+  gap: 5px;
+}
+.dock-assistant-btn .sa-avatar-frame.size-sm {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+.dock-assistant-btn .dock-assistant-name {
+  font-weight: 800;
+  color: var(--brand-600, #A51D24);
+}
+.dock-assistant-btn::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--success-bright, #16A34A);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.35);
+}
+.sa-widget-root {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(86px + var(--safe-bottom, 0px));
+  align-items: center;
+}
+@media (max-width: 560px) {
+  .dock-assistant-btn .dock-assistant-name { display: none; }
+  .dock-icon-btn.dock-assistant-btn { min-width: 44px; padding: 0 5px; }
+}
+.dock-assistant-btn .sa-avatar-svg { width: 100%; height: 100%; }
+.dock-assistant-btn:hover .av-mouth-calm { opacity: 0; }
+.dock-assistant-btn:hover .av-mouth-smile { opacity: 1; }
+.dock-assistant-btn:hover .av-wave-hand { opacity: 1; animation: avWelcomeWave 0.9s ease-in-out 2; }
