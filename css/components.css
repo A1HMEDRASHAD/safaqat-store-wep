@@ -1849,13 +1849,13 @@ body.glass-v2 .book-cover-link { border-radius: calc(var(--radius-cover) - 4px);
 
 /* باكجات الكتب العشوائية الدورية: مروحة أغلفة ثلاثية كبطاقة تطبيق صاد */
 .book-bundle { display:flex; gap:18px; align-items:center; padding:18px; overflow:hidden; }
-.book-bundle-fan { position:relative; flex:0 0 auto; width:min(300px,100%); padding-bottom:34px; text-align:center; }
-.book-bundle-cover { display:inline-block; width:min(96px,27vw); aspect-ratio:2/3; margin-inline:-10px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md,0 14px 30px rgba(0,0,0,.18)); vertical-align:bottom; }
+.book-bundle-fan { position:relative; isolation:isolate; flex:0 0 auto; width:min(300px,100%); padding-bottom:44px; text-align:center; }
+.book-bundle-cover { position:relative; z-index:1; display:inline-block; width:min(96px,27vw); aspect-ratio:2/3; margin-inline:-10px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md,0 14px 30px rgba(0,0,0,.18)); vertical-align:bottom; }
 .book-bundle-cover:nth-child(1) { transform:rotate(9deg) translateY(10px); }
 .book-bundle-cover:nth-child(2) { transform:translateY(-6px) scale(1.06); position:relative; z-index:2; }
 .book-bundle-cover:nth-child(3) { transform:rotate(-9deg) translateY(10px); }
 .book-bundle-cover img { width:100%; height:100%; object-fit:cover; display:block; }
-.book-bundle-emblem { position:absolute; inset-inline:0; bottom:0; margin-inline:auto; width:fit-content; max-width:100%; display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.92); border:1px solid var(--glass-border,rgba(0,0,0,.06)); border-radius:999px; padding:7px 16px 7px 8px; box-shadow:var(--shadow-sm,0 8px 20px rgba(0,0,0,.12)); }
+.book-bundle-emblem { position:absolute; z-index:10; inset-inline:0; bottom:0; margin-inline:auto; width:fit-content; max-width:100%; display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.92); border:1px solid var(--glass-border,rgba(0,0,0,.06)); border-radius:999px; padding:7px 16px 7px 8px; box-shadow:var(--shadow-sm,0 8px 20px rgba(0,0,0,.12)); }
 .book-bundle-emblem-icon { width:40px; height:40px; border-radius:14px; background:linear-gradient(135deg,var(--brand-500),var(--brand-600)); color:#fff; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
 .book-bundle-emblem-text { text-align:start; }
 .book-bundle-emblem-text strong { display:block; font-size:.94rem; line-height:1.25; }

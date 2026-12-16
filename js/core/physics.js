@@ -36,7 +36,7 @@ export function initPhysics() {
     if (reduced.matches || document.hidden) return;
     vx = (vx + (tx - cx) * .055) * .80; vy = (vy + (ty - cy) * .055) * .80;
     cx += vx; cy += vy;
-    const t = now - t0, scale = innerWidth < 1024 ? .55 : 1;
+    const t = now - t0, scale = (innerWidth < 1024 ? .55 : 1) * (navigator.connection?.saveData ? .35 : 1) * ((navigator.hardwareConcurrency||8) <= 4 ? .6 : 1);
     for (const b of bodies) {
       if (!b.el.isConnected) continue;
       const r = b.el.getBoundingClientRect();
@@ -63,20 +63,14 @@ export function initPhysics() {
     tx = clamp(e.gamma / 32, -1, 1);
     ty = clamp((e.beta - 42) / 36, -1, 1);
   };
-  if ("DeviceOrientationEvent" in window) {
+  /* إمالة تلقائية ذكية بلا زر: مباشرة حيث لا إذن، وأول لمسة/نقرة حيث يشترط النظام إذناً */
+  if ("DeviceOrientationEvent" in window && !reduced.matches) {
     if (typeof DeviceOrientationEvent.requestPermission === "function") {
-      const btn = document.getElementById("btn-tilt-toggle");
-      if (btn) {
-        btn.classList.remove("hidden");
-        btn.addEventListener("click", async () => {
-          try {
-            if (await DeviceOrientationEvent.requestPermission() === "granted") {
-              addEventListener("deviceorientation", onOrient, { passive: true });
-              btn.classList.add("active"); btn.setAttribute("aria-pressed", "true");
-            }
-          } catch (_) {}
-        });
-      }
+      const ask = async () => {
+        removeEventListener("pointerdown", ask, true);
+        try { if (await DeviceOrientationEvent.requestPermission() === "granted") addEventListener("deviceorientation", onOrient, { passive: true }); } catch (_) {}
+      };
+      addEventListener("pointerdown", ask, { capture: true, once: true, passive: true });
     } else {
       addEventListener("deviceorientation", onOrient, { passive: true });
     }
