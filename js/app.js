@@ -456,7 +456,7 @@ function applySiteChrome() {
   // الشعار: يُحمَّل مسبقاً في index.html بأبعاد ثابتة، وأي شعار مخصص من
   // الإعدادات لا يحل محله إلا بعد اكتمال تحميله خارج الشاشة — بلا فراغ
   // وبلا وميض وبلا قفز تخطيط مهما تأخرت الإعدادات أو الشبكة.
-  const logoSrc = safeUrl(b.logoUrl) || "./assets/logo.png";
+  const logoSrc = safeUrl(b.logoUrl);
   els.bannerLogoImg.alt = siteName;
   els.bannerLogoFallback.textContent = siteName;
   if (!els.bannerLogoImg.dataset.logoBound) {
@@ -476,7 +476,7 @@ function applySiteChrome() {
       els.bannerLogoImg.dataset.logoReady = "1";
     }
   }
-  if (els.bannerLogoImg.getAttribute("src") !== logoSrc && els.bannerLogoImg.dataset.logoPending !== logoSrc) {
+  if (!logoSrc) { els.bannerLogoImg.classList.add("hidden"); els.bannerLogoFallback.classList.remove("hidden"); } else if (els.bannerLogoImg.getAttribute("src") !== logoSrc && els.bannerLogoImg.dataset.logoPending !== logoSrc) {
     els.bannerLogoImg.dataset.logoPending = logoSrc;
     const preload = new Image();
     preload.fetchPriority = "high";
@@ -535,6 +535,7 @@ function applySiteChrome() {
 
   // رابط التعاقدات في التذييل يظهر فقط عند تفعيل مفتاحها من الكنترول
   document.getElementById("footer-contracts-link")?.classList.toggle("hidden", !feature("contracts.tab"));
+  document.getElementById("footer-app-link")?.classList.toggle("hidden", !feature("app.landing"));
 
   // أيقونات التواصل الاجتماعي الأصلية (بما فيها TikTok وX بدقة SVG)
   const socials = Object.entries(s.socialLinks || {}).filter(([, url]) => Boolean(safeUrl(url)));
@@ -621,10 +622,13 @@ function syncHeaderAccountUI() {
   }
   prevCartCount = count;
 
-  if (Store.user?.photoURL) {
-    els.headerUserAvatar.src = safeUrl(Store.user.photoURL);
-    els.headerUserAvatar.classList.remove("hidden");
-    els.headerUserIcon.classList.add("hidden");
+  const googlePhoto = safeUrl(Store.user?.photoURL || Store.user?.providerData?.find((p) => p?.photoURL)?.photoURL || Store.userProfile?.photoURL || "");
+  if (googlePhoto) {
+    els.headerUserAvatar.referrerPolicy = "no-referrer";
+    els.headerUserAvatar.onload = () => { els.headerUserAvatar.classList.remove("hidden"); els.headerUserIcon.classList.add("hidden"); };
+    els.headerUserAvatar.onerror = () => { els.headerUserAvatar.classList.add("hidden"); els.headerUserIcon.classList.remove("hidden"); };
+    if (els.headerUserAvatar.getAttribute("src") !== googlePhoto) els.headerUserAvatar.src = googlePhoto;
+    else if (els.headerUserAvatar.complete && els.headerUserAvatar.naturalWidth > 0) els.headerUserAvatar.onload();
   } else {
     els.headerUserAvatar.classList.add("hidden");
     els.headerUserIcon.classList.remove("hidden");

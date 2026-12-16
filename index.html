@@ -14,13 +14,12 @@
   <link id="seo-canonical" rel="canonical" href="https://safaqatkitabiya.com/" />
   <!-- الشعار أول ما يُحمَّل: preload بأولوية عالية قبل الخطوط والتنسيقات،
        حتى لا يظهر متأخراً ولا يقفز التخطيط عند وصوله -->
-  <link rel="preload" as="image" href="./assets/logo.png" fetchpriority="high" />
   <link rel="preconnect" href="https://api.safaqatkitabiya.com" crossorigin />
 
   <!-- تطبيق الويب PWA والأيقونة المفضلة -->
   <link rel="manifest" href="./manifest.json" />
-  <link id="dynamic-favicon" rel="icon" type="image/png" href="./assets/icon-192.png" />
-  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <link id="dynamic-favicon" rel="icon" type="image/png" href="https://app.safaqatkitabiya.com/assets/icon.svg" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="https://app.safaqatkitabiya.com/assets/icon.svg" />
 
   <!-- وسوم المتجر والمنتجات (تتعرّف عليها منصات جوجل ويوتيوب وواتساب) -->
   <meta property="og:type" content="website" />
@@ -28,14 +27,14 @@
   <meta property="og:title" content="دار صفقات كتابية للنشر والتوزيع" />
   <meta property="og:description" content="كتابك الورقي لحد باب بيتك، والرقمي في تطبيق ص." />
   <meta property="og:url" content="https://safaqatkitabiya.com/" />
-  <meta property="og:image" content="https://safaqatkitabiya.com/assets/icon-512.png" />
+  <meta property="og:image" content="https://app.safaqatkitabiya.com/assets/icon.svg" />
   <meta property="og:locale" content="ar_AR" />
   <meta property="product:price:amount" content="" />
   <meta property="product:price:currency" content="SAR" />
   <meta property="product:availability" content="in stock" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="دار صفقات كتابية للنشر والتوزيع" />
-  <meta name="twitter:image" content="https://safaqatkitabiya.com/assets/icon-512.png" />
+  <meta name="twitter:image" content="https://app.safaqatkitabiya.com/assets/icon.svg" />
 
   <!-- البيانات المنظمة للمتجر والمنتجات (تتحدّث لحظياً لكل كتاب ومؤلف) -->
   <script id="seo-jsonld" type="application/ld+json">
@@ -100,8 +99,7 @@
         <a href="./" id="banner-logo-link" class="banner-logo-link" aria-label="الرئيسية">
           <img
             id="banner-logo-img"
-            class="banner-logo-img"
-            src="./assets/logo.png"
+            class="banner-logo-img hidden"
             alt="دار صفقات كتابية للنشر والتوزيع"
             width="470"
             height="108"
@@ -109,7 +107,7 @@
             loading="eager"
             decoding="async"
           />
-          <span id="banner-logo-fallback" class="banner-logo-fallback hidden">صفقات كتابية</span>
+          <span id="banner-logo-fallback" class="banner-logo-fallback">صفقات كتابية</span>
         </a>
 
         <div class="banner-actions">
@@ -130,7 +128,7 @@
             aria-label="حسابك والإعدادات والسلة"
             title="حسابك والسلة"
           >
-            <img id="header-user-avatar" class="banner-user-avatar hidden" alt="حسابك" />
+            <img id="header-user-avatar" class="banner-user-avatar hidden" alt="حسابك" referrerpolicy="no-referrer" />
             <i id="header-user-icon" data-lucide="user-round"></i>
             <span id="header-vip-ring" class="vip-ring hidden" aria-hidden="true"></span>
             <span id="header-cart-badge" class="badge-dot hidden">0</span>
@@ -243,7 +241,7 @@
               <i data-lucide="file-signature"></i>
               <span>تعاقدات الدار</span>
             </a>
-            <a class="link-btn" href="https://app.safaqatkitabiya.com/">
+            <a class="link-btn hidden" id="footer-app-link" href="https://app.safaqatkitabiya.com/">
               <i data-lucide="smartphone"></i>
               <span>تطبيق صاد</span>
             </a>

@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v10";
+const CACHE_NAME = "safaqat-store-v11";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
@@ -15,8 +15,7 @@ const SHELL_FILES = [
   "./css/variables.css",
   "./css/layout.css",
   "./css/components.css",
-  "./css/assistant-and-quote.css",
-  "./assets/logo.png"
+  "./css/assistant-and-quote.css"
 ];
 
 /* مسارات يجب تجاوز الكاش فيها دائماً لضمان سلامة الربط والفهرسة */

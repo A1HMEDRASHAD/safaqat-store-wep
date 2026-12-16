@@ -650,6 +650,16 @@ export async function syncUserSession(firebaseUser) {
   Store.subscription = null;
   Store.linkedAuthor = null;
 
+  // جلسة موحّدة لصفحة التطبيق: الجسر يضع كوكي HttpOnly على النطاق الأم
+  // بعد التحقق من توكن Firebase، فتعرف app. جلسة المتجر لمي دون كشف التوكن.
+  if (firebaseUser?.getIdToken) {
+    firebaseUser.getIdToken().then((token) => fetch("https://api.safaqatkitabiya.com/session/bridge", {
+      method: "POST", credentials: "include", headers: { Authorization: `Bearer ${token}` }
+    })).catch(() => {});
+  } else if (!firebaseUser) {
+    fetch("https://api.safaqatkitabiya.com/session/bridge", { method: "DELETE", credentials: "include" }).catch(() => {});
+  }
+
   if (!firebaseUser) {
     Store.favorites = new Set();
     Store.followedAuthors = new Set();
@@ -674,7 +684,7 @@ export async function syncUserSession(firebaseUser) {
       uid: firebaseUser.uid,
       email,
       displayName: firebaseUser.displayName || email.split("@")[0],
-      photoURL: firebaseUser.photoURL || "",
+      photoURL: firebaseUser.photoURL || firebaseUser.providerData?.find((p) => p?.photoURL)?.photoURL || "",
       favorites: [],
       followedAuthors: [],
       createdAt: serverTimestamp(),

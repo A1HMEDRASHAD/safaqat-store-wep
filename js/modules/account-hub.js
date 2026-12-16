@@ -226,7 +226,7 @@ function renderHub(container, ctx) {
         <div style="display:flex;align-items:center;gap:14px;min-width:0;">
           <div style="position:relative;flex-shrink:0;">
             ${user?.photoURL
-              ? `<img src="${escapeHtml(safeUrl(user.photoURL))}" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:var(--shadow-sm);" alt="" />`
+              ? `<img src="${escapeHtml(safeUrl(user.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:var(--shadow-sm);" alt="" />`
               : `<div style="width:60px;height:60px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="user-round" style="width:26px;height:26px;"></i></div>`
             }
             ${vip ? `<span class="vip-ring"></span>` : ""}
