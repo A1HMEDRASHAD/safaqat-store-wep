@@ -26,6 +26,30 @@ import {
 
 let authorDetailTab = "books"; // books | snippets
 
+// عدّ إصدارات كل مؤلف من كل الكتب مرة واحدة مع تخزين مؤقت، لأن Store.books يحمل أول دفعة فقط
+let authorBookCounts = null;
+async function ensureAuthorBookCounts() {
+  if (authorBookCounts) return authorBookCounts;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem("safaqat_author_counts") || "null");
+    if (cached && Date.now() - cached.at < 10 * 60 * 1000) {
+      authorBookCounts = cached.counts;
+      return authorBookCounts;
+    }
+  } catch {}
+  const counts = {};
+  try {
+    const snap = await getDocs(collection(db, "books"));
+    snap.forEach((d) => {
+      const b = d.data();
+      if (b.published !== false && b.authorId) counts[b.authorId] = (counts[b.authorId] || 0) + 1;
+    });
+    sessionStorage.setItem("safaqat_author_counts", JSON.stringify({ at: Date.now(), counts }));
+  } catch {}
+  authorBookCounts = counts;
+  return authorBookCounts;
+}
+
 export async function renderList(container, ctx) {
   const { navigate } = ctx;
 
@@ -43,6 +67,7 @@ export async function renderList(container, ctx) {
   }
 
   await ensureAllAuthors();
+  await ensureAuthorBookCounts();
   if (ctx.isStale?.()) return;
 
   updateSeoMeta({
@@ -95,7 +120,7 @@ export async function renderList(container, ctx) {
     }
 
     grid.innerHTML = list.map((a) => {
-      const booksCount = Store.books.filter((b) => b.authorId === a.id).length;
+      const booksCount = authorBookCounts?.[a.id] ?? Store.books.filter((b) => b.authorId === a.id).length;
       const verified = a.isVerified || Boolean(a.linkedEmail);
       const isFollowing = Store.followedAuthors.has(a.id);
 
@@ -110,7 +135,7 @@ export async function renderList(container, ctx) {
             ` : ""}
           </div>
 
-          <div style="padding:0 16px 16px;margin-top:-30px;display:flex;flex-direction:column;gap:9px;flex:1;">
+          <div style="padding:0 16px 16px;margin-top:-32px;position:relative;z-index:2;display:flex;flex-direction:column;gap:9px;flex:1;">
             <div style="display:flex;align-items:flex-end;gap:12px;">
               ${a.avatarUrl
                 ? `<img src="${escapeHtml(a.avatarUrl)}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;background:#fff;box-shadow:var(--shadow-sm);flex-shrink:0;" alt="${escapeHtml(a.name)}" loading="lazy" />`
@@ -336,7 +361,7 @@ export async function renderDetail(container, ctx) {
     <section class="glass-card" style="overflow:hidden;">
       <div style="height:175px;background:${author.bannerUrl ? `url('${escapeHtml(author.bannerUrl)}') center/cover` : "linear-gradient(135deg,var(--brand-500),var(--brand-600))"};"></div>
 
-      <div style="padding:0 22px 22px;margin-top:-48px;">
+      <div style="padding:0 22px 22px;margin-top:-50px;position:relative;z-index:2;">
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;">
           <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;">
             ${author.avatarUrl
