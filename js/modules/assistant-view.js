@@ -1,20 +1,20 @@
 /* ============================================================================
  * js/modules/assistant-view.js
- * مكوّن المساعدة «مي» وبديلها «راوي الشاب»:
- * 1) فقاعة مساعدة عائمة + نافذة محادثة زجاجية (mountAssistantWidget)
+ * مكوّن المساعدة «مي» وبديلها «راوي» — لأصحاب الحسابات المسجلة فقط:
+ * 1) نافذة محادثة زجاجية فوق الشريط السفلي العائم (mountAssistantWidget)
  * 2) نسخة صفحة كاملة للمساعدة (render + cleanup)
+ * اختيار الشخصية من إعدادات الحساب الشخصية فقط (account-hub)، لا من هنا.
  * مترابطة بالكامل مع بيانات Store الفعلية ومزودة بدوال تنظيف دقيقة
  * ========================================================================== */
 
 import { Store, addToCart, getCartTotalCount, isVipSubscriber, ensureAllAuthors } from "../core/store.js";
-import { db, collection, doc, getDoc, getDocs, addDoc, query, where, serverTimestamp } from "../core/firebase-client.js";
+import { auth, db, collection, doc, getDoc, getDocs, addDoc, query, where, serverTimestamp } from "../core/firebase-client.js";
 import { refreshIcons, escapeHtml, updateSeoMeta, formatCurrency } from "../core/ui.js";
 import {
   getSavedPersona,
   savePersona,
   getPersonaMeta,
-  buildAvatarHtml,
-  buildPersonaSwitchHtml
+  buildAvatarHtml
 } from "./assistant-avatars.js";
 
 const QUICK_SUGGESTIONS = [
@@ -43,6 +43,19 @@ const listeners = new Set();
 
 let widgetController = null;
 let pageController = null;
+
+/* المساعد لأصحاب الحسابات المسجلة فقط — auth.currentUser يغطي لحظة ما قبل مزامنة Store */
+function isRegisteredUser() {
+  return Boolean(Store.user?.uid || auth?.currentUser?.uid);
+}
+
+function requireRegistered(ctx) {
+  if (isRegisteredUser()) return true;
+  AssistantState.widgetOpen = false;
+  notifyViews();
+  (ctx?.promptLogin || lastCtx.promptLogin)?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تتحدث مع مي أو راوي وتستفيد من مساعدتك الشخصية.");
+  return false;
+}
 
 function trackTimer(fn, ms) {
   const id = setTimeout(() => {
@@ -91,7 +104,7 @@ function setVisualState(nextState, autoReturnMs = 0) {
   }
 }
 
-function switchPersona(nextPersona) {
+function switchPersona(nextPersona, { dispatch = true } = {}) {
   const safe = savePersona(nextPersona);
   if (AssistantState.persona === safe) return;
   AssistantState.persona = safe;
@@ -116,13 +129,23 @@ function switchPersona(nextPersona) {
       role: "assistant",
       text: safe === "mai"
         ? "مرحباً، معك مي الآن! يسعدني مواصلة مساعدتك من حيث توقفت."
-        : "أهلاً بك، معك راوي الشاب الآن! جاهز نكمل رحلتنا بين الكتب.",
+        : "أهلاً بك، معك راوي الآن! جاهز نكمل رحلتنا بين الكتب.",
       links: []
     });
   }
 
   setVisualState("welcome", 2600);
-  try { window.dispatchEvent(new CustomEvent("safaqat:assistant-persona", { detail: { persona: safe } })); } catch (_) {}
+  if (dispatch) {
+    try { window.dispatchEvent(new CustomEvent("safaqat:assistant-persona", { detail: { persona: safe } })); } catch (_) {}
+  }
+}
+
+/* اختيار الشخصية يأتي من إعدادات الحساب الشخصية فقط — نلتقطه هنا لتحديث المحادثة والدوك */
+if (typeof window !== "undefined") {
+  window.addEventListener("safaqat:assistant-persona", (e) => {
+    const next = e?.detail?.persona;
+    if (next && next !== AssistantState.persona) switchPersona(next, { dispatch: false });
+  });
 }
 
 /* ============================================================================
@@ -458,9 +481,6 @@ function bindAssistantActions(root, ctx) {
   root.querySelectorAll("[data-sa-prompt]").forEach((btn) => {
     btn.addEventListener("click", () => handleUserMessage(btn.getAttribute("data-sa-prompt"), ctx));
   });
-  root.querySelectorAll("[data-pick-persona]").forEach((btn) => {
-    btn.addEventListener("click", () => switchPersona(btn.getAttribute("data-pick-persona")));
-  });
 }
 
 /* ---------- فهم الطلب الحتمي ---------- */
@@ -677,6 +697,7 @@ function buildSmartStoreReply(userText) {
 async function handleUserMessage(rawText, ctx) {
   const text = String(rawText || "").trim();
   if (!text || AssistantState.busy) return;
+  if (!requireRegistered(ctx)) return;
   lastCtx = ctx || lastCtx;
   AssistantState.busy = true;
   AssistantState.userMsgCount = (AssistantState.userMsgCount || 0) + 1;
@@ -779,6 +800,7 @@ export function cleanupWidget() {
 /** فتح/إغلاق نافذة المساعدة من زرها داخل الدوك السفلي العائم. */
 export function toggleAssistantWidget(ctx = {}) {
   if (ctx && (ctx.navigate || ctx.promptLogin)) lastCtx = ctx;
+  if (!AssistantState.widgetOpen && !requireRegistered(ctx)) return false;
   AssistantState.widgetOpen = !AssistantState.widgetOpen;
   if (AssistantState.widgetOpen) {
     ensureInitialGreeting();
@@ -854,7 +876,6 @@ export function mountAssistantWidget(ctx = {}) {
               </div>
             </div>
 
-            ${buildPersonaSwitchHtml(AssistantState.persona)}
           </div>
 
           <div class="sa-messages" id="sa-widget-messages" aria-live="polite">
@@ -892,6 +913,7 @@ export function mountAssistantWidget(ctx = {}) {
     });
 
     host.querySelector("#sa-btn-expand-page")?.addEventListener("click", () => {
+      if (!requireRegistered(ctx)) return;
       AssistantState.widgetOpen = false;
       notifyViews();
       ctx.navigate?.("assistant");
@@ -959,6 +981,34 @@ export function cleanup() {
 export async function render(container, ctx = {}) {
   lastCtx = ctx;
   cleanup();
+
+  // صفحة ?p=assistant لأصحاب الحسابات المسجلة فقط: غير المسجل لا تُفتح له المحادثة
+  if (!isRegisteredUser()) {
+    widgetController?.setVisible(true);
+    const metaLocked = getPersonaMeta(AssistantState.persona);
+    updateSeoMeta({
+      title: `المساعدة مع ${metaLocked.name} | ${Store.labels.siteName}`,
+      description: `المساعد الشخصي في ${Store.labels.siteName} متاح لأصحاب الحسابات المسجلة.`
+    });
+    container.innerHTML = `
+      <section class="glass-card sa-locked-card" aria-label="المساعد لأصحاب الحسابات المسجلة">
+        ${buildAvatarHtml(AssistantState.persona, { size: "lg", state: "welcome" })}
+        <h1 style="font-size:1.3rem;">المساعد لأصحاب الحسابات المسجلة</h1>
+        <p class="text-muted" style="line-height:1.8;max-width:460px;">
+          سجّل دخولك أو أنشئ حسابك عشان تتحدث مع ${escapeHtml(metaLocked.name)}،
+          وترشّح لك الكتب وتتابع طلباتك واشتراكك من حسابك.
+        </p>
+        <button type="button" class="btn btn-primary" id="sa-locked-login">
+          <i data-lucide="log-in"></i>
+          <span>تسجيل الدخول أو إنشاء حساب</span>
+        </button>
+      </section>
+    `;
+    container.querySelector("#sa-locked-login")?.addEventListener("click", () => requireRegistered(ctx));
+    refreshIcons(container);
+    return;
+  }
+
   ensureInitialGreeting();
 
   // إخفاء الفقاعة العائمة مؤقتاً أثناء فتح الصفحة الكاملة منعاً للازدواج
@@ -979,7 +1029,7 @@ export async function render(container, ctx = {}) {
 
     container.innerHTML = `
       <div class="sa-page-grid">
-        <!-- البطاقة الجانبية للأفاتار الحي ومفتاح التبديل -->
+        <!-- البطاقة الجانبية للأفاتار الحي (اختيار الشخصية من إعدادات الحساب فقط) -->
         <aside class="glass-card sa-page-sidebar" aria-label="معلومات المساعد">
           ${buildAvatarHtml(AssistantState.persona, { size: "lg", state: AssistantState.visualState })}
 
@@ -992,10 +1042,6 @@ export async function render(container, ctx = {}) {
                 <span>${escapeHtml(st.label)}</span>
               </span>
             </div>
-          </div>
-
-          <div style="width:100%;">
-            ${buildPersonaSwitchHtml(AssistantState.persona)}
           </div>
 
           <p class="sa-page-bio">${escapeHtml(meta.bio)}</p>

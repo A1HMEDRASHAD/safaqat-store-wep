@@ -36,6 +36,12 @@ import {
 } from "../core/cart-logic.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
+  getSavedPersona,
+  savePersona,
+  getPersonaMeta,
+  buildPersonaSwitchHtml
+} from "./assistant-avatars.js";
+import {
   refreshIcons,
   escapeHtml,
   safeUrl,
@@ -1888,8 +1894,34 @@ function bindSupportEvents(container, ctx) {
 function renderSettingsTab() {
   const vip = isVipSubscriber();
   const appName = Store.labels.appName || "ص";
+  const persona = getSavedPersona();
+  const personaMeta = getPersonaMeta(persona);
   return `
     <div class="two-col-grid">
+      <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;" aria-label="إعدادات المساعد الشخصي">
+        <h2 class="section-title">
+          <i data-lucide="messages-square"></i>
+          <span>إعدادات المساعد الشخصي</span>
+        </h2>
+        ${Store.user ? `
+          <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
+            اختر شخصية مساعدك في المتجر: <strong>مي</strong> أو <strong>راوي</strong>.
+            اختيارك الحالي: <strong>${escapeHtml(personaMeta.name)}</strong> — ${escapeHtml(personaMeta.role)}.
+            يظهر مساعدك جالساً فوق الشريط السفلي، والمساعد متاح لأصحاب الحسابات المسجلة فقط.
+          </p>
+          ${buildPersonaSwitchHtml(persona)}
+          <small class="text-muted">يُحفظ اختيارك على هذا الجهاز ويُطبَّق فوراً على الشريط السفلي والمحادثة.</small>
+        ` : `
+          <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
+            المساعد الشخصي (مي / راوي) متاح لأصحاب الحسابات المسجلة فقط.
+            سجّل دخولك عشان تختار شخصية مساعدك وتتحدث معه.
+          </p>
+          <button type="button" id="btn-set-assistant-login" class="btn btn-primary btn-sm" style="width:fit-content;">
+            <i data-lucide="log-in"></i>
+            <span>تسجيل الدخول أو إنشاء حساب</span>
+          </button>
+        `}
+      </section>
       <section class="glass-card section-card ${vip ? "vip-shimmer-card" : ""}" style="display:flex;flex-direction:column;gap:12px;">
         <h2 class="section-title">
           <i data-lucide="crown" class="icon-pulse"></i>
@@ -1947,6 +1979,24 @@ function renderSettingsTab() {
 }
 
 function bindSettingsEvents(container, ctx) {
+  // إعدادات المساعد: اختيار مي/راوي من إعدادات الحساب الشخصية فقط (للمسجلين)
+  container.querySelector("#btn-set-assistant-login")?.addEventListener("click", () => {
+    ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تختار مساعدك (مي أو راوي) وتتحدث معه.");
+  });
+  container.querySelectorAll("[data-pick-persona]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!Store.user) {
+        ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أولاً.");
+        return;
+      }
+      const picked = savePersona(btn.getAttribute("data-pick-persona"));
+      try {
+        window.dispatchEvent(new CustomEvent("safaqat:assistant-persona", { detail: { persona: picked } }));
+      } catch (_) {}
+      showToast(`مساعدك الآن: ${getPersonaMeta(picked).name}`, "success");
+      renderHub(container, ctx);
+    });
+  });
   // تفضيلات تحديثات العميل: users/{uid}.notificationPrefs (يقرأها مركز الكنترول والجسر)
   if (Store.user?.uid) {
     getDoc(doc(db, "users", Store.user.uid)).then((snap) => {
