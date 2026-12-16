@@ -64,7 +64,7 @@ export const DEFAULT_LABELS = {
   distributionSection: "نقاط التوزيع والمكتبات",
   readInAppBtn: "اقرأها رقمياً في تطبيق ص",
   buyPaperBtn: "أضف الورقي للسلة",
-  confirmWhatsappBtn: "أكّد طلبك على واتساب عشان نجهزه أسرع",
+  confirmWhatsappBtn: "طلبك قيد المراجعة والتجهيز", // مفتاح قديم للتوافق؛ لا تأكيد واتساب من العميل
   similarBooksTitle: "أعمال ممكن تعجبك",
   appPromoTitle: "ليه لازم تثبّت تطبيق ص؟",
   appPromoSubtitle: "مكتبتك الكاملة في جيبك — اقرأ كتبك المفضلة والملفات المحلية واسمع أي بودكاست في العالم بكل سهولة."

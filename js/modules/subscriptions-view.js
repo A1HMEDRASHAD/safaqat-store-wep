@@ -12,6 +12,7 @@ import {
   serverTimestamp
 } from "../core/firebase-client.js";
 import { uploadTransferReceipt, requestInvoiceEmail, createOnlinePaymentSession } from "../core/bridge-client.js";
+import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
 import {
   Store,
@@ -33,7 +34,6 @@ import {
   generateLongInvoiceCode,
   formatCurrency,
   formatDateArabic,
-  normalizeWhatsAppNumber,
   printInvoiceDocument,
   updateSeoMeta,
   runButtonAction,
@@ -54,10 +54,10 @@ const SUB_ORDER_META = {
     icon: "credit-card",
     stepIdx: 1
   },
-  pending_whatsapp: {
-    label: "بانتظار تأكيدك عبر واتساب",
+  pending_whatsapp: { // قيمة قديمة محفوظة للتوافق؛ العرض بلا واتساب
+    label: "بانتظار المراجعة والتجهيز",
     cls: "badge-info",
-    icon: "message-circle",
+    icon: "clock",
     stepIdx: 0
   },
   activated: {
@@ -101,24 +101,6 @@ function getRemainingDays(expiresAt) {
   return Math.ceil(ms / (1000 * 60 * 60 * 24));
 }
 
-function buildSubWhatsAppUrl(ord) {
-  const salesDigits = normalizeWhatsAppNumber(Store.settings.salesWhatsapp || "");
-  if (!salesDigits) return "";
-  const currency = Store.settings.currency || "ر.س";
-  const code = String(ord.ticketCode || ord.id?.slice(0, 12) || "").replace(/^#/, "");
-  const lines = [
-    `السلام عليكم، أتابع طلب الاشتراك من ${Store.labels.siteName}`,
-    `رقم تذكرة الاشتراك: ${code}`,
-    `البريد المستفيد: ${ord.targetEmail || ""}`,
-    `الباقة: ${ord.packageName || ""} (${ord.durationDays || 30} يوم)`,
-    `المبلغ النهائي: ${formatCurrency(ord.total || 0, currency)}`,
-    `وسيلة التحويل: ${ord.paymentMethodName || "تحويل مباشر"}`,
-    ord.receiptUrl
-      ? "تم رفع صورة إيصال التحويل في الموقع، أرجو المراجعة والتفعيل."
-      : "أرغب في تأكيد طلب الاشتراك وإتمام التفعيل."
-  ];
-  return `https://wa.me/${salesDigits}?text=${encodeURIComponent(lines.join("\n"))}`;
-}
 
 export async function render(container, ctx) {
   cleanup();
@@ -431,7 +413,6 @@ export async function render(container, ctx) {
               stepIdx: 0
             };
             const code = String(ord.ticketCode || ord.id.slice(0, 12)).replace(/^#/, "");
-            const waUrl = buildSubWhatsAppUrl(ord);
 
             return `
               <article style="padding:16px;border-radius:var(--radius-md);background:rgba(255,255,255,0.9);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:12px;">
@@ -532,12 +513,6 @@ export async function render(container, ctx) {
                       <i data-lucide="credit-card"></i>
                       <span>إكمال الدفع الإلكتروني</span>
                     </button>
-                  ` : ""}
-                  ${(ord.status === "pending_verification" || ord.status === "pending_whatsapp") && waUrl ? `
-                    <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                      <i data-lucide="message-circle"></i>
-                      <span>تأكيد ومتابعة واتساب</span>
-                    </a>
                   ` : ""}
                   <button type="button" class="btn btn-primary btn-sm" data-pdf-subord="${escapeHtml(ord.id)}">
                     <i data-lucide="printer"></i>
@@ -664,7 +639,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
 
   const renderBankDetailsHtml = (bank) => {
     if (!bank) {
-      return `<p class="text-muted">تواصل معنا عبر واتساب لمعرفة بيانات التحويل.</p>`;
+      return `<p class="text-muted">بيانات التحويل غير متاحة حالياً؛ راسلنا على info@safaqatkitabiya.com وسنرسلها إليك.</p>`;
     }
     return `
       <div style="padding:14px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:9px;">
@@ -1137,9 +1112,12 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
 
         try {
           const ref = await addDoc(collection(db, "subscription_orders"), payload);
-          // فاتورة البريد بعد الدفع لا قبله: الجسر يرسلها عند التقاط الدفع الإلكتروني
-          if (!payOnline && feature("orders.invoice_email")) {
-            requestInvoiceEmail("subscription_order", ref.id).catch(() => {});
+          // التأكيد داخل الموقع يكفي: الفاتورة تُطلب لبريد العميل افتراضياً
+          // (غير المدفوع إلكترونياً؛ الإلكتروني يرسلها الجسر بعد التقاط الدفع).
+          let invoiceEmailResult = null;
+          if (!payOnline) {
+            invoiceEmailResult = await requestInvoiceEmail("subscription_order", ref.id)
+              .catch(() => ({ ok: false, failed: true, deliveryStatus: "failed" }));
           }
           if (totals.discount > 0 && totals.coupon?.code) {
             updateDoc(doc(db, "coupons", totals.coupon.code), { usedCount: increment(1) }).catch(() => {});
@@ -1159,7 +1137,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
             }
           }
           closeModal();
-          openSubscriptionSuccessModal({ id: ref.id, ...payload, createdAt: new Date() });
+          openSubscriptionSuccessModal({ id: ref.id, ...payload, createdAt: new Date() }, invoiceEmailResult);
           return true;
         } catch (err) {
           showToast(err?.message || "حصل خطأ أثناء حفظ الطلب.", "danger");
@@ -1171,8 +1149,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
   };
 }
 
-function openSubscriptionSuccessModal(ord) {
-  const waUrl = buildSubWhatsAppUrl(ord);
+function openSubscriptionSuccessModal(ord, invoiceEmailResult = null) {
   const currency = Store.settings.currency || "ر.س";
 
   openModal({
@@ -1183,21 +1160,18 @@ function openSubscriptionSuccessModal(ord) {
         <div style="width:56px;height:56px;border-radius:18px;background:var(--success-soft);color:var(--success);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;">
           <i data-lucide="check-circle-2" style="width:28px;height:28px;"></i>
         </div>
-        <p style="font-weight:700;font-size:1.06rem;">تم إصدار فاتورة اشتراكك بنجاح</p>
+        <p style="font-weight:700;font-size:1.06rem;">تم تأكيد طلب اشتراكك وإصدار فاتورتك بنجاح</p>
+        <p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.8;">
+          ${escapeHtml(invoiceEmailOutcomeText(invoiceEmailResult, "اشتراكك"))}
+        </p>
         <p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.75;">
-          أرسل التذكرة عبر واتساب الآن لتسريع مراجعة الحوالة وتفعيل الباقة على الحساب (<strong class="ltr-text">${escapeHtml(ord.targetEmail)}</strong>):
+          تُراجع الحوالة ويُفعَّل الاشتراك على الحساب (<strong class="ltr-text">${escapeHtml(ord.targetEmail)}</strong>) دون أي تأكيد إضافي منك.
         </p>
         <div class="tabular-nums" style="font-size:1.35rem;font-weight:800;color:var(--brand-600);margin:10px 0 4px;">
           ${formatCurrency(ord.total || 0, currency)}
         </div>
       </div>
 
-      ${waUrl ? `
-        <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" class="btn btn-success btn-lg btn-block">
-          <i data-lucide="message-circle"></i>
-          <span>أرسل التذكرة على واتساب للتفعيل السريع</span>
-        </a>
-      ` : ""}
 
       <button type="button" id="btn-sub-print-pdf" class="btn btn-ghost btn-block">
         <i data-lucide="printer"></i>

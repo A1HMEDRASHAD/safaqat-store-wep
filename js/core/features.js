@@ -13,7 +13,7 @@ export const FEATURE_CATALOG = [
   { key: "assistant.mai", label: "المساعدة مي/راوي (صورة في الشريط ومحادثة داخل الموقع، تنفيذ مباشر داخل المتجر)", scope: "public", defaultOn: true, major: true },
   { key: "assistant.quotes", label: "المقولات المتداولة كل دقيقتين (هيرو الرئيسية وشريط بقية الصفحات)", scope: "public", defaultOn: true, major: true },
   { key: "design.glass_v2", label: "اللوك الزجاجي الجديد (إطارات شفافة وبطاقات زجاجية)", scope: "public", defaultOn: false, major: true },
-  { key: "orders.invoice_email", label: "إرسال فاتورة PDF آلياً لبريد العميل عبر الجسر", scope: "public", defaultOn: false, major: true },
+  { key: "orders.invoice_email", label: "إرسال فاتورة PDF آلياً لبريد العميل عبر الجسر", scope: "public", defaultOn: true, major: true },
   { key: "payments.online", label: "الدفع الإلكتروني (PayPal مقترحاً) بجانب الدفع عند الاستلام والتحويل البنكي", scope: "public", defaultOn: false, major: true },
   { key: "store.subscriptions", label: "بيع اشتراكات تطبيق صاد", scope: "public", defaultOn: true, legacy: "siteSubscriptionSalesEnabled" },
   { key: "store.section.paperBooks", label: "قسم الكتب الورقية", scope: "public", defaultOn: true, legacyVisibility: "paperBooks" },
@@ -29,7 +29,7 @@ export const FEATURE_CATALOG = [
   { key: "store.checkout", label: "إتمام الشراء في المتجر", scope: "public", defaultOn: true },
   { key: "store.guest_checkout", label: "الشراء كضيف دون حساب", scope: "public", defaultOn: false },
   { key: "payments.cod", label: "الدفع عند الاستلام", scope: "public", defaultOn: true },
-  { key: "store.invoice_email", label: "فاتورة PDF لبريد العميل (مفتاح الكنترول)", scope: "public", defaultOn: false },
+  { key: "store.invoice_email", label: "فاتورة PDF لبريد العميل (مفتاح الكنترول)", scope: "public", defaultOn: true },
   { key: "seo.sitemap", label: "خريطة الموقع لمحركات البحث", scope: "public", defaultOn: true },
   { key: "app.landing", label: "صفحة هبوط تطبيق صاد", scope: "public", defaultOn: true }
 ];

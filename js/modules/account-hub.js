@@ -17,6 +17,7 @@ import {
   logoutUser
 } from "../core/firebase-client.js";
 import { uploadAuthorMedia, requestInvoiceEmail, createOnlinePaymentSession } from "../core/bridge-client.js";
+import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
 import {
   Store,
@@ -78,7 +79,7 @@ const ORDER_STEPS = [
 ];
 
 const ORDER_STATUS_META = {
-  pending_whatsapp: { label: "بانتظار تأكيدك على واتساب", cls: "badge-warning", icon: "message-circle", idx: 0 },
+  pending_whatsapp: { label: "بانتظار المراجعة والتجهيز", cls: "badge-warning", icon: "clock", idx: 0 }, // قيمة قديمة محفوظة للتوافق؛ العرض بلا واتساب
   pending_payment: { label: "بانتظار الدفع الإلكتروني", cls: "badge-warning", icon: "credit-card", idx: 0 },
   confirmed: { label: "تم تأكيد طلبك", cls: "badge-info", icon: "check-circle-2", idx: 1 },
   preparing: { label: "جاري تجهيز وتغليف كتبك", cls: "badge-brand", icon: "package", idx: 2 },
@@ -88,7 +89,7 @@ const ORDER_STATUS_META = {
 };
 
 const PAYMENT_MODE_LABELS = {
-  whatsapp_cod: "الدفع عند الاستلام (تأكيد واتساب)",
+  whatsapp_cod: "الدفع عند الاستلام", // قيمة قديمة للتوافق
   cod: "الدفع عند الاستلام",
   bank_transfer: "تحويل بنكي",
   online: ONLINE_PAYMENT_LABEL
@@ -941,9 +942,13 @@ function openCheckoutModal(container, ctx) {
 
         try {
           const ref = await addDoc(collection(db, "orders"), payload);
-          // فاتورة البريد بعد الدفع لا قبله: الجسر يرسلها عند التقاط الدفع الإلكتروني
-          if (!payOnline && feature("orders.invoice_email")) {
-            requestInvoiceEmail("order", ref.id).catch(() => {});
+          // التأكيد داخل الموقع يكفي: الفاتورة تُطلب لبريد العميل افتراضياً
+          // (غير المدفوع إلكترونياً؛ الإلكتروني يرسلها الجسر بعد التقاط الدفع).
+          // ننتظر النتيجة لعرض نص صادق: sent / في الطابور / تعذّر التأكيد.
+          let invoiceEmailResult = null;
+          if (!payOnline) {
+            invoiceEmailResult = await requestInvoiceEmail("order", ref.id)
+              .catch(() => ({ ok: false, failed: true, deliveryStatus: "failed" }));
           }
           if (freshCalc.discount > 0 && effectiveCoupon?.code) {
             updateDoc(doc(db, "coupons", effectiveCoupon.code), { usedCount: increment(1) }).catch(() => {});
@@ -968,7 +973,7 @@ function openCheckoutModal(container, ctx) {
           hubState.tab = "orders";
           closeModal();
           renderHub(container, ctx);
-          openOrderInvoiceModal({ id: ref.id, ...payload, createdAt: new Date() });
+          openOrderInvoiceModal({ id: ref.id, ...payload, createdAt: new Date() }, invoiceEmailResult);
           return true;
         } catch (err) {
           showToast(err?.message || "تعذر حفظ الطلب حالياً.", "danger");
@@ -980,35 +985,8 @@ function openCheckoutModal(container, ctx) {
   };
 }
 
-function buildWhatsAppLink(order) {
-  const digits = normalizeWhatsAppNumber(Store.settings.salesWhatsapp || "");
-  if (!digits) return "";
-  const currency = Store.settings.currency || "ر.س";
+function openOrderInvoiceModal(order, invoiceEmailResult = null) {
   const code = String(order.orderNumber || order.id.slice(0, 12)).replace(/^#/, "");
-  const lines = [
-    `السلام عليكم، أرغب بتأكيد طلبي من ${Store.labels.siteName}`,
-    `رقم الفاتورة: ${code}`,
-    `الاسم: ${order.customer?.name || ""}`,
-    `الجوال: ${order.customer?.phone || ""}`,
-    `العنوان: ${order.location?.address || order.customer?.address || ""}`
-  ];
-  const safeMaps = safeUrl(order.location?.mapsUrl);
-  if (safeMaps) lines.push(`الموقع على الخريطة: ${safeMaps}`);
-  lines.push("----------------");
-  (order.items || []).forEach((it, idx) => {
-    lines.push(`${idx + 1}. ${it.title} × ${safeCount(it.qty) || 1} = ${formatCurrency((it.unitPrice || 0) * (it.qty || 1), currency)}`);
-  });
-  lines.push("----------------");
-  if (order.discount > 0) {
-    lines.push(`الخصم (${order.couponCode || "تلقائي"}): -${formatCurrency(order.discount, currency)}`);
-  }
-  lines.push(`الإجمالي النهائي: ${formatCurrency(order.total || 0, currency)}`);
-  return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join("\n"))}`;
-}
-
-function openOrderInvoiceModal(order) {
-  const code = String(order.orderNumber || order.id.slice(0, 12)).replace(/^#/, "");
-  const waUrl = buildWhatsAppLink(order);
   const currency = Store.settings.currency || "ر.س";
 
   openModal({
@@ -1019,20 +997,13 @@ function openOrderInvoiceModal(order) {
         <div style="width:56px;height:56px;border-radius:18px;background:var(--success-soft);color:var(--success);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;">
           <i data-lucide="check-circle-2" style="width:28px;height:28px;"></i>
         </div>
-        <p style="font-weight:700;font-size:1.05rem;">تم حفظ طلبك وإصدار الفاتورة بنجاح</p>
-        <p class="text-muted" style="margin-top:6px;font-size:0.9rem;">أكّد طلبك على واتساب دلوقتي عشان نجهزه ونوصله لك في أسرع وقت:</p>
-        ${feature("orders.invoice_email") ? `<p class="text-muted" style="margin-top:6px;font-size:0.88rem;">ستصلك نسخة الفاتورة الرسمية PDF على بريدك المسجل.</p>` : ""}
+        <p style="font-weight:700;font-size:1.05rem;">تم تأكيد طلبك وإصدار فاتورتك بنجاح</p>
+        <p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.8;">${escapeHtml(invoiceEmailOutcomeText(invoiceEmailResult, "طلبك"))}</p>
         <div class="tabular-nums" style="font-size:1.4rem;font-weight:800;color:var(--brand-600);margin:12px 0;">
           ${formatCurrency(order.total || 0, currency)}
         </div>
       </div>
 
-      ${waUrl ? `
-        <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" id="btn-wa-send-order" class="btn btn-success btn-lg btn-block">
-          <i data-lucide="message-circle"></i>
-          <span>${escapeHtml(Store.labels.confirmWhatsappBtn || "أكّد طلبك على واتساب")}</span>
-        </a>
-      ` : ""}
 
       <button type="button" id="btn-ord-pdf-now" class="btn btn-ghost btn-block">
         <i data-lucide="printer"></i>
@@ -1041,13 +1012,6 @@ function openOrderInvoiceModal(order) {
     `
   });
 
-  document.getElementById("btn-wa-send-order")?.addEventListener("click", () => {
-    if (!Store.user) return;
-    updateDoc(doc(db, "orders", order.id), {
-      whatsappSentAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    }).catch(() => {});
-  });
 
   const pdfBtn = document.getElementById("btn-ord-pdf-now");
   pdfBtn?.addEventListener("click", () => {
@@ -1096,7 +1060,6 @@ function renderOrdersTab() {
           idx: 0
         };
         const code = String(ord.orderNumber || ord.id.slice(0, 12)).replace(/^#/, "");
-        const waUrl = buildWhatsAppLink(ord);
         const mapsUrl = safeUrl(ord.location?.mapsUrl);
         const payLabel = PAYMENT_MODE_LABELS[ord.paymentMode] || "الدفع عند الاستلام";
 
@@ -1231,12 +1194,6 @@ function renderOrdersTab() {
 
             <!-- أزرار التحكم بالطلب -->
             <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--glass-border);">
-              ${ord.status === "pending_whatsapp" && waUrl ? `
-                <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                  <i data-lucide="message-circle"></i>
-                  <span>تأكيد واتساب</span>
-                </a>
-              ` : ""}
               ${ord.status === "pending_payment" && feature("payments.online") ? `
                 <button type="button" class="btn btn-success btn-sm" data-pay-online="${escapeHtml(ord.id)}">
                   <i data-lucide="credit-card"></i>

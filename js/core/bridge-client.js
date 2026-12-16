@@ -45,7 +45,7 @@ export async function uploadTransferReceipt(file) {
 }
 
 /**
- * طلب إرسال فاتورة PDF لبريد العميل عبر الجسر (خلف مفتاح orders.invoice_email).
+ * طلب إرسال فاتورة PDF لبريد العميل عبر الجسر (مفعّل افتراضياً عند التأكيد).
  * يُرسل النوع والمعرّف فقط؛ الجسر يتحقق من الملكية والبريد الموثّق ويقرأ
  * الطلب وبيانات التسجيل ويولّد PDF ويرسله. الفشل لا يكسر الطلب أبداً.
  */
@@ -76,20 +76,21 @@ export async function createOnlinePaymentSession(kind, id) {
 }
 
 export async function requestInvoiceEmail(kind, id) {
-  const { buildInvoiceEmailRequest } = await import("./invoice-email.js");
+  const { buildInvoiceEmailRequest, normalizeInvoiceEmailResult } = await import("./invoice-email.js");
   const payload = buildInvoiceEmailRequest(kind, id);
-  if (!payload) return { ok: false, skipped: true };
+  if (!payload) return { ok: false, failed: true, deliveryStatus: "failed", skipped: true };
   const token = await getFreshIdToken().catch(() => null);
-  if (!token) return { ok: false, skipped: true };
+  if (!token) return { ok: false, failed: true, deliveryStatus: "failed", skipped: true };
   try {
     const res = await fetch(`${BRIDGE_BASE_URL}/invoice-email`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined
     });
     const data = await res.json().catch(() => ({}));
-    return { ok: res.ok && data.ok !== false, status: res.status };
+    return normalizeInvoiceEmailResult(data, res.ok, res.status);
   } catch {
-    return { ok: false };
+    return { ok: false, failed: true, deliveryStatus: "failed" };
   }
 }
