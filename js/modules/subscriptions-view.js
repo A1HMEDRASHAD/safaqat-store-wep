@@ -265,7 +265,7 @@ export async function render(container, ctx) {
         </div>
 
         <div class="cards-grid">
-          ${Store.packages.map((pkg) => {
+          ${[...Store.packages].sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0)).map((pkg) => {
             const price = Number(pkg.price || 0);
             const oldPrice = Number(pkg.oldPrice || 0);
             const hasDisc = oldPrice > price && oldPrice > 0;
@@ -336,6 +336,9 @@ export async function render(container, ctx) {
                     <i data-lucide="smartphone" style="color:var(--brand-500);"></i>
                     <span>دخول متزامن على حتى <strong class="tabular-nums">${pkg.maxDevices || 5} أجهزة</strong></span>
                   </div>
+                  ${Number(pkg.trialDays) > 0 ? `<div class="plan-feature-item"><i data-lucide="gift" style="color:var(--success);"></i><span>تجربة مجانية <strong>${pkg.trialDays} يوماً</strong> للمشترك الجديد</span></div>` : ""}
+                  ${Number(pkg.maxDownloads) > 0 ? `<div class="plan-feature-item"><i data-lucide="download" style="color:var(--brand-500);"></i><span>تنزيل دون اتصال حتى <strong>${pkg.maxDownloads}</strong> كتاباً</span></div>` : ""}
+                  ${Number(pkg.graceDays) > 0 ? `<div class="plan-feature-item"><i data-lucide="hourglass" style="color:var(--brand-500);"></i><span>فترة سماح <strong>${pkg.graceDays} أيام</strong> بعد الانتهاء</span></div>` : ""}
                   ${(pkg.features || []).map((ft) => `
                     <div class="plan-feature-item">
                       <i data-lucide="check-circle-2" style="color:var(--success);"></i>
@@ -351,9 +354,10 @@ export async function render(container, ctx) {
                     data-choose-pkg="${escapeHtml(pkg.id)}"
                   >
                     <i data-lucide="crown"></i>
-                    <span>${vip ? "اختيار هذه الباقة" : "اشترك في هذه الباقة"}</span>
+                    <span>${vip ? (Store.subscription?.packageId === pkg.id ? "تجديد باقتي (يتراكم فوق المتبقي)" : "ترقية إلى هذه الباقة") : "اشترك في هذه الباقة"}</span>
                     <i data-lucide="arrow-left"></i>
                   </button>
+                  ${Number(pkg.trialDays) > 0 && !vip ? `<button type="button" class="btn btn-ghost btn-block" data-trial-pkg="${escapeHtml(pkg.id)}" style="margin-top:8px"><i data-lucide="gift"></i><span>ابدأ التجربة المجانية</span></button>` : ""}
                 </div>
               </article>
             `;
@@ -366,6 +370,23 @@ export async function render(container, ctx) {
     <div id="sub-orders-live-zone"></div>
   `;
 
+  container.querySelectorAll("[data-trial-pkg]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!Store.user) return ctx.promptLogin("سجّل دخولك لبدء التجربة المجانية.");
+      const pkg = Store.packages.find((p) => p.id === btn.getAttribute("data-trial-pkg"));
+      if (!pkg) return;
+      try {
+        await addDoc(collection(db, "subscription_orders"), {
+          ticketCode: generateLongInvoiceCode("SFQ-TRIAL"), kind: "trial",
+          userId: Store.user.uid, userEmail: Store.user.email, targetEmail: Store.user.email,
+          packageId: pkg.id, packageName: pkg.name, durationDays: Number(pkg.trialDays),
+          maxDevices: Number(pkg.maxDevices || 5), subtotal: 0, discount: 0, total: 0,
+          status: "pending_verification", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+        });
+        showToast("وصل طلب تجربتك المجانية، تُفعّل بعد مراجعة سريعة من الدار.", "success");
+      } catch (e) { showToast(e?.message || "تعذر إرسال طلب التجربة.", "danger"); }
+    });
+  });
   container.querySelectorAll("[data-choose-pkg]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (!Store.user) {
@@ -522,6 +543,7 @@ export async function render(container, ctx) {
                     <i data-lucide="printer"></i>
                     <span>فاتورة PDF</span>
                   </button>
+                  ${Number(pkg.trialDays) > 0 && !vip ? `<button type="button" class="btn btn-ghost btn-block" data-trial-pkg="${escapeHtml(pkg.id)}" style="margin-top:8px"><i data-lucide="gift"></i><span>ابدأ التجربة المجانية</span></button>` : ""}
                 </div>
               </article>
             `;

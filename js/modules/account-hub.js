@@ -252,6 +252,9 @@ function renderHub(container, ctx) {
               <span>${vip ? "إدارة اشتراكك" : "باقات الاشتراك"}</span>
             </button>
           ` : ""}
+          ${vip ? `<button type="button" id="btn-hub-cancel-renew" class="btn btn-ghost btn-sm">
+              <i data-lucide="calendar-x"></i><span>${Store.subscription?.cancelAtPeriodEnd ? "سيُلغى عند نهاية الفترة" : "إلغاء التجديد التلقائي"}</span>
+            </button>` : ""}
           ${user ? `
             <button type="button" id="btn-hub-logout" class="btn btn-ghost btn-sm">
               <i data-lucide="log-out"></i>
@@ -323,6 +326,18 @@ function renderHub(container, ctx) {
   });
 
   container.querySelector("#btn-hub-upgrade")?.addEventListener("click", () => ctx.navigate("subscriptions"));
+  container.querySelector("#btn-hub-cancel-renew")?.addEventListener("click", async () => {
+    try {
+      await addDoc(collection(db, "subscription_orders"), {
+        ticketCode: "SFQ-CANCEL-" + Date.now(), kind: "cancel_auto_renew",
+        userId: Store.user?.uid || "", userEmail: Store.user?.email || "",
+        targetEmail: Store.user?.email || "", packageId: Store.subscription?.packageId || "",
+        packageName: Store.subscription?.packageName || "", durationDays: 0, total: 0,
+        status: "pending_verification", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+      });
+      showToast("وصل طلب إلغاء التجديد؛ يبقى اشتراكك فعالاً حتى نهاية فترته.", "success");
+    } catch (e) { showToast(e?.message || "تعذر إرسال الطلب.", "danger"); }
+  });
   container.querySelector("#btn-account-subscription")?.addEventListener("click", () => ctx.navigate("subscriptions"));
 
   const loginBtn = container.querySelector("#btn-hub-login");
