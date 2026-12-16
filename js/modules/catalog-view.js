@@ -3,7 +3,8 @@ import {
   addToCart,
   setBooksViewMode,
   loadMoreBooks,
-  ensureAccessories
+  ensureAccessories,
+  feature
 } from "../core/store.js";
 import {
   buildBookCardHtml,
@@ -72,7 +73,6 @@ function filterAndSortBooks(booksSource, activeCatObj) {
 export async function render(container, ctx) {
   disconnectObserver();
 
-  const vis = Store.settings.visibility || {};
 
   // مزامنة الحالة مع الرابط عند التنقل الخارجي لمنع التصاق الفلاتر السابقة
   if (!ctx.internal) {
@@ -91,7 +91,7 @@ export async function render(container, ctx) {
     }
   }
 
-  if (vis.accessories === false && catState.tab === "accessories") {
+  if (!feature("store.section.accessories") && catState.tab === "accessories") {
     catState.tab = "books";
   }
 
@@ -146,7 +146,7 @@ export async function render(container, ctx) {
           <span>${escapeHtml(Store.labels.booksSection)}</span>
           <span class="badge ${catState.tab === "books" ? "badge-solid" : "badge-neutral"}" style="padding:1px 7px;font-size:0.7rem;">${books.length}</span>
         </button>
-        ${vis.accessories !== false ? `
+        ${feature("store.section.accessories") ? `
           <button type="button" class="pill-btn ${catState.tab === "accessories" ? "active" : ""}" data-c-tab="accessories" role="tab">
             <i data-lucide="sparkles"></i>
             <span>${escapeHtml(Store.labels.accessoriesSection)}</span>
@@ -196,13 +196,13 @@ export async function render(container, ctx) {
             <i data-lucide="library"></i>
             <span>ورقي ورقمي</span>
           </button>
-          ${vis.paperBooks !== false ? `
+          ${feature("store.section.paperBooks") ? `
             <button type="button" class="pill-btn ${catState.format === "paper" ? "active" : ""}" data-pick-fmt="paper">
               <i data-lucide="book-marked"></i>
               <span>ورقي</span>
             </button>
           ` : ""}
-          ${vis.ebooks !== false ? `
+          ${feature("store.section.ebooks") ? `
             <button type="button" class="pill-btn ${catState.format === "ebook" ? "active" : ""}" data-pick-fmt="ebook">
               <i data-lucide="smartphone"></i>
               <span>تطبيق ${escapeHtml(appName)}</span>

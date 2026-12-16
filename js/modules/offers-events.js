@@ -5,6 +5,8 @@ import {
   ensureEvents,
   ensureDistributors
 } from "../core/store.js";
+import { eventsContractsTabsHtml } from "./contracts-view.js";
+import { bookHref } from "../core/links.js";
 import {
   buildBookCardHtml,
   bindBookCardEvents,
@@ -136,10 +138,10 @@ export async function renderOffers(container, ctx) {
                       <span>محتويات الباكج (${books.length} كتب):</span>
                     </small>
                     ${books.map((b) => `
-                      <button type="button" class="link-btn" style="text-align:right;font-size:0.84rem;display:inline-flex;align-items:center;gap:6px;" data-open-book="${escapeHtml(b.id)}">
+                      <a class="link-btn" style="text-align:right;font-size:0.84rem;display:inline-flex;align-items:center;gap:6px;" href="${escapeHtml(bookHref(b.id))}" data-open-book="${escapeHtml(b.id)}">
                         <i data-lucide="book-open" style="width:13px;height:13px;color:var(--brand-500);flex-shrink:0;"></i>
                         <span>${escapeHtml(b.title)}</span>
-                      </button>
+                      </a>
                     `).join("")}
                   </div>
                 ` : ""}
@@ -278,6 +280,8 @@ export async function renderEvents(container, ctx) {
         <span>${filtered.length} فعالية</span>
       </span>
     </div>
+
+    ${eventsContractsTabsHtml("events")}
 
     <div class="pills-strip" role="tablist" aria-label="تصنيف الفعاليات">
       ${Object.entries(EVENT_TYPE_META).map(([k, meta]) => `

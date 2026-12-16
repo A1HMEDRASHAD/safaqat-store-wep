@@ -5,6 +5,7 @@
  * ========================================================================== */
 
 import { safeUrl, safeCount } from "./safe.js";
+import { normalizeSiteUrl } from "./links.js";
 export { safeUrl, safeCount };
 
 export function refreshIcons(root = document) {
@@ -868,12 +869,11 @@ export function updateSeoMeta({
   document.querySelector('meta[property="product:price:amount"]')?.setAttribute("content", String(price ?? ""));
   document.querySelector('meta[property="product:price:currency"]')?.setAttribute("content", currencyCode);
   document.querySelector('meta[property="product:availability"]')?.setAttribute("content", availability);
-  let safeCanonical = window.location.href;
-  try {
-    const parsed = new URL(canonicalUrl, window.location.href);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") safeCanonical = parsed.href;
-  } catch {}
+  /* توحيد النطاق: canonical وog:url دائماً على الأصل بلا www، بلا بارامترات تتبع —
+   * حتى لو زار المستخدم عبر www أو حمل الرابط utm/fbclid. */
+  const safeCanonical = normalizeSiteUrl(canonicalUrl, window.location.href);
   document.getElementById("seo-canonical")?.setAttribute("href", safeCanonical);
+  document.querySelector('meta[property="og:url"]')?.setAttribute("content", safeCanonical);
 
   if (jsonLd) {
     const el = document.getElementById("seo-jsonld");

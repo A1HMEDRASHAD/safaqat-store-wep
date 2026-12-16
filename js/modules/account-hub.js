@@ -15,7 +15,8 @@ import {
   loginWithGoogle,
   logoutUser
 } from "../core/firebase-client.js";
-import { uploadAuthorMedia } from "../core/bridge-client.js";
+import { uploadAuthorMedia, requestInvoiceEmail, createOnlinePaymentSession } from "../core/bridge-client.js";
+import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
 import {
   Store,
   addToCart,
@@ -24,7 +25,8 @@ import {
   clearCart,
   getAutoCouponFor,
   isVipSubscriber,
-  notifyStore
+  notifyStore,
+  feature
 } from "../core/store.js";
 import {
   sanitizeCart,
@@ -67,6 +69,7 @@ const ORDER_STEPS = [
 
 const ORDER_STATUS_META = {
   pending_whatsapp: { label: "بانتظار تأكيدك على واتساب", cls: "badge-warning", icon: "message-circle", idx: 0 },
+  pending_payment: { label: "بانتظار الدفع الإلكتروني", cls: "badge-warning", icon: "credit-card", idx: 0 },
   confirmed: { label: "تم تأكيد طلبك", cls: "badge-info", icon: "check-circle-2", idx: 1 },
   preparing: { label: "جاري تجهيز وتغليف كتبك", cls: "badge-brand", icon: "package", idx: 2 },
   shipped: { label: "خرج مع المندوب للتوصيل", cls: "badge-info", icon: "truck", idx: 3 },
@@ -78,7 +81,7 @@ const PAYMENT_MODE_LABELS = {
   whatsapp_cod: "الدفع عند الاستلام (تأكيد واتساب)",
   cod: "الدفع عند الاستلام",
   bank_transfer: "تحويل بنكي",
-  online: "دفع إلكتروني"
+  online: ONLINE_PAYMENT_LABEL
 };
 
 const MAX_AUTHOR_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -234,7 +237,7 @@ function renderHub(container, ctx) {
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          ${Store.settings.siteSubscriptionSalesEnabled !== false ? `
+          ${feature("store.subscriptions") ? `
             <button type="button" id="btn-hub-upgrade" class="btn ${vip ? "btn-ghost" : "btn-primary"} btn-sm">
               <i data-lucide="crown"></i>
               <span>${vip ? "إدارة اشتراكك" : "باقات الاشتراك"}</span>
@@ -688,6 +691,7 @@ function openCheckoutModal(container, ctx) {
   const effectiveCoupon = getEffectiveCartCoupon();
   const calc = calculateCartTotals(effectiveCoupon);
   const currency = Store.settings.currency || "ر.س";
+  const onlineOn = feature("payments.online");
   const draftKey = "checkout_order";
   let gps = { lat: null, lng: null };
 
@@ -735,10 +739,27 @@ function openCheckoutModal(container, ctx) {
           <small id="chk-gps-st" class="text-muted"></small>
         </div>
 
+        ${onlineOn ? `
+        <div class="form-group full-span">
+          <label class="form-label">
+            <i data-lucide="wallet"></i>
+            <span>طريقة الدفع</span>
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <label class="pill-btn active" data-pay-cod-label style="cursor:pointer;">
+              <input type="radio" name="chk-pay-mode" value="cod" checked style="display:none;" />
+              <i data-lucide="banknote"></i>
+              <span>الدفع عند الاستلام</span>
+            </label>
+            ${onlinePaymentChoiceHtml({ onlineOn, inputName: "chk-pay-mode" })}
+          </div>
+          <small class="text-muted">الدفع الإلكتروني يتم على صفحة PayPal الآمنة بعد اعتماد الطلب، ولن تُدخل بيانات بطاقتك هنا.</small>
+        </div>` : ""}
+
         <div class="form-group full-span" style="padding:13px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:center;">
           <span style="display:inline-flex;align-items:center;gap:6px;">
             <i data-lucide="wallet" style="width:16px;height:16px;color:var(--brand-500);"></i>
-            <span>الإجمالي عند الاستلام:</span>
+            <span id="chk-total-label">الإجمالي عند الاستلام:</span>
           </span>
           <strong class="text-brand tabular-nums" style="font-size:1.15rem;">${formatCurrency(calc.total, currency)}</strong>
         </div>
@@ -755,6 +776,24 @@ function openCheckoutModal(container, ctx) {
   });
 
   bindFormDraft(draftKey, document.getElementById("chk-form-root"));
+
+  // اختيار طريقة الدفع (يظهر فقط والمفتاح مفعّل؛ عند الاستلام هو الافتراضي دائماً)
+  const payOnlineSelected = () =>
+    onlineOn && document.querySelector('input[name="chk-pay-mode"]:checked')?.value === "online";
+  if (onlineOn) {
+    const codLbl = document.querySelector("[data-pay-cod-label]");
+    const onlineLbl = document.querySelector("[data-pay-online-label]");
+    const paintPayChoice = () => {
+      const online = payOnlineSelected();
+      codLbl?.classList.toggle("active", !online);
+      onlineLbl?.classList.toggle("active", online);
+      const totalLbl = document.getElementById("chk-total-label");
+      if (totalLbl) totalLbl.textContent = online ? "الإجمالي للدفع الإلكتروني:" : "الإجمالي عند الاستلام:";
+    };
+    document.querySelectorAll('input[name="chk-pay-mode"]').forEach((r) =>
+      r.addEventListener("change", paintPayChoice));
+    paintPayChoice();
+  }
 
   const gpsBtn = document.getElementById("btn-auto-gps");
   gpsBtn.onclick = () => {
@@ -820,9 +859,14 @@ function openCheckoutModal(container, ctx) {
       return showToast("إجمالي الطلب غير صالح، راجع سلتك وحاول مجدداً.", "warning");
     }
 
+    const payOnline = payOnlineSelected();
+    if (payOnline && !canPayOnline({ onlineOn, user: Store.user, total: freshCalc.total })) {
+      return showToast("الدفع الإلكتروني بحساب وبريد موثّق ولإجمالي موجب فقط؛ اختر الدفع عند الاستلام أو راجع طلبك.", "warning");
+    }
+
     const ok = await confirmAction({
       title: "تأكيد اعتماد الطلب",
-      message: `هل أنت متأكد من إصدار الفاتورة بقيمة ${formatCurrency(freshCalc.total, currency)}؟`,
+      message: `هل أنت متأكد من إصدار الفاتورة بقيمة ${formatCurrency(freshCalc.total, currency)}${payOnline ? " والدفع إلكترونياً عبر PayPal" : " والدفع عند الاستلام"}؟`,
       confirmText: "نعم، اعتمد الطلب",
       icon: "file-check-2"
     });
@@ -836,8 +880,9 @@ function openCheckoutModal(container, ctx) {
         const payload = {
           orderNumber,
           ...identity,
-          status: "pending_whatsapp",
-          paymentMode: Store.runtime.paymentModeWeb || "whatsapp_cod",
+          status: payOnline ? "pending_payment" : "pending_whatsapp",
+          paymentMode: payOnline ? "online" : (Store.runtime.paymentModeWeb || "whatsapp_cod"),
+          ...(payOnline ? { paymentProvider: "paypal", paymentStatus: "unpaid" } : {}),
           items: validated.items.map((i) => ({
             id: i.id,
             type: i.type,
@@ -857,12 +902,30 @@ function openCheckoutModal(container, ctx) {
 
         try {
           const ref = await addDoc(collection(db, "orders"), payload);
+          // فاتورة البريد بعد الدفع لا قبله: الجسر يرسلها عند التقاط الدفع الإلكتروني
+          if (!payOnline && feature("orders.invoice_email")) {
+            requestInvoiceEmail("order", ref.id).catch(() => {});
+          }
           if (freshCalc.discount > 0 && effectiveCoupon?.code) {
             updateDoc(doc(db, "coupons", effectiveCoupon.code), { usedCount: increment(1) }).catch(() => {});
           }
           clearFormDraft(draftKey);
           hubState.manualCoupon = null;
           await clearCart();
+          if (payOnline) {
+            // الجسر ينشئ جلسة PayPal من إجمالي الطلب المحفوظ؛ المتصفح يحوّل فقط
+            try {
+              const session = await createOnlinePaymentSession("order", ref.id);
+              window.location.assign(session.approvalUrl);
+              return true;
+            } catch (payErr) {
+              hubState.tab = "orders";
+              closeModal();
+              renderHub(container, ctx);
+              showToast(payErr?.message || "حُفظ طلبك بانتظار الدفع؛ أكمل الدفع الإلكتروني من «طلباتي».", "danger");
+              return true;
+            }
+          }
           hubState.tab = "orders";
           closeModal();
           renderHub(container, ctx);
@@ -919,6 +982,7 @@ function openOrderInvoiceModal(order) {
         </div>
         <p style="font-weight:700;font-size:1.05rem;">تم حفظ طلبك وإصدار الفاتورة بنجاح</p>
         <p class="text-muted" style="margin-top:6px;font-size:0.9rem;">أكّد طلبك على واتساب دلوقتي عشان نجهزه ونوصله لك في أسرع وقت:</p>
+        ${feature("orders.invoice_email") ? `<p class="text-muted" style="margin-top:6px;font-size:0.88rem;">ستصلك نسخة الفاتورة الرسمية PDF على بريدك المسجل.</p>` : ""}
         <div class="tabular-nums" style="font-size:1.4rem;font-weight:800;color:var(--brand-600);margin:12px 0;">
           ${formatCurrency(order.total || 0, currency)}
         </div>
@@ -1134,6 +1198,12 @@ function renderOrdersTab() {
                   <span>تأكيد واتساب</span>
                 </a>
               ` : ""}
+              ${ord.status === "pending_payment" && feature("payments.online") ? `
+                <button type="button" class="btn btn-success btn-sm" data-pay-online="${escapeHtml(ord.id)}">
+                  <i data-lucide="credit-card"></i>
+                  <span>إكمال الدفع الإلكتروني</span>
+                </button>
+              ` : ""}
               <button type="button" class="btn btn-primary btn-sm" data-pdf-o="${escapeHtml(ord.id)}">
                 <i data-lucide="printer"></i>
                 <span>فاتورة PDF</span>
@@ -1142,7 +1212,7 @@ function renderOrdersTab() {
                 <i data-lucide="rotate-ccw"></i>
                 <span>اطلبه تاني</span>
               </button>
-              ${ord.status === "pending_whatsapp" ? `
+              ${ord.status === "pending_whatsapp" || ord.status === "pending_payment" ? `
                 <button type="button" class="btn btn-danger btn-sm" data-cncl="${escapeHtml(ord.id)}">
                   <i data-lucide="x-circle"></i>
                   <span>إلغاء الطلب</span>
@@ -1163,6 +1233,28 @@ function bindOrdersEvents(container, ctx) {
       await navigator.clipboard?.writeText(code).catch(() => {});
       triggerActionBurst(btn, "#16A34A");
       showToast("تم نسخ رقم الفاتورة.", "success", 2200);
+    });
+  });
+
+  container.querySelectorAll("[data-pay-online]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!Store.user || Store.user.emailVerified === false || !feature("payments.online")) {
+        return showToast("الدفع الإلكتروني بحساب وبريد موثّق فقط.", "warning");
+      }
+      runButtonAction(
+        btn,
+        async () => {
+          try {
+            const session = await createOnlinePaymentSession("order", btn.getAttribute("data-pay-online"));
+            window.location.assign(session.approvalUrl);
+            return true;
+          } catch (err) {
+            showToast(err?.message || "تعذر بدء الدفع الإلكتروني حالياً.", "danger");
+            return false;
+          }
+        },
+        { loadingText: "جاري التحويل للدفع...", doneText: "تم", restoreAfter: false }
+      );
     });
   });
 

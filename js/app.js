@@ -16,7 +16,8 @@ import {
   isVipSubscriber,
   ensureAllAuthors,
   ensureBundles,
-  ensureDistributors
+  ensureDistributors,
+  feature
 } from "./core/store.js";
 import {
   refreshIcons,
@@ -38,6 +39,7 @@ import * as AuthorsView from "./modules/authors-view.js";
 import * as OffersEvents from "./modules/offers-events.js";
 import * as SubscriptionsView from "./modules/subscriptions-view.js";
 import * as AccountHub from "./modules/account-hub.js";
+import * as ContractsView from "./modules/contracts-view.js";
 
 // 1. إقلاع فوري من التخزين المحلي بصفر انتظار
 hydrateFromCache();
@@ -320,6 +322,9 @@ function applySiteChrome() {
   els.footerSiteName.textContent = siteName;
   els.footerCopy.textContent = `© ${currentYear} جميع الحقوق محفوظة لـ ${siteName}`;
 
+  // رابط التعاقدات في التذييل يظهر فقط عند تفعيل مفتاحها من الكنترول
+  document.getElementById("footer-contracts-link")?.classList.toggle("hidden", !feature("contracts.tab"));
+
   // أيقونات التواصل الاجتماعي الأصلية (بما فيها TikTok وX بدقة SVG)
   const socials = Object.entries(s.socialLinks || {}).filter(([, url]) => Boolean(safeUrl(url)));
   els.footerSocials.innerHTML = socials.map(([k, url]) => {
@@ -344,14 +349,13 @@ function applySiteChrome() {
 }
 
 function restoreMainDock() {
-  const vis = Store.settings.visibility || {};
   const items = [
     { id: "home", icon: "home", label: "الرئيسية", visible: true },
     { id: "catalog", icon: "book-open", label: Store.labels.booksSection, visible: true },
-    { id: "authors", icon: "feather", label: Store.labels.authorsSection, visible: vis.authors !== false },
-    { id: "offers", icon: "gift", label: Store.labels.offersSection, visible: vis.offers !== false },
-    { id: "events", icon: "calendar-days", label: Store.labels.eventsSection, visible: vis.events !== false },
-    { id: "distribution", icon: "map-pin", label: Store.labels.distributionSection, visible: vis.distribution !== false }
+    { id: "authors", icon: "feather", label: Store.labels.authorsSection, visible: feature("store.section.authors") },
+    { id: "offers", icon: "gift", label: Store.labels.offersSection, visible: feature("store.section.offers") },
+    { id: "events", icon: "calendar-days", label: Store.labels.eventsSection, visible: feature("store.section.events") },
+    { id: "distribution", icon: "map-pin", label: Store.labels.distributionSection, visible: feature("store.section.distribution") }
   ]
     .filter((i) => i.visible)
     .slice(0, 6)
@@ -419,7 +423,7 @@ function renderSmartSearchResults() {
   const q = els.searchInput.value.trim().toLowerCase();
   if (q.length < 2) {
     const popularTags = Store.tagsIndex.slice(0, 10);
-    const hasSubs = Store.settings.siteSubscriptionSalesEnabled !== false && Store.packages.length > 0;
+    const hasSubs = feature("store.subscriptions") && Store.packages.length > 0;
     els.searchResults.innerHTML = `
       <div style="padding:14px;display:flex;flex-direction:column;gap:12px;">
         <p class="text-muted" style="font-size:0.86rem;display:flex;align-items:center;gap:6px;">
@@ -492,7 +496,7 @@ function renderSmartSearchResults() {
     });
   });
 
-  if (Store.settings.siteSubscriptionSalesEnabled !== false) {
+  if (feature("store.subscriptions")) {
     Store.packages.forEach((p) => {
       pool.push({
         route: "subscriptions",
@@ -513,6 +517,19 @@ function renderSmartSearchResults() {
       hay: `${t} #${t}`.toLowerCase()
     });
   });
+
+  if (feature("contracts.tab")) {
+    Store.contracts.forEach((c) => {
+      pool.push({
+        route: `contract/${c.id}`,
+        title: c.title || "",
+        subtitle: "تعاقدات الدار",
+        icon: "file-signature",
+        image: c.imageUrl || "",
+        hay: `${c.title || ""} ${c.summary || ""} ${c.authorName || ""} ${c.bookTitle || ""} تعاقد تعاقدات`.toLowerCase()
+      });
+    });
+  }
 
   Store.bundles.forEach((bnd) => {
     pool.push({
@@ -641,6 +658,11 @@ async function renderRoute() {
     currentRouteKey = "events";
     restoreMainDock();
     await OffersEvents.renderEvents(els.storeView, ctx);
+  } else if ((page === "contracts" || page === "contract") && feature("contracts.tab")) {
+    currentRouteKey = "events";
+    restoreMainDock();
+    if (page === "contract" && id) await ContractsView.renderDetail(els.storeView, { ...ctx, id });
+    else await ContractsView.renderList(els.storeView, ctx);
   } else if (page === "distribution") {
     currentRouteKey = "distribution";
     restoreMainDock();

@@ -9,8 +9,11 @@ import {
   Store,
   ensureAllAuthors,
   ensureAuthorById,
-  toggleFollowAuthor
+  toggleFollowAuthor,
+  feature,
+  ensureContracts
 } from "../core/store.js";
+import { authorHref, contractHref } from "../core/links.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
   refreshIcons,
@@ -145,7 +148,7 @@ export async function renderList(container, ctx) {
               }
               <div style="padding-top:32px;min-width:0;flex:1;">
                 <h2 style="font-size:1.05rem;display:flex;align-items:center;gap:5px;">
-                  <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</span>
+                  <a href="${escapeHtml(authorHref(a.id))}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</a>
                   ${verified ? verifiedBadgeHtml() : ""}
                 </h2>
               </div>
@@ -174,7 +177,11 @@ export async function renderList(container, ctx) {
     }).join("");
 
     grid.querySelectorAll("[data-open-author]").forEach((card) => {
-      card.addEventListener("click", () => navigate(`author/${card.getAttribute("data-open-author")}`));
+      card.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        navigate(`author/${card.getAttribute("data-open-author")}`);
+      });
     });
     refreshIcons(grid);
   };
@@ -219,9 +226,12 @@ export async function renderDetail(container, ctx) {
     return;
   }
 
-  const showSnippetsTab = Store.settings.visibility?.authorSnippets !== false;
+  const showSnippetsTab = feature("store.section.authorSnippets");
   if (!showSnippetsTab) authorDetailTab = "books";
 
+  const authorContracts = feature("contracts.tab")
+    ? (await ensureContracts().catch(() => [])).filter((c) => c.authorId === author.id).slice(0, 6)
+    : [];
   const [authorBooksSnap, snipsSnap] = await Promise.all([
     getDocs(query(collection(db, "books"), where("authorId", "==", author.id))).catch(() => ({ docs: [] })),
     showSnippetsTab
@@ -418,6 +428,18 @@ export async function renderDetail(container, ctx) {
         </p>
       </div>
     </section>
+
+    ${authorContracts.length > 0 ? `
+      <section class="glass-card section-card">
+        <div class="section-header" style="margin-bottom:10px;">
+          <h2 class="section-title"><i data-lucide="file-signature"></i><span>تعاقدات المؤلف مع الدار</span></h2>
+          <a class="btn btn-ghost btn-sm" href="?p=contracts"><span>كل التعاقدات</span><i data-lucide="arrow-left"></i></a>
+        </div>
+        <div class="contract-chips">
+          ${authorContracts.map((c) => `<a class="contract-chip" href="${escapeHtml(contractHref(c.id))}"><i data-lucide="file-signature"></i><span>${escapeHtml(c.title || "إعلان تعاقد")}</span></a>`).join("")}
+        </div>
+      </section>
+    ` : ""}
 
     <!-- تبويبات إصدارات المؤلف ومقتطفاته -->
     <div class="pills-strip" role="tablist">

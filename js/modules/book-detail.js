@@ -22,7 +22,9 @@ import {
   registerStockAlert,
   recordInterestSignal,
   isVipSubscriber,
-  isAuthorVerified
+  isAuthorVerified,
+  ensureContracts,
+  feature
 } from "../core/store.js";
 import { getSimilarBooks } from "../core/recommendations.js";
 import {
@@ -48,6 +50,8 @@ import {
   runButtonAction,
   triggerActionBurst
 } from "../core/ui.js";
+import { stripEmoji } from "../core/safe.js";
+import { contractHref } from "../core/links.js";
 
 function triggerSmartDeepLink(book) {
   const links = Store.settings.appLinks || {};
@@ -159,14 +163,13 @@ export async function render(container, ctx) {
   }
 
   const currency = Store.settings.currency || "ر.س";
-  const vis = Store.settings.visibility || {};
   const appName = Store.labels.appName || "ص";
   const canBuyPaper =
-    vis.paperBooks !== false &&
+    feature("store.section.paperBooks") &&
     (book.availability === "both" || book.availability === "paper_only" || !book.availability) &&
     Number(book.paperStock ?? 1) > 0 &&
     Number(book.paperPrice) > 0;
-  const canReadDigital = vis.ebooks !== false && book.availability !== "paper_only";
+  const canReadDigital = feature("store.section.ebooks") && book.availability !== "paper_only";
   const isOutOfPaper =
     book.availability === "paper_out_of_stock" ||
     (book.availability !== "ebook_only" && Number(book.paperStock ?? 1) <= 0);
@@ -185,7 +188,7 @@ export async function render(container, ctx) {
 
   updateSeoMeta({
     title: `${book.title} — ${book.authorName || ""} | ${Store.labels.siteName}`,
-    description: (book.description || `اطلب كتاب ${book.title} من ${Store.labels.siteName}`).slice(0, 155),
+    description: (stripEmoji(book.description) || `اطلب كتاب ${book.title} من ${Store.labels.siteName}`).slice(0, 155),
     image: book.coverUrl || Store.branding.ogImageUrl || "./assets/icon-512.png",
     ogType: "product",
     price: canBuyPaper ? (book.paperPrice || 0) : "",
@@ -199,7 +202,7 @@ export async function render(container, ctx) {
       isbn: book.isbn || undefined,
       numberOfPages: safeCount(book.pagesCount) || undefined,
       image: book.coverUrl ? [book.coverUrl] : undefined,
-      description: book.description || undefined,
+      description: stripEmoji(book.description) || undefined,
       brand: { "@type": "Brand", name: Store.labels.siteName },
       aggregateRating:
         Number(book.ratingCount || 0) > 0
@@ -380,6 +383,10 @@ export async function render(container, ctx) {
     });
 
   const similarBooks = getSimilarBooks(book, 6);
+  const bookContracts = feature("contracts.tab")
+    ? (await ensureContracts().catch(() => [])).filter((c) => c.bookId === book.id).slice(0, 3)
+    : [];
+  if (ctx.isStale?.()) return;
 
   container.innerHTML = `
     <!-- البطاقة الفاخرة للكتاب: مجسم 360° بهالته الضوئية + كافة التفاصيل -->
@@ -517,7 +524,7 @@ export async function render(container, ctx) {
           <span>نبذة عن الكتاب</span>
         </h2>
         <p style="white-space:pre-line;color:var(--text-secondary);line-height:1.88;">
-          ${escapeHtml(book.description || "لسّه ما انضافتش نبذة للكتاب ده.")}
+          ${escapeHtml(stripEmoji(book.description) || "لسّه ما انضافتش نبذة للكتاب ده.")}
         </p>
 
         ${(book.tags || []).length > 0 ? `
@@ -541,7 +548,7 @@ export async function render(container, ctx) {
     }) : ""}
 
     <!-- التقييمات (تقييم واحد فقط لكل مستخدم مع إمكانية التعديل) -->
-    ${vis.reviews !== false ? `
+    ${feature("store.section.reviews") ? `
       <section class="glass-card section-card">
         <div class="section-header">
           <h2 class="section-title">
@@ -654,6 +661,17 @@ export async function render(container, ctx) {
               <p>لسّه مفيش تعليقات هنا — افتح باب النقاش.</p>
             </div>
           ` : topComments.map((c) => renderCommentNode(c, repliesMap.get(c.id) || [])).join("")}
+        </div>
+      </section>
+    ` : ""}
+
+    ${bookContracts.length > 0 ? `
+      <section class="glass-card section-card">
+        <div class="section-header" style="margin-bottom:10px;">
+          <h2 class="section-title"><i data-lucide="file-signature"></i><span>تعاقدات مرتبطة بهذا الكتاب</span></h2>
+        </div>
+        <div class="contract-chips">
+          ${bookContracts.map((c) => `<a class="contract-chip" href="${escapeHtml(contractHref(c.id))}"><i data-lucide="file-signature"></i><span>${escapeHtml(c.title || "إعلان تعاقد")}</span></a>`).join("")}
         </div>
       </section>
     ` : ""}

@@ -43,3 +43,53 @@ export async function uploadTransferReceipt(file) {
     throw err;
   }
 }
+
+/**
+ * طلب إرسال فاتورة PDF لبريد العميل عبر الجسر (خلف مفتاح orders.invoice_email).
+ * يُرسل النوع والمعرّف فقط؛ الجسر يتحقق من الملكية والبريد الموثّق ويقرأ
+ * الطلب وبيانات التسجيل ويولّد PDF ويرسله. الفشل لا يكسر الطلب أبداً.
+ */
+/**
+ * إنشاء جلسة دفع إلكتروني عبر الجسر (خلف مفتاح payments.online).
+ * يُرسل النوع والمعرّف والمزوّد فقط — لا مبلغ ولا مفاتيح ولا روابط عودة من
+ * المتصفح. الجسر يتحقق من الملكية والبريد الموثّق والمفتاح، ويقرأ الإجمالي
+ * من الطلب في Firestore، وينشئ طلب PayPal بمفاتيحه، ويعيد approvalUrl.
+ * يُرفض أي رابط موافقة خارج paypal.com. يرمي عند الفشل ليبقى الطلب محفوظاً
+ * بحالة pending_payment وقابلاً لإكمال الدفع لاحقاً من «طلباتي».
+ */
+export async function createOnlinePaymentSession(kind, id) {
+  const { buildOnlinePaymentRequest, isAllowedApprovalUrl } = await import("./online-payment.js");
+  const payload = buildOnlinePaymentRequest(kind, id);
+  if (!payload) throw new Error("طلب الدفع غير صالح.");
+  const token = await getFreshIdToken().catch(() => null);
+  if (!token) throw new Error("سجّل دخولك بحساب موثّق لإتمام الدفع الإلكتروني.");
+  const res = await fetch(`${BRIDGE_BASE_URL}/payments/create-session`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false || !isAllowedApprovalUrl(data.approvalUrl)) {
+    throw new Error(data.message || "تعذر بدء الدفع الإلكتروني حالياً، طلبك محفوظ ويمكنك إكمال الدفع لاحقاً.");
+  }
+  return { approvalUrl: data.approvalUrl };
+}
+
+export async function requestInvoiceEmail(kind, id) {
+  const { buildInvoiceEmailRequest } = await import("./invoice-email.js");
+  const payload = buildInvoiceEmailRequest(kind, id);
+  if (!payload) return { ok: false, skipped: true };
+  const token = await getFreshIdToken().catch(() => null);
+  if (!token) return { ok: false, skipped: true };
+  try {
+    const res = await fetch(`${BRIDGE_BASE_URL}/invoice-email`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok && data.ok !== false, status: res.status };
+  } catch {
+    return { ok: false };
+  }
+}

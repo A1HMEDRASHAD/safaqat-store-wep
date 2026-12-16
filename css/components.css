@@ -1727,3 +1727,122 @@ textarea.form-control { min-height: 90px; resize: vertical; }
   .order-step-dot { width: 28px; height: 28px; }
   .order-step:not(:last-child)::after { top: 13px; }
 }
+
+/* ============================================================================
+ * التعاقدات: بطاقات زجاجية فاخرة وصفحة كاملة (تعمل باللوك الحالي أيضاً)
+ * ========================================================================== */
+.contracts-grid { align-items: stretch; }
+.contract-card { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.contract-card-media { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; }
+.contract-card-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--transition-smooth); }
+.contract-card:hover .contract-card-media img { transform: scale(1.04); }
+.contract-card-placeholder {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--brand-soft), rgba(255,255,255,.65)); color: var(--brand-600);
+}
+.contract-card-placeholder svg { width: 42px; height: 42px; }
+.contract-card-badges { position: absolute; top: 10px; inset-inline-start: 10px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 2; }
+.contract-card-body { display: flex; flex-direction: column; gap: 8px; padding: 16px; flex: 1; }
+.contract-date { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); font-weight: 600; }
+.contract-date svg { width: 13px; height: 13px; color: var(--brand-500); }
+.contract-card-title { font-size: 1.08rem; line-height: 1.5; }
+.contract-card-title a:hover { color: var(--brand-600); }
+.contract-card-summary {
+  color: var(--text-secondary); font-size: .88rem; line-height: 1.75;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.contract-chips { display: flex; gap: 7px; flex-wrap: wrap; }
+.contract-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; min-height: 34px;
+  border-radius: var(--radius-pill); border: 1px solid var(--glass-border);
+  background: rgba(255,255,255,.72); font-size: .82rem; font-weight: 700; color: var(--text-secondary);
+}
+a.contract-chip:hover { border-color: var(--brand-border); color: var(--brand-600); background: var(--brand-surface); }
+.contract-chip svg { width: 14px; height: 14px; color: var(--brand-500); flex-shrink: 0; }
+.contract-card-cta { margin-top: auto; align-self: flex-start; }
+.contract-detail { overflow: hidden; padding: 0; }
+.contract-detail-media { aspect-ratio: 16 / 8; overflow: hidden; }
+.contract-detail-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.contract-detail-body { display: flex; flex-direction: column; gap: 13px; padding: clamp(18px, 4vw, 34px); }
+.contract-detail-title { font-size: clamp(1.45rem, 4vw, 2.2rem); line-height: 1.4; }
+.contract-detail-summary { color: var(--text-secondary); font-size: 1.02rem; line-height: 1.9; }
+.contract-detail-text { white-space: pre-line; color: var(--text-secondary); line-height: 2; font-size: .97rem; }
+.contract-linked-card { display: flex; align-items: center; gap: 13px; }
+.contract-linked-card > span:nth-child(2) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.contract-linked-avatar { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; flex-shrink: 0; display: block; }
+.contract-linked-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.contract-linked-cover { width: 48px; height: 68px; border-radius: 10px; overflow: hidden; flex-shrink: 0; display: block; }
+.contract-linked-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.contract-linked-icon {
+  width: 52px; height: 52px; border-radius: 16px; flex-shrink: 0; display: flex;
+  align-items: center; justify-content: center; background: var(--brand-soft); color: var(--brand-600);
+}
+
+/* ============================================================================
+ * اللوك الزجاجي v2 — انقلاب بصري 360° خلف مفتاح design.glass_v2 فقط.
+ * إطفاء المفتاح يعيد اللوك الحالي فوراً دون نشر. كل القواعد تحت body.glass-v2.
+ * ========================================================================== */
+body.glass-v2 .glass-card {
+  background: linear-gradient(150deg, rgba(255,255,255,.88), rgba(255,255,255,.58) 55%, rgba(254,242,242,.66));
+  border: 1px solid rgba(255,255,255,.75);
+  box-shadow: var(--glass-inner-highlight), 0 20px 46px rgba(45,18,18,.13);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body.glass-v2 .glass-card { background: rgba(255,255,255,.96); }
+}
+/* إطار زجاجي شفاف حول الأغلفة والصور في كل مكان */
+body.glass-v2 .glass-frame,
+body.glass-v2 .book-cover-wrap {
+  position: relative;
+  border-radius: var(--radius-cover);
+  padding: 5px;
+  background: var(--glass-frame-gradient);
+  box-shadow: var(--glass-inner-highlight), var(--shadow-cover);
+}
+body.glass-v2 .glass-frame > img,
+body.glass-v2 .book-cover-wrap > .book-cover-img {
+  border-radius: calc(var(--radius-cover) - 4px);
+}
+body.glass-v2 .glass-frame::after,
+body.glass-v2 .book-cover-wrap::after {
+  content: ""; position: absolute; inset: 5px; border-radius: calc(var(--radius-cover) - 4px);
+  background: var(--glass-cover-sheen); pointer-events: none; z-index: 1;
+}
+body.glass-v2 .book-card-badges, body.glass-v2 .book-card-fav { z-index: 3; }
+body.glass-v2 .book-card { border-radius: 22px; }
+body.glass-v2 .book-card:hover { transform: translateY(-5px); box-shadow: var(--glass-inner-highlight), 0 28px 56px rgba(45,18,18,.18); }
+body.glass-v2 .contract-card, body.glass-v2 .contract-detail { border-radius: 24px; }
+body.glass-v2 .contract-card-media, body.glass-v2 .contract-detail-media { border-radius: 0; padding: 6px; }
+body.glass-v2 .contract-card-media::after, body.glass-v2 .contract-detail-media::after { inset: 6px; }
+body.glass-v2 .contract-chip, body.glass-v2 .pill-btn, body.glass-v2 .badge {
+  background: linear-gradient(140deg, rgba(255,255,255,.92), rgba(255,255,255,.55));
+  border-color: rgba(255,255,255,.8);
+  box-shadow: var(--glass-inner-highlight), var(--shadow-xs);
+  backdrop-filter: blur(14px) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(14px) saturate(var(--glass-saturate));
+}
+body.glass-v2 .pill-btn.active, body.glass-v2 .badge-solid {
+  background: linear-gradient(135deg, var(--brand-500), var(--brand-600)); color: #fff;
+}
+body.glass-v2 .btn-primary, body.glass-v2 .btn-success, body.glass-v2 .btn-dark {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 12px 26px var(--brand-glow);
+}
+body.glass-v2 .form-control, body.glass-v2 .search-overlay-input {
+  background: linear-gradient(150deg, rgba(255,255,255,.94), rgba(255,255,255,.68));
+  border-color: rgba(255,255,255,.85);
+  box-shadow: var(--glass-inner-highlight), var(--shadow-xs);
+}
+body.glass-v2 .site-banner .banner-inner, body.glass-v2 .store-dock, body.glass-v2 .modal-dialog {
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+}
+body.glass-v2 img { border-radius: var(--radius-cover); }
+body.glass-v2 .contract-linked-avatar, body.glass-v2 .contract-linked-avatar img { border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) {
+  body.glass-v2 .book-card:hover, body.glass-v2 .contract-card:hover .contract-card-media img { transform: none; }
+}
+.book-cover-link { display: block; width: 100%; height: 100%; }
+.book-cover-link .book-cover-placeholder { display: flex; }
+body.glass-v2 .book-cover-link { border-radius: calc(var(--radius-cover) - 4px); overflow: hidden; }

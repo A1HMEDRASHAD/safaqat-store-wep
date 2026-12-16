@@ -19,3 +19,15 @@ export function safeUrl(url) {
 export function safeCount(value) {
   return Math.max(0, Math.floor(Number(value) || 0));
 }
+
+/**
+ * تنقية إيموجي عند العرض فقط (نبذات كتب مستوردة قديمة): لا تعدّل البيانات
+ * الأصلية في Firestore، وتترك العربية والأرقام وعلامات الترقيم والأسهم.
+ */
+export function stripEmoji(text) {
+  return String(text ?? "")
+    .replace(/[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\u200D]/gu, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ +\n/g, "\n")
+    .trim();
+}

@@ -253,3 +253,14 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* اللوك الزجاجي v2 (خلف مفتاح design.glass_v2): متغيرات الإطار الشفاف واللمعة */
+:root {
+  --glass-frame-gradient: linear-gradient(135deg, rgba(255,255,255,.9), rgba(255,255,255,.28) 42%, rgba(198,40,40,.20));
+  --glass-inner-highlight: inset 0 1px 0 rgba(255,255,255,.92), inset 0 0 0 1px rgba(255,255,255,.38);
+  --glass-cover-sheen: linear-gradient(115deg, rgba(255,255,255,.30), transparent 44%);
+  --glass-blur-strong: 28px;
+  --glass-saturate: 1.35;
+  --radius-cover: 14px;
+  --shadow-cover: 0 18px 38px rgba(45,18,18,.20), 0 4px 10px rgba(45,18,18,.10);
+}

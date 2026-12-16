@@ -11,12 +11,14 @@ import {
   increment,
   serverTimestamp
 } from "../core/firebase-client.js";
-import { uploadTransferReceipt } from "../core/bridge-client.js";
+import { uploadTransferReceipt, requestInvoiceEmail, createOnlinePaymentSession } from "../core/bridge-client.js";
+import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
 import {
   Store,
   ensurePaymentMethods,
   getAutoCouponFor,
-  isVipSubscriber
+  isVipSubscriber,
+  feature
 } from "../core/store.js";
 import {
   refreshIcons,
@@ -44,6 +46,12 @@ const SUB_ORDER_META = {
     label: "جاري مراجعة الإيصال والتفعيل",
     cls: "badge-warning",
     icon: "clock",
+    stepIdx: 1
+  },
+  pending_payment: {
+    label: "بانتظار الدفع الإلكتروني",
+    cls: "badge-warning",
+    icon: "credit-card",
     stepIdx: 1
   },
   pending_whatsapp: {
@@ -139,7 +147,7 @@ export async function render(container, ctx) {
 
   const appName = Store.labels.appName || "ص";
   const currency = Store.settings.currency || "ر.س";
-  const salesOpen = Store.settings.siteSubscriptionSalesEnabled !== false;
+  const salesOpen = feature("store.subscriptions");
   const extCenter = Store.branding.externalSubCenter || {};
   const vip = isVipSubscriber();
   const remainingDays = vip ? getRemainingDays(Store.subscription?.expiresAt) : null;
@@ -363,6 +371,9 @@ export async function render(container, ctx) {
       if (!Store.user) {
         return ctx.promptLogin("سجّل دخولك الأول بجوجل عشان نربط اشتراكك بحسابك وتقدر تتابع تفعيله.");
       }
+      if (Store.user.emailVerified === false) {
+        return showToast("وثّق بريدك الإلكتروني أولاً لإتمام الاشتراك، ثم حاول مجدداً.", "warning");
+      }
       const pkg = Store.packages.find((p) => p.id === btn.getAttribute("data-choose-pkg"));
       if (pkg) openSubscribeFlowModal(pkg, autoPkgCoupon);
     });
@@ -495,6 +506,12 @@ export async function render(container, ctx) {
                       <span>عرض الإيصال</span>
                     </a>
                   ` : ""}
+                  ${ord.status === "pending_payment" && feature("payments.online") ? `
+                    <button type="button" class="btn btn-success btn-sm" data-pay-sub-online="${escapeHtml(ord.id)}">
+                      <i data-lucide="credit-card"></i>
+                      <span>إكمال الدفع الإلكتروني</span>
+                    </button>
+                  ` : ""}
                   ${(ord.status === "pending_verification" || ord.status === "pending_whatsapp") && waUrl ? `
                     <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
                       <i data-lucide="message-circle"></i>
@@ -519,6 +536,28 @@ export async function render(container, ctx) {
         await navigator.clipboard?.writeText(val).catch(() => {});
         triggerActionBurst(btn, "#16A34A");
         showToast("تم نسخ رقم تذكرة الاشتراك.", "success", 2200);
+      });
+    });
+
+    zone.querySelectorAll("[data-pay-sub-online]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!Store.user || Store.user.emailVerified === false || !feature("payments.online")) {
+          return showToast("الدفع الإلكتروني بحساب وبريد موثّق فقط.", "warning");
+        }
+        runButtonAction(
+          btn,
+          async () => {
+            try {
+              const session = await createOnlinePaymentSession("subscription_order", btn.getAttribute("data-pay-sub-online"));
+              window.location.assign(session.approvalUrl);
+              return true;
+            } catch (err) {
+              showToast(err?.message || "تعذر بدء الدفع الإلكتروني حالياً.", "danger");
+              return false;
+            }
+          },
+          { loadingText: "جاري التحويل للدفع...", doneText: "تم", restoreAfter: false }
+        );
       });
     });
 
@@ -563,9 +602,10 @@ export async function render(container, ctx) {
  * نافذة إتمام الاشتراك: البريد المستفيد + الكوبون (مع التحقق الكامل والإزالة) + طرق التحويل + معاينة الإيصال + التأكيد
  */
 function openSubscribeFlowModal(pkg, autoCoupon) {
-  // الاشتراكات والشراء بحساب دائماً، لا شراء كضيف
-  if (!Store.user) return;
+  // الاشتراكات والشراء بحساب وبريد موثّق دائماً، لا شراء كضيف أبداً
+  if (!Store.user || Store.user.emailVerified === false) return;
   const currency = Store.settings.currency || "ر.س";
+  const onlineOn = feature("payments.online");
   const myEmail = (Store.user?.email || "").toLowerCase();
   const draftKey = `sub_flow_${pkg.id}`;
 
@@ -713,6 +753,24 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
           <div id="sub-price-summary" style="margin-top:9px;padding:12px 14px;border-radius:var(--radius-md);background:rgba(255,255,255,0.9);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:7px;"></div>
         </div>
 
+        ${onlineOn ? `
+        <div class="form-group full-span">
+          <label class="form-label">
+            <i data-lucide="wallet"></i>
+            <span>طريقة الدفع</span>
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <label class="pill-btn active" data-pay-transfer-label style="cursor:pointer;">
+              <input type="radio" name="sub-pay-mode" value="transfer" checked style="display:none;" />
+              <i data-lucide="landmark"></i>
+              <span>تحويل بنكي + إيصال</span>
+            </label>
+            ${onlinePaymentChoiceHtml({ onlineOn, inputName: "sub-pay-mode" })}
+          </div>
+          <small class="text-muted">الدفع الإلكتروني يتم على صفحة PayPal الآمنة بعد إصدار الفاتورة، بلا إيصال تحويل.</small>
+        </div>` : ""}
+
+        <div id="sub-transfer-zone" class="form-grid" style="grid-column:1/-1;">
         <!-- اختيار البنك أو المحفظة -->
         ${Store.paymentMethods.length > 0 ? `
           <div class="form-group full-span">
@@ -747,6 +805,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
           <small id="sub-receipt-status" class="text-muted">بياناتك تُحفظ مؤقتاً تلقائياً لكي لا تفقدها عند الانتقال لتطبيق البنك.</small>
           <div id="sub-receipt-preview-box" class="hidden"></div>
         </div>
+        </div>
       </div>
     `,
     footerHtml: `
@@ -761,6 +820,25 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
 
   const flowRoot = document.getElementById("sub-flow-root");
   bindFormDraft(draftKey, flowRoot);
+
+  // اختيار طريقة الدفع (فقط والمفتاح مفعّل؛ التحويل البنكي هو الافتراضي دائماً)
+  const payOnlineSelected = () =>
+    onlineOn && document.querySelector('input[name="sub-pay-mode"]:checked')?.value === "online";
+  if (onlineOn) {
+    const transferLbl = document.querySelector("[data-pay-transfer-label]");
+    const onlineLbl = document.querySelector("[data-pay-online-label]");
+    const paintPayChoice = () => {
+      const online = payOnlineSelected();
+      transferLbl?.classList.toggle("active", !online);
+      onlineLbl?.classList.toggle("active", online);
+      document.getElementById("sub-transfer-zone")?.classList.toggle("hidden", online);
+      paintPriceSummary();
+    };
+    document.querySelectorAll('input[name="sub-pay-mode"]').forEach((r) =>
+      r.addEventListener("change", paintPayChoice));
+    // paintPriceSummary تُعرَّف أسفل؛ يُستدعى التبديل الأول بعد تعريفها
+    queueMicrotask(paintPayChoice);
+  }
 
   // تحديث ملخص السعر والخصم لحظياً
   const paintPriceSummary = () => {
@@ -783,7 +861,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
         </div>
       ` : ""}
       <div style="display:flex;justify-content:space-between;align-items:center;padding-top:7px;border-top:1px solid var(--glass-border);font-size:1.08rem;">
-        <strong>المبلغ المطلوب تحويله</strong>
+        <strong>${payOnlineSelected() ? "المبلغ المطلوب دفعه إلكترونياً" : "المبلغ المطلوب تحويله"}</strong>
         <strong class="text-brand tabular-nums">${formatCurrency(t.total, currency)}</strong>
       </div>
     `;
@@ -970,8 +1048,8 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
 
   const submitBtn = document.getElementById("btn-sf-submit");
   submitBtn.onclick = async () => {
-    if (!Store.user) {
-      return showToast("الاشتراك يتطلب تسجيل الدخول أولاً.", "warning");
+    if (!Store.user || Store.user.emailVerified === false) {
+      return showToast("الاشتراك بحساب وبريد موثّق فقط. سجّل دخولك ووثّق بريدك ثم حاول مجدداً.", "warning");
     }
     if (isUploadingReceipt) {
       return showToast("انتظر ثانية حتى يكتمل رفع صورة الإيصال.", "warning");
@@ -988,14 +1066,18 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
     if (!customerName || customerPhone.replace(/[^\d]/g, "").length < 7) {
       return showToast("يرجى كتابة اسمك ورقم الجوال بشكل صحيح للتواصل.", "warning");
     }
-    if (Store.paymentMethods.length > 0 && !receiptUrl) {
+    const payOnline = payOnlineSelected();
+    if (!payOnline && Store.paymentMethods.length > 0 && !receiptUrl) {
       return showToast("يرجى رفع صورة إيصال التحويل البنكي أولاً لإتمام الاشتراك.", "warning");
     }
 
     const totals = computeTotals();
+    if (payOnline && !canPayOnline({ onlineOn, user: Store.user, total: totals.total })) {
+      return showToast("الدفع الإلكتروني بحساب وبريد موثّق ولإجمالي موجب فقط؛ اختر التحويل البنكي أو راجع الباقة.", "warning");
+    }
     const ok = await confirmAction({
       title: "تأكيد إصدار فاتورة الاشتراك",
-      message: `هل أنت متأكد من طلب باقة «${pkg.name}» للحساب (${targetEmail}) بمبلغ ${formatCurrency(totals.total, currency)}؟`,
+      message: `هل أنت متأكد من طلب باقة «${pkg.name}» للحساب (${targetEmail}) بمبلغ ${formatCurrency(totals.total, currency)}${payOnline ? " والدفع إلكترونياً عبر PayPal" : ""}؟`,
       confirmText: "نعم، أصدر الفاتورة",
       icon: "crown"
     });
@@ -1021,22 +1103,39 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
           discount: totals.discount,
           couponCode: totals.discount > 0 ? (totals.coupon?.code || "") : "",
           total: totals.total,
-          paymentMethodId: bank?.id || "",
-          paymentMethodName: bank?.bankName || "تحويل مباشر",
-          receiptUrl,
-          receiptKey,
-          status: receiptUrl ? "pending_verification" : "pending_whatsapp",
+          paymentMethodId: payOnline ? "" : (bank?.id || ""),
+          paymentMethodName: payOnline ? ONLINE_PAYMENT_LABEL : (bank?.bankName || "تحويل مباشر"),
+          ...(payOnline ? { paymentMode: "online", paymentProvider: "paypal", paymentStatus: "unpaid" } : {}),
+          receiptUrl: payOnline ? "" : receiptUrl,
+          receiptKey: payOnline ? "" : receiptKey,
+          status: payOnline ? "pending_payment" : (receiptUrl ? "pending_verification" : "pending_whatsapp"),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         };
 
         try {
           const ref = await addDoc(collection(db, "subscription_orders"), payload);
+          // فاتورة البريد بعد الدفع لا قبله: الجسر يرسلها عند التقاط الدفع الإلكتروني
+          if (!payOnline && feature("orders.invoice_email")) {
+            requestInvoiceEmail("subscription_order", ref.id).catch(() => {});
+          }
           if (totals.discount > 0 && totals.coupon?.code) {
             updateDoc(doc(db, "coupons", totals.coupon.code), { usedCount: increment(1) }).catch(() => {});
           }
           cleanupPreviewUrl();
           clearFormDraft(draftKey);
+          if (payOnline) {
+            // الجسر ينشئ جلسة PayPal من إجمالي الطلب المحفوظ؛ المتصفح يحوّل فقط
+            try {
+              const session = await createOnlinePaymentSession("subscription_order", ref.id);
+              window.location.assign(session.approvalUrl);
+              return true;
+            } catch (payErr) {
+              closeModal();
+              showToast(payErr?.message || "حُفظ طلب اشتراكك بانتظار الدفع؛ أكمل الدفع الإلكتروني من طلبات اشتراكك أسفل الصفحة.", "danger");
+              return true;
+            }
+          }
           closeModal();
           openSubscriptionSuccessModal({ id: ref.id, ...payload, createdAt: new Date() });
           return true;

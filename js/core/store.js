@@ -18,6 +18,7 @@ import {
   serverTimestamp
 } from "./firebase-client.js";
 import { safeUrl } from "./safe.js";
+import { normalizeFeatures, isFeatureOn } from "./features.js";
 import {
   sanitizeCart,
   sanitizeCartItem,
@@ -145,6 +146,7 @@ export const Store = {
     },
     socialLinks: {}
   },
+  features: {},
   runtime: {
     maintenanceMode: false,
     maintenanceMessage: "بنحدّث الموقع حالياً عشان نرجع لك بتجربة أحلى وأسرع!",
@@ -165,6 +167,8 @@ export const Store = {
   bundlesLoaded: false,
   events: [],
   eventsLoaded: false,
+  contracts: [],
+  contractsLoaded: false,
   distributors: [],
   distributorsLoaded: false,
   packages: [],
@@ -240,6 +244,15 @@ export function isVipSubscriber() {
   return Date.parse(s.expiresAt) > Date.now();
 }
 
+/** مفتاح ميزة من settings/features مع توافق رجعي (انظر features.js). */
+export function feature(key) {
+  return isFeatureOn(Store.features, key, Store.settings);
+}
+
+function applyFeatureChrome() {
+  document.body?.classList.toggle("glass-v2", feature("design.glass_v2"));
+}
+
 export function isAuthorVerified(authorIdOrEmail) {
   if (!authorIdOrEmail) return false;
   const low = String(authorIdOrEmail).toLowerCase().trim();
@@ -261,6 +274,7 @@ export function hydrateFromCache() {
     if (cached.branding) Store.branding = deepMerge(structuredClone(DEFAULT_BRANDING), cached.branding);
     if (cached.settings) Store.settings = deepMerge(Store.settings, cached.settings);
     if (cached.runtime) Store.runtime = deepMerge(Store.runtime, cached.runtime);
+    if (cached.features) Store.features = normalizeFeatures({ flags: cached.features });
     if (Array.isArray(cached.categories)) Store.categories = cached.categories;
     if (Array.isArray(cached.books)) Store.books = cached.books;
     if (Array.isArray(cached.authors)) {
@@ -269,6 +283,7 @@ export function hydrateFromCache() {
     }
     if (Array.isArray(cached.packages)) Store.packages = cached.packages;
     applyDynamicBranding();
+    applyFeatureChrome();
   } catch (_) {}
 }
 
@@ -279,6 +294,7 @@ function saveBootCache() {
       branding: Store.branding,
       settings: Store.settings,
       runtime: Store.runtime,
+      features: Store.features,
       categories: Store.categories,
       books: Store.books.slice(0, 16),
       authors: Store.authors.slice(0, 20),
@@ -300,11 +316,12 @@ function rebuildVerifiedEmails() {
  */
 export async function loadInitialCoreData() {
   return runOncePerKey("initial_core", async () => {
-    const [pubSnap, lblSnap, brdSnap, runSnap, catSnap, tagSnap, booksSnap, authSnap, autoCpSnap, pkgSnap] = await Promise.all([
+    const [pubSnap, lblSnap, brdSnap, runSnap, featSnap, catSnap, tagSnap, booksSnap, authSnap, autoCpSnap, pkgSnap] = await Promise.all([
       getDoc(doc(db, "settings", "public")).catch(() => null),
       getDoc(doc(db, "settings", "labels")).catch(() => null),
       getDoc(doc(db, "settings", "branding")).catch(() => null),
       getDoc(doc(db, "settings", "runtime")).catch(() => null),
+      getDoc(doc(db, "settings", "features")).catch(() => null),
       getDocs(collection(db, "categories")).catch(() => ({ docs: [] })),
       getDoc(doc(db, "settings", "tags_index")).catch(() => null),
       getDocs(query(collection(db, "books"), orderBy("createdAt", "desc"), limit(BOOKS_PAGE_SIZE))).catch(() =>
@@ -322,6 +339,8 @@ export async function loadInitialCoreData() {
       Store.branding.logoUrl = pubSnap.data().logoUrl;
     }
     if (runSnap?.exists()) Store.runtime = deepMerge(Store.runtime, runSnap.data());
+    Store.features = featSnap?.exists() ? normalizeFeatures(featSnap.data()) : {};
+    applyFeatureChrome();
 
     Store.categories = catSnap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
@@ -466,6 +485,42 @@ export async function ensureEvents() {
     Store.events = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.active !== false);
     Store.eventsLoaded = true;
     return Store.events;
+  });
+}
+
+/**
+ * تعاقدات الدار المنشورة فقط. الاستعلام مقيد بـ status=="published" حتى لا
+ * تصل المسودات للمتصفح أصلاً؛ ويتطلب قواعد Firestore تسمح بقراءة المنشور
+ * وفهرساً مركباً status+announcedAt. خلف مفتاح contracts.tab.
+ */
+export async function ensureContracts() {
+  if (!feature("contracts.tab")) return [];
+  if (Store.contractsLoaded) return Store.contracts;
+  return runOncePerKey("all_contracts", async () => {
+    const snap = await getDocs(
+      query(collection(db, "contracts"), where("status", "==", "published"), orderBy("announcedAt", "desc"), limit(60))
+    ).catch(() => ({ docs: [] }));
+    Store.contracts = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) =>
+        Number(b.pinned === true) - Number(a.pinned === true) ||
+        Number(a.sortOrder ?? 999) - Number(b.sortOrder ?? 999));
+    Store.contractsLoaded = true;
+    return Store.contracts;
+  });
+}
+
+export async function ensureContractById(contractId) {
+  if (!contractId || !feature("contracts.tab")) return null;
+  const existing = Store.contracts.find((c) => c.id === contractId);
+  if (existing) return existing;
+  return runOncePerKey(`contract:${contractId}`, async () => {
+    const snap = await getDoc(doc(db, "contracts", contractId)).catch(() => null);
+    if (!snap?.exists()) return null;
+    const contract = { id: snap.id, ...snap.data() };
+    if (contract.status !== "published") return null;
+    Store.contracts = [contract, ...Store.contracts];
+    return contract;
   });
 }
 
