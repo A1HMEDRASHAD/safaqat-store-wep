@@ -36,7 +36,7 @@ let authorBookCounts = null;
 async function ensureAuthorBookCounts() {
   if (authorBookCounts) return authorBookCounts;
   try {
-    const cached = JSON.parse(sessionStorage.getItem("safaqat_author_counts") || "null");
+    const cached = JSON.parse(sessionStorage.getItem("safaqat_author_counts_v2") || "null");
     if (cached && Date.now() - cached.at < 10 * 60 * 1000) {
       authorBookCounts = cached.counts;
       return authorBookCounts;
@@ -49,7 +49,7 @@ async function ensureAuthorBookCounts() {
       const b = d.data();
       if (b.published !== false && b.authorId) counts[b.authorId] = (counts[b.authorId] || 0) + 1;
     });
-    sessionStorage.setItem("safaqat_author_counts", JSON.stringify({ at: Date.now(), counts }));
+    sessionStorage.setItem("safaqat_author_counts_v2", JSON.stringify({ at: Date.now(), counts }));
   } catch {}
   authorBookCounts = counts;
   return authorBookCounts;
@@ -86,7 +86,7 @@ export async function renderList(container, ctx) {
       <h1 class="section-title">
         <i data-lucide="feather" class="icon-wiggle"></i>
         <span>${escapeHtml(Store.labels.authorsSection)}</span>
-        <span class="badge badge-brand tabular-nums">${Store.authors.length}</span>
+        <span class="badge badge-brand tabular-nums">${Store.authors.filter((a) => a.hidden !== true && a.published !== false && (!authorBookCounts || (authorBookCounts[a.id] || 0) > 0)).length}</span>
       </h1>
 
       <div style="position:relative;flex:1;max-width:290px;min-width:210px;">
@@ -108,7 +108,12 @@ export async function renderList(container, ctx) {
   const paint = (q = "") => {
     const low = q.trim().toLowerCase();
     const list = Store.authors.filter(
-      (a) => !low || `${a.name || ""} ${a.bio || ""}`.toLowerCase().includes(low)
+      (a) =>
+        a.hidden !== true &&
+        a.published !== false &&
+        // لا يظهر مؤلف بلا إصدارات منشورة (يتيم أو كتبه غير منشورة بعد)
+        (!authorBookCounts || (authorBookCounts[a.id] || 0) > 0) &&
+        (!low || `${a.name || ""} ${a.bio || ""}`.toLowerCase().includes(low))
     );
     const grid = container.querySelector("#authors-cards-grid");
     if (!grid) return;
