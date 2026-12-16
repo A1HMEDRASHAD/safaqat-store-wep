@@ -141,7 +141,7 @@ export const Store = {
       appGalleryEnabled: false,
       directApkUrl: "",
       directApkEnabled: true,
-      deepLinkScheme: "safaqat://",
+      deepLinkScheme: "saad://",
       webBaseUrl: ""
     },
     socialLinks: {}

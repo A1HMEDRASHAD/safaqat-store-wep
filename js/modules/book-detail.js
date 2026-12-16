@@ -55,12 +55,22 @@ import { contractHref } from "../core/links.js";
 
 function triggerSmartDeepLink(book) {
   const links = Store.settings.appLinks || {};
-  const rawScheme = String(links.deepLinkScheme || "safaqat://").replace(/\/+$/, "");
-  // مخطط تطبيق مخصص فقط؛ لا javascript:/data: من إعدادات قابلة للتحرير
-  const scheme = /^[a-z][a-z0-9+.-]*:$/i.test(rawScheme) && !/^(javascript|data|vbscript|file):$/i.test(rawScheme)
+  // مخطط التطبيق الفعلي المسجل في AndroidManifest هو saad://
+  // (الإعداد القديم safaqat:// لا يطابق أي تطبيق، فلا يفتح شيئاً).
+  const rawScheme = String(links.deepLinkScheme || "saad://").replace(/\/+$/, "");
+  const scheme = (/^[a-z][a-z0-9+.-]*:$/i.test(rawScheme) && !/^(javascript|data|vbscript|file):$/i.test(rawScheme) && rawScheme.toLowerCase() !== "safaqat:")
     ? rawScheme
-    : "safaqat:";
-  const deepUrl = `${scheme}/book/${encodeURIComponent(book.id)}`;
+    : "saad:";
+  const bookPath = `book/${encodeURIComponent(book.id)}`;
+  const fallbackUrl = (links.directApkEnabled && links.directApkUrl)
+    ? safeUrl(links.directApkUrl)
+    : "https://app.safaqatkitabiya.com/";
+  // على أندرويد: intent:// صريح بالحزمة يفتح التطبيق المثبت مباشرة،
+  // وإن لم يكن مثبتاً يذهب المتصفح لعنوان الاحتياط بدل صفحة خطأ.
+  const isAndroid = /Android/i.test(navigator.userAgent || "");
+  const deepUrl = isAndroid
+    ? `intent://${bookPath}#Intent;scheme=${scheme.replace(/:$/, "")};package=com.safaqatkitabiya.saad;S.browser_fallback_url=${encodeURIComponent(fallbackUrl)};end`
+    : `${scheme}//${bookPath}`;
   const appName = Store.labels.appName || "ص";
 
   const showInstallModal = () => {
