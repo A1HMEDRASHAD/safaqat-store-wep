@@ -154,7 +154,11 @@ export function mountQuoteBar(hostEl, options = {}) {
     <div class="quote-ribbon-inner">
       <span class="quote-ribbon-icon" aria-hidden="true"><i data-lucide="quote"></i></span>
       <div class="quote-ribbon-content" id="quote-ribbon-content" aria-live="polite" aria-atomic="true">
-        <p class="quote-ribbon-text" id="quote-ribbon-text"></p>
+        <div class="quote-ribbon-line">
+          <span class="quote-ribbon-mark" aria-hidden="true">❝</span>
+          <p class="quote-ribbon-text" id="quote-ribbon-text"></p>
+          <span class="quote-ribbon-mark" aria-hidden="true">❞</span>
+        </div>
         <cite class="quote-ribbon-author hidden" id="quote-ribbon-author"></cite>
       </div>
       <div class="quote-ribbon-controls">
@@ -170,7 +174,7 @@ export function mountQuoteBar(hostEl, options = {}) {
   const paint = (idx) => {
     const item = quotes[idx % quotes.length];
     if (!item) return;
-    textEl.textContent = `«${item.text}»`;
+    textEl.textContent = item.text;
     const author = String(item.author || "").trim();
     authorEl.textContent = author;
     authorEl.classList.toggle("hidden", !author);
@@ -195,10 +199,12 @@ export function mountHeroQuote(hostEl, options = {}) {
   hostEl.setAttribute("aria-label", "اقتباس أدبي متجدد");
   hostEl.innerHTML = `
     <div class="hero-quote-content" aria-live="polite" aria-atomic="true">
-      <span class="hero-quote-mark" aria-hidden="true">❝</span>
-      <p class="hero-quote-text"></p>
+      <div class="hero-quote-line">
+        <span class="hero-quote-mark" aria-hidden="true">❝</span>
+        <p class="hero-quote-text"></p>
+        <span class="hero-quote-mark" aria-hidden="true">❞</span>
+      </div>
       <cite class="hero-quote-author hidden"></cite>
-      <span class="hero-quote-mark" aria-hidden="true">❞</span>
     </div>`;
   const contentEl = hostEl.querySelector(".hero-quote-content");
   const textEl = hostEl.querySelector(".hero-quote-text");

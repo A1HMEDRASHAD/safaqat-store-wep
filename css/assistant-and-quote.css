@@ -49,10 +49,11 @@
 
 .quote-ribbon-content {
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 2px;
+  width: 100%;
   min-width: 0;
   flex: 1;
   text-align: center;
@@ -65,15 +66,40 @@
   transform: translateY(-4px);
 }
 
+.quote-ribbon-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.quote-ribbon-mark {
+  flex-shrink: 0;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--brand-500, #C62828);
+  opacity: 0.75;
+  user-select: none;
+}
 .quote-ribbon-text {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  font: inherit;
   font-size: 0.83rem;
   font-weight: 500;
   color: var(--ink-800, #2C2222);
   line-height: 1.5;
   margin: 0;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .quote-ribbon-author {
+  display: block;
+  width: 100%;
+  text-align: center;
+  line-height: 1.4;
   font-size: 0.76rem;
   font-weight: 700;
   color: var(--brand-600, #A51D24);
@@ -874,8 +900,8 @@
   }
 
   .quote-ribbon-content {
-    text-align: right;
-    justify-content: flex-start;
+    text-align: center;
+    justify-content: center;
   }
 
   .quote-ribbon-text {
@@ -947,12 +973,13 @@
   -webkit-backdrop-filter: none;
   padding: 0;
   margin: 0 0 18px;
-  max-width: 540px;
+  width: 100%;
+  max-width: none;
 }
 .hero-quote-content {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+  display: block;
+  width: 100%;
+  font: inherit;
   font-size: 0.95rem;
   line-height: 1.7;
   color: var(--text-muted, #8B7E7E);
@@ -967,8 +994,26 @@
   opacity: 0.75;
   user-select: none;
 }
-.hero-quote-text { margin: 0; font-size: inherit; }
+.hero-quote-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+}
+.hero-quote-text {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  font-size: inherit;
+  text-wrap: balance;
+}
 .hero-quote-author {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  line-height: 1.5;
   font-style: normal;
   font-weight: 700;
   white-space: nowrap;
