@@ -639,7 +639,7 @@ function syncHeaderAccountUI() {
   prevCartCount = count;
 
   const headerIcon=document.getElementById("header-user-icon")||els.headerUserIcon;
-  const googlePhoto = safeUrl(Store.user?.photoURL || Store.user?.providerData?.find((p) => p?.photoURL)?.photoURL || Store.userProfile?.photoURL || Store.userProfile?.avatarUrl || "");
+  const googlePhoto = safeUrl(Store.userProfile?.avatarUrl || Store.userProfile?.photoURL || Store.user?.photoURL || Store.user?.providerData?.find((p) => p?.photoURL)?.photoURL || "");
   if (googlePhoto) {
     els.headerUserAvatar.referrerPolicy = "no-referrer";
     els.headerUserAvatar.onload = () => { els.headerUserAvatar.classList.remove("hidden"); headerIcon?.classList.add("hidden"); };

@@ -15,7 +15,8 @@ import {
   arrayUnion,
   arrayRemove,
   increment,
-  serverTimestamp
+  serverTimestamp,
+  onSnapshot
 } from "./firebase-client.js";
 import { safeUrl } from "./safe.js";
 import { applyCurrencyConfig, couponCurrencyError } from "./currency.js";
@@ -864,6 +865,9 @@ export async function syncUserSession(firebaseUser) {
     Store.userProfile = userSnap.data();
   }
 
+  /* صورة الحساب موحدة: استماع لحظي لوثيقة users/{uid} فينعكس أي تغيير فوراً */
+  window.__safaqatUserDocUnsub?.();
+  window.__safaqatUserDocUnsub = onSnapshot(userRef,(s)=>{ if(s.exists()&&Store.user?.uid===firebaseUser.uid){Store.userProfile={...Store.userProfile,...s.data()};notifyStore();} },()=>{});
   Store.favorites = new Set(Store.userProfile.favorites || []);
   Store.followedAuthors = new Set(Store.userProfile.followedAuthors || []);
 

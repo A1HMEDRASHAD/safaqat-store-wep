@@ -235,8 +235,8 @@ function renderHub(container, ctx) {
       <div class="account-profile-main">
         <div class="account-profile-identity">
           <div class="vip-avatar-wrap account-avatar-wrap">
-            ${(user?.photoURL||user?.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl)
-              ? `<img src="${escapeHtml(safeUrl(user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl))}" referrerpolicy="no-referrer" onerror="this.remove()" class="account-profile-photo" alt="" />`
+            ${(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL||user?.photoURL||user?.providerData?.find(p=>p?.photoURL)?.photoURL)
+              ? `<img src="${escapeHtml(safeUrl(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL||user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" class="account-profile-photo" alt="" />`
               : `<div class="account-profile-photo account-profile-fallback"><i data-lucide="user-round"></i></div>`
             }
             ${vip ? `<span class="vip-ring"></span><span class="vip-crown" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22" aria-hidden="true"><defs><linearGradient id="vipPlat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ee"/><stop offset=".75" stop-color="#aeb9c6"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><path d="M4 20h24M5 20L3.5 8.5 10 13l6-8.5L22 13l6.5-4.5L27 20z" fill="url(#vipPlat)" stroke="#7d8898" stroke-width="1.1" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2.1" fill="#b3122e" stroke="#7f0d22" stroke-width=".6"/><circle cx="8.6" cy="16.6" r="1.1" fill="#cfd8e2"/><circle cx="23.4" cy="16.6" r="1.1" fill="#cfd8e2"/></svg></span>` : ""}
@@ -401,7 +401,7 @@ function renderHub(container, ctx) {
 function renderCartIdentity() {
   const user = Store.user; if (!user) return "";
   const vip = isVipSubscriber();
-  return `<section class="cart-identity glass-card"><span class="vip-avatar-wrap cart-avatar-wrap">${(user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl) ? `<img src="${escapeHtml(safeUrl(user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl))}" referrerpolicy="no-referrer" onerror="this.remove()" alt="" />` : `<span class="cart-avatar-fallback"><i data-lucide="user-round"></i></span>`}${vip ? `<span class="vip-ring"></span><span class="vip-crown" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22" aria-hidden="true"><defs><linearGradient id="vipPlat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ee"/><stop offset=".75" stop-color="#aeb9c6"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><path d="M4 20h24M5 20L3.5 8.5 10 13l6-8.5L22 13l6.5-4.5L27 20z" fill="url(#vipPlat)" stroke="#7d8898" stroke-width="1.1" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2.1" fill="#b3122e" stroke="#7f0d22" stroke-width=".6"/><circle cx="8.6" cy="16.6" r="1.1" fill="#cfd8e2"/><circle cx="23.4" cy="16.6" r="1.1" fill="#cfd8e2"/></svg></span>` : ""}</span><div><strong>${escapeHtml(user.displayName || "صديق صفقات")}</strong><small>${vip ? "مشترك مميز — هالتك الفضية نشطة" : "حسابك الموثّق جاهز لإتمام الطلب"}</small></div>${vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i><span>VIP</span></span>` : ""}</section>`;
+  return `<section class="cart-identity glass-card"><span class="vip-avatar-wrap cart-avatar-wrap">${(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL||user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL) ? `<img src="${escapeHtml(safeUrl(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL||user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" alt="" />` : `<span class="cart-avatar-fallback"><i data-lucide="user-round"></i></span>`}${vip ? `<span class="vip-ring"></span><span class="vip-crown" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22" aria-hidden="true"><defs><linearGradient id="vipPlat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ee"/><stop offset=".75" stop-color="#aeb9c6"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><path d="M4 20h24M5 20L3.5 8.5 10 13l6-8.5L22 13l6.5-4.5L27 20z" fill="url(#vipPlat)" stroke="#7d8898" stroke-width="1.1" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2.1" fill="#b3122e" stroke="#7f0d22" stroke-width=".6"/><circle cx="8.6" cy="16.6" r="1.1" fill="#cfd8e2"/><circle cx="23.4" cy="16.6" r="1.1" fill="#cfd8e2"/></svg></span>` : ""}</span><div><strong>${escapeHtml(user.displayName || "صديق صفقات")}</strong><small>${vip ? "مشترك مميز — هالتك الفضية نشطة" : "حسابك الموثّق جاهز لإتمام الطلب"}</small></div>${vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i><span>VIP</span></span>` : ""}</section>`;
 }
 
 
@@ -2009,6 +2009,18 @@ function renderSettingsTab() {
     </div>`;
   return `
     <div class="two-col-grid account-settings-grid">
+      ${Store.user ? `<section class="glass-card section-card" aria-label="صورة حسابي الموحدة">
+        <h2 class="section-title"><i data-lucide="camera"></i><span>صورة حسابي</span></h2>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+          ${(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL) ? `<img src="${escapeHtml(safeUrl(Store.userProfile.avatarUrl||Store.userProfile.photoURL))}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover" />` : `<span style="width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2,#f3f4f6)"><i data-lucide="user-round"></i></span>`}
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="btn-my-photo" class="btn btn-primary btn-sm"><i data-lucide="image-plus"></i><span>${Store.userProfile?.avatarUrl ? "تغيير الصورة" : "إضافة صورة"}</span></button>
+            ${Store.userProfile?.avatarUrl ? `<button type="button" id="btn-my-photo-remove" class="btn btn-ghost btn-sm"><i data-lucide="trash-2"></i><span>إزالة</span></button>` : ""}
+          </div>
+        </div>
+        <p class="text-muted" style="font-size:.88rem">صورة واحدة لحسابك تنعكس فوراً في المتجر والكنترول والتطبيق والمساعد.</p>
+        <input type="file" id="input-my-photo" accept="image/*" hidden />
+      </section>` : ""}
       <section class="glass-card section-card settings-card-assistant" aria-label="إعدادات المساعد الشخصي">
         <h2 class="section-title">
           <i data-lucide="messages-square"></i>
@@ -2096,6 +2108,17 @@ function renderSettingsTab() {
 }
 
 function bindSettingsEvents(container, ctx) {
+  const saveMyPhoto = async (avatarUrl, avatarKey="") => {
+    await setDoc(doc(db,"users",Store.user.uid),{avatarUrl,photoURL:avatarUrl,avatarKey,updatedAt:serverTimestamp()},{merge:true});
+    Store.userProfile={...(Store.userProfile||{}),avatarUrl,photoURL:avatarUrl,avatarKey}; notifyStore(); renderHub(container,ctx);
+  };
+  container.querySelector("#btn-my-photo")?.addEventListener("click",()=>container.querySelector("#input-my-photo")?.click());
+  container.querySelector("#input-my-photo")?.addEventListener("change",async(e)=>{
+    const file=e.target.files?.[0]; if(!file) return;
+    try{ const res=await uploadAuthorMedia(file); await saveMyPhoto(safeUrl(res.url),res.key||""); showToast("تم تحديث صورتك في كل المنصة.","success"); }
+    catch(err){ showToast(err.message||"تعذر رفع الصورة.","error"); }
+  });
+  container.querySelector("#btn-my-photo-remove")?.addEventListener("click",async()=>{ await saveMyPhoto("",""); showToast("أُزيلت صورتك.","success"); });
   /* حفظ إعدادات المساعد: محلياً فوراً + في حساب المستخدم (users/{uid}.assistantPrefs) */
   const persistAssistantPrefs = async (patch = {}) => {
     const prefs = saveAssistantPrefs(patch);
