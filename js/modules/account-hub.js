@@ -404,6 +404,82 @@ function renderCartIdentity() {
   return `<section class="cart-identity glass-card"><span class="vip-avatar-wrap cart-avatar-wrap">${(user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl) ? `<img src="${escapeHtml(safeUrl(user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl))}" referrerpolicy="no-referrer" onerror="this.remove()" alt="" />` : `<span class="cart-avatar-fallback"><i data-lucide="user-round"></i></span>`}${vip ? `<span class="vip-ring"></span><span class="vip-crown" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22" aria-hidden="true"><defs><linearGradient id="vipPlat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ee"/><stop offset=".75" stop-color="#aeb9c6"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><path d="M4 20h24M5 20L3.5 8.5 10 13l6-8.5L22 13l6.5-4.5L27 20z" fill="url(#vipPlat)" stroke="#7d8898" stroke-width="1.1" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2.1" fill="#b3122e" stroke="#7f0d22" stroke-width=".6"/><circle cx="8.6" cy="16.6" r="1.1" fill="#cfd8e2"/><circle cx="23.4" cy="16.6" r="1.1" fill="#cfd8e2"/></svg></span>` : ""}</span><div><strong>${escapeHtml(user.displayName || "صديق صفقات")}</strong><small>${vip ? "مشترك مميز — هالتك الفضية نشطة" : "حسابك الموثّق جاهز لإتمام الطلب"}</small></div>${vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i><span>VIP</span></span>` : ""}</section>`;
 }
 
+
+/* تجميع الباكج في السلة: كتب الباكج الواحد تظهر بطاقة مجمعة واحدة
+ * (لا منتجات منفصلة ظاهرياً)، مع بقاء كل كتاب بسعره وكمّيته داخلها. */
+function groupCartItems(cart) {
+  const groups = [];
+  const byBundle = new Map();
+  for (const it of cart) {
+    if (it.bundleId) {
+      if (!byBundle.has(it.bundleId)) {
+        const g = { bundleId: it.bundleId, bundleTitle: it.bundleTitle || "باكج مجمع", items: [] };
+        byBundle.set(it.bundleId, g);
+        groups.push(g);
+      }
+      byBundle.get(it.bundleId).items.push(it);
+    } else {
+      groups.push({ bundleId: "", items: [it] });
+    }
+  }
+  return groups;
+}
+
+function renderCartItemRow(it, currency, compact = false) {
+  const lineTotal = Number(it.unitPrice || 0) * Number(it.qty || 1);
+  const imgSize = compact ? "width:40px;height:54px;" : "width:52px;height:70px;";
+  return `
+    <div style="display:flex;align-items:center;gap:12px;padding:${compact ? "8px" : "11px"};border-radius:var(--radius-md);background:rgba(255,255,255,0.88);border:1px solid var(--glass-border);">
+      ${it.image
+        ? `<img src="${escapeHtml(safeUrl(it.image))}" style="${imgSize}border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" />`
+        : `<div style="${imgSize}border-radius:10px;background:var(--bg-paper-alt);display:flex;align-items:center;justify-content:center;color:var(--brand-500);flex-shrink:0;"><i data-lucide="book"></i></div>`
+      }
+      <div style="flex:1;min-width:0;">
+        <strong style="display:block;font-size:0.93rem;line-height:1.4;">${escapeHtml(it.title)}</strong>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;">
+          <span class="price-tag">${formatCurrency(it.unitPrice, currency)}</span>
+          ${Number(it.qty || 1) > 1 ? `<small class="text-muted tabular-nums">المجموع: ${formatCurrency(lineTotal, currency)}</small>` : ""}
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <button type="button" class="icon-only-btn" data-qty-d="-1" data-ck="${escapeHtml(it.cartKey)}" aria-label="إنقاص الكمية">
+          <i data-lucide="minus"></i>
+        </button>
+        <strong class="tabular-nums" style="min-width:24px;text-align:center;">${safeCount(it.qty) || 1}</strong>
+        <button type="button" class="icon-only-btn" data-qty-d="1" data-ck="${escapeHtml(it.cartKey)}" aria-label="زيادة الكمية">
+          <i data-lucide="plus"></i>
+        </button>
+        <button type="button" class="icon-only-btn" style="color:var(--danger);" data-rm-ck="${escapeHtml(it.cartKey)}" aria-label="حذف من السلة" title="حذف">
+          <i data-lucide="trash-2"></i>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderCartGroups(currency) {
+  return groupCartItems(Store.cart).map((g) => {
+    if (!g.bundleId || g.items.length < 2) return renderCartItemRow(g.items[0], currency);
+    const total = g.items.reduce((sum, it) => sum + Number(it.unitPrice || 0) * Number(it.qty || 1), 0);
+    return `
+      <div class="cart-bundle-group" style="border:1.5px solid var(--brand-200, rgba(190,18,60,.25));border-radius:var(--radius-lg,18px);padding:12px;background:linear-gradient(180deg,rgba(255,241,242,.65),rgba(255,255,255,.9));display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--brand-500),var(--brand-600));color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"><i data-lucide="package"></i></span>
+          <div style="flex:1;min-width:0;">
+            <strong style="display:block;font-size:.95rem;">باكج مجمع (${g.items.length} كتب)</strong>
+            <small class="text-muted">كل كتاب بسعره، من غير خصم</small>
+          </div>
+          <strong class="tabular-nums" style="color:var(--brand-600);">${formatCurrency(total, currency)}</strong>
+          <button type="button" class="icon-only-btn" style="color:var(--danger);" data-rm-bundle="${escapeHtml(g.bundleId)}" aria-label="حذف الباكج كاملاً" title="حذف الباكج كاملاً">
+            <i data-lucide="trash-2"></i>
+          </button>
+        </div>
+        ${g.items.map((it) => renderCartItemRow(it, currency, true)).join("")}
+      </div>
+    `;
+  }).join("");
+}
+
 function renderCartTab() {
   const currency = Store.settings.currency || "ج.م";
   if (Store.cart.length === 0) {
@@ -430,7 +506,7 @@ function renderCartTab() {
         <div class="section-header" style="margin-bottom:4px;">
           <h2 class="section-title">
             <i data-lucide="shopping-bag"></i>
-            <span>محتويات السلة (${Store.cart.length})</span>
+            <span>محتويات السلة (${groupCartItems(Store.cart).length})</span>
           </h2>
           <button type="button" class="btn btn-danger btn-sm" id="btn-clear-cart">
             <i data-lucide="trash-2"></i>
@@ -438,36 +514,7 @@ function renderCartTab() {
           </button>
         </div>
 
-        ${Store.cart.map((it) => {
-          const lineTotal = Number(it.unitPrice || 0) * Number(it.qty || 1);
-          return `
-            <div style="display:flex;align-items:center;gap:12px;padding:11px;border-radius:var(--radius-md);background:rgba(255,255,255,0.88);border:1px solid var(--glass-border);">
-              ${it.image
-                ? `<img src="${escapeHtml(safeUrl(it.image))}" style="width:52px;height:70px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" />`
-                : `<div style="width:52px;height:70px;border-radius:10px;background:var(--bg-paper-alt);display:flex;align-items:center;justify-content:center;color:var(--brand-500);flex-shrink:0;"><i data-lucide="book"></i></div>`
-              }
-              <div style="flex:1;min-width:0;">
-                <strong style="display:block;font-size:0.93rem;line-height:1.4;">${escapeHtml(it.title)}</strong>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;">
-                  <span class="price-tag">${formatCurrency(it.unitPrice, currency)}</span>
-                  ${Number(it.qty || 1) > 1 ? `<small class="text-muted tabular-nums">المجموع: ${formatCurrency(lineTotal, currency)}</small>` : ""}
-                </div>
-              </div>
-              <div style="display:flex;align-items:center;gap:5px;">
-                <button type="button" class="icon-only-btn" data-qty-d="-1" data-ck="${escapeHtml(it.cartKey)}" aria-label="إنقاص الكمية">
-                  <i data-lucide="minus"></i>
-                </button>
-                <strong class="tabular-nums" style="min-width:24px;text-align:center;">${safeCount(it.qty) || 1}</strong>
-                <button type="button" class="icon-only-btn" data-qty-d="1" data-ck="${escapeHtml(it.cartKey)}" aria-label="زيادة الكمية">
-                  <i data-lucide="plus"></i>
-                </button>
-                <button type="button" class="icon-only-btn" style="color:var(--danger);" data-rm-ck="${escapeHtml(it.cartKey)}" aria-label="حذف من السلة" title="حذف">
-                  <i data-lucide="trash-2"></i>
-                </button>
-              </div>
-            </div>
-          `;
-        }).join("")}
+        ${renderCartGroups(currency)}
       </section>
 
       <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;">
@@ -575,6 +622,32 @@ function bindCartEvents(container, ctx) {
         async () => {
           await removeFromCart(ck);
           showToast("تمت إزالة المنتج من السلة.", "info", 2200);
+          renderHub(container, ctx);
+          return true;
+        },
+        { iconOnly: true, burst: false, restoreAfter: false }
+      );
+    });
+  });
+
+
+  container.querySelectorAll("[data-rm-bundle]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const bid = btn.getAttribute("data-rm-bundle");
+      const items = Store.cart.filter((c) => c.bundleId === bid);
+      if (!items.length) return;
+      const ok = await confirmAction({
+        title: "إزالة الباكج كاملاً",
+        message: `هل أنت متأكد من إزالة الباكج المجمع (${items.length} كتب) من السلة؟`,
+        confirmText: "نعم، إزالة الباكج",
+        danger: true
+      });
+      if (!ok) return;
+      runButtonAction(
+        btn,
+        async () => {
+          for (const it of items) await removeFromCart(it.cartKey);
+          showToast("تمت إزالة الباكج كاملاً من السلة.", "info", 2200);
           renderHub(container, ctx);
           return true;
         },

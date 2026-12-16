@@ -1874,7 +1874,7 @@ body.glass-v2 .book-cover-link { border-radius: calc(var(--radius-cover) - 4px);
   .book-bundle-foot .btn { flex:1; justify-content:center; }
 }
 
-.book-bundle{will-change:transform;transform-style:preserve-3d}
+.book-bundle{transform:none!important;will-change:auto}
 .book-bundle-cover{will-change:transform}
 .book-bundle-emblem{will-change:transform}
 @media (prefers-reduced-motion:reduce){.book-bundle,.book-bundle-cover,.book-bundle-emblem{will-change:auto}}

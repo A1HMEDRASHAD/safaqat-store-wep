@@ -45,7 +45,9 @@ export function sanitizeCartItem(item) {
     unitPrice,
     image: typeof item.image === "string" ? item.image : "",
     qty: clampQty(item.qty ?? 1, cap),
-    maxQty: cap
+    maxQty: cap,
+    bundleId: typeof item.bundleId === "string" ? item.bundleId.slice(0, 200) : "",
+    bundleTitle: typeof item.bundleTitle === "string" ? item.bundleTitle.slice(0, 300) : ""
   };
 }
 

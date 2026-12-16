@@ -160,6 +160,8 @@ export function bindBookBundleEvents(root) {
       runButtonAction(
         btn,
         async () => {
+          const bundleId = "bundle_" + ids.slice().sort().join("-");
+          const bundleTitle = "باكج مجمع: " + books.map((b) => b.title).join(" + ");
           let added = 0;
           const failed = [];
           for (const book of books) {
@@ -170,6 +172,8 @@ export function bindBookBundleEvents(root) {
               unitPrice: book.paperPrice || 0,
               image: book.coverUrl || "",
               qty: 1,
+              bundleId,
+              bundleTitle,
               paperStock: book.paperStock
             });
             if (res?.error) failed.push(book.title);
@@ -203,35 +207,25 @@ export function bindBookBundleEvents(root) {
   initBundlePhysics(root);
 }
 
-/* حركة فيزيائية منعدمة الجاذبية (من تصميم Gemini، بلا أي منطق خصم/توفير):
- * طفو مستمر للأغلفة الثلاثة بعمق مختلف + إمالة نابضة بقصور ذاتي مع المؤشر.
+/* البطاقة البيضاء ثابتة تماماً بلا اهتزاز ولا إمالة؛ الأغلفة الثلاثة وبطاقة
+ * الإقناع فقط تطفو بهدوء كموج البحر (أطوار متتابعة، سعة صغيرة، بلا مؤشر).
  * تحترم تقليل الحركة، وتتوقف خارج الشاشة أو عند إخفاء التبويب. */
-const bundlePhysics = { raf: null, cards: [], reduced: null, observer: null, gx: 0, gy: 0, gvx: 0, gvy: 0, tx: 0, ty: 0, start: 0 };
+const bundlePhysics = { raf: null, cards: [], start: 0 };
 
 function initBundlePhysics(root) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   root.querySelectorAll(".book-bundle").forEach((card) => {
     if (card.dataset.physics === "1") return;
     card.dataset.physics = "1";
+    card.style.transform = "none";
     const covers = Array.from(card.querySelectorAll(".book-bundle-cover")).map((el, i) => ({
       el,
       baseRot: [9, 0, -9][i] || 0,
       baseY: [10, -6, 10][i] || 0,
       scale: i === 1 ? 1.06 : 1,
-      depth: i === 1 ? 1.35 : 0.85,
-      phase: i * 1.95 + Math.random()
+      phase: i * 1.15
     }));
-    const item = { el: card, covers, emblem: card.querySelector(".book-bundle-emblem"), lx: 0, ly: 0, tx: 0, ty: 0, phase: Math.random() * 6 };
-    card.addEventListener("pointermove", (e) => {
-      const r = card.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      item.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-      item.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
-    }, { passive: true });
-    const leave = () => { item.tx = 0; item.ty = 0; };
-    card.addEventListener("pointerleave", leave, { passive: true });
-    card.addEventListener("pointerup", leave, { passive: true });
-    bundlePhysics.cards.push(item);
+    bundlePhysics.cards.push({ el: card, covers, emblem: card.querySelector(".book-bundle-emblem"), phase: Math.random() * 6 });
   });
   bundlePhysics.cards = bundlePhysics.cards.filter((c) => c.el.isConnected);
   if (reduced.matches || bundlePhysics.raf !== null || bundlePhysics.cards.length === 0) return;
@@ -239,28 +233,16 @@ function initBundlePhysics(root) {
   const tick = (now) => {
     bundlePhysics.cards = bundlePhysics.cards.filter((c) => c.el.isConnected);
     if (document.hidden || bundlePhysics.cards.length === 0) { bundlePhysics.raf = null; return; }
-    const t = now - bundlePhysics.start;
-    const scale = window.innerWidth < 768 ? 0.55 : 1;
-    bundlePhysics.gvx = (bundlePhysics.gvx + (bundlePhysics.tx - bundlePhysics.gx) * 0.055) * 0.8;
-    bundlePhysics.gvy = (bundlePhysics.gvy + (bundlePhysics.ty - bundlePhysics.gy) * 0.055) * 0.8;
-    bundlePhysics.gx += bundlePhysics.gvx;
-    bundlePhysics.gy += bundlePhysics.gvy;
+    const t = (now - bundlePhysics.start) / 1000;
+    const amp = window.innerWidth < 768 ? 2.2 : 3.2;
     for (const card of bundlePhysics.cards) {
-      card.lx += (card.tx - card.lx) * 0.11;
-      card.ly += (card.ty - card.ly) * 0.11;
-      const fy = Math.sin(t * 0.00105 + card.phase) * 3.8 * scale;
-      const fx = Math.cos(t * 0.00078 + card.phase) * 2.2 * scale;
-      card.el.style.transform = `translate3d(${fx.toFixed(2)}px,${fy.toFixed(2)}px,0) perspective(1100px) rotateX(${(-card.ly * 2.8 * scale).toFixed(2)}deg) rotateY(${(card.lx * 3.2 * scale).toFixed(2)}deg)`;
       for (const cov of card.covers) {
-        const dy = Math.sin(t * 0.00145 + cov.phase) * 5.2 * cov.depth * scale;
-        const dx = Math.cos(t * 0.00105 + cov.phase) * 2.4 * cov.depth * scale;
-        const px = (-bundlePhysics.gx * 8 + card.lx * 10) * cov.depth * scale;
-        const py = (-bundlePhysics.gy * 6 + card.ly * 7) * cov.depth * scale;
-        const sway = Math.sin(t * 0.00095 + cov.phase) * 1.6 * scale;
-        cov.el.style.transform = `translate3d(${(dx + px).toFixed(2)}px,${(cov.baseY + dy + py).toFixed(2)}px,0) rotate(${(cov.baseRot + sway).toFixed(2)}deg) scale(${cov.scale})`;
+        const dy = Math.sin(t * 0.55 + cov.phase + card.phase) * amp;
+        const sway = Math.sin(t * 0.4 + cov.phase) * 0.7;
+        cov.el.style.transform = `translate3d(0,${(cov.baseY + dy).toFixed(2)}px,0) rotate(${(cov.baseRot + sway).toFixed(2)}deg) scale(${cov.scale})`;
       }
       if (card.emblem) {
-        const ey = Math.sin(t * 0.0012 + card.phase + 1) * 2.4 * scale;
+        const ey = Math.sin(t * 0.55 + 1.15 + card.phase) * amp * 0.7;
         card.emblem.style.transform = `translateY(${ey.toFixed(2)}px)`;
       }
     }
@@ -269,9 +251,3 @@ function initBundlePhysics(root) {
   bundlePhysics.raf = requestAnimationFrame(tick);
 }
 
-if (typeof window !== "undefined") {
-  window.addEventListener("pointermove", (e) => {
-    bundlePhysics.tx = Math.max(-1, Math.min(1, (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1));
-    bundlePhysics.ty = Math.max(-1, Math.min(1, (e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1));
-  }, { passive: true });
-}
