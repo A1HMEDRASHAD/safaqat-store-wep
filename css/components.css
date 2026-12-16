@@ -426,7 +426,7 @@
 .book-3d-face {
   position: absolute;
   inset: 0;
-  border-radius: 6px 14px 14px 6px;
+  border-radius: 10px 18px 18px 10px;
   backface-visibility: hidden;
   overflow: hidden;
   box-shadow: 0 22px 44px rgba(34, 12, 12, 0.24);
@@ -633,7 +633,7 @@
   box-shadow: none;
   backdrop-filter: none;
   padding: 4px 4px 18px;
-  border-radius: 0;
+  border-radius: 22px;
   position: relative;
 }
 
@@ -1182,7 +1182,7 @@
 .receipt-thumb-preview img {
   width: 48px;
   height: 48px;
-  border-radius: 8px;
+  border-radius: 14px;
   object-fit: cover;
   border: 1px solid rgba(255, 255, 255, 0.85);
 }
@@ -1456,7 +1456,7 @@ textarea.form-control { min-height: 90px; resize: vertical; }
 .smart-item-thumb {
   width: 40px;
   height: 50px;
-  border-radius: 9px;
+  border-radius: 14px;
   object-fit: cover;
   background: var(--bg-paper-alt);
   color: var(--brand-600);
@@ -1814,7 +1814,7 @@ body.glass-v2 .book-card-badges, body.glass-v2 .book-card-fav { z-index: 3; }
 body.glass-v2 .book-card { border-radius: 22px; }
 body.glass-v2 .book-card:hover { transform: translateY(-5px); box-shadow: var(--glass-inner-highlight), 0 28px 56px rgba(45,18,18,.18); }
 body.glass-v2 .contract-card, body.glass-v2 .contract-detail { border-radius: 24px; }
-body.glass-v2 .contract-card-media, body.glass-v2 .contract-detail-media { border-radius: 0; padding: 6px; }
+body.glass-v2 .contract-card-media, body.glass-v2 .contract-detail-media { border-radius: 18px; padding: 6px; }
 body.glass-v2 .contract-card-media::after, body.glass-v2 .contract-detail-media::after { inset: 6px; }
 body.glass-v2 .contract-chip, body.glass-v2 .pill-btn, body.glass-v2 .badge {
   background: linear-gradient(140deg, rgba(255,255,255,.92), rgba(255,255,255,.55));

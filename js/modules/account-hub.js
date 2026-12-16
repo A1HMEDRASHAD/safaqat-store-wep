@@ -1152,8 +1152,8 @@ function renderOrdersTab() {
                   <div class="order-line-row">
                     <div style="display:flex;align-items:center;gap:9px;min-width:0;">
                       ${it.image
-                        ? `<img src="${escapeHtml(safeUrl(it.image))}" style="width:36px;height:48px;border-radius:7px;object-fit:cover;flex-shrink:0;" alt="" />`
-                        : `<div style="width:36px;height:48px;border-radius:7px;background:var(--bg-paper-alt);color:var(--brand-500);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i data-lucide="book" style="width:16px;height:16px;"></i></div>`
+                        ? `<img src="${escapeHtml(safeUrl(it.image))}" style="width:36px;height:48px;border-radius:12px;object-fit:cover;flex-shrink:0;" alt="" />`
+                        : `<div style="width:36px;height:48px;border-radius:12px;background:var(--bg-paper-alt);color:var(--brand-500);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i data-lucide="book" style="width:16px;height:16px;"></i></div>`
                       }
                       <div style="min-width:0;">
                         <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</strong>
