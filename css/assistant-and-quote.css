@@ -886,3 +886,12 @@ transition: opacity 0.34s ease;
 
 /* التاج داخل حدود البانر/البطاقة: كان يخرج فوقها فيُقص عند أعلى الشاشة */
 .vip-ring::after{top:-11px!important;width:26px!important;height:19px!important}
+
+/* تاج Gemini البلاتيني: تاج واحد فقط وهالة فضية هادئة */
+.vip-ring{background:transparent!important;border:2px solid rgba(203,213,225,.95)!important;
+ box-shadow:0 0 0 1px rgba(100,116,139,.35),0 0 12px rgba(203,213,225,.45),inset 0 0 8px rgba(226,232,240,.25)!important;
+ animation:none!important}
+.vip-ring::before{border:1px solid rgba(203,213,225,.45)!important;
+ box-shadow:0 0 10px rgba(203,213,225,.22),inset 0 0 8px rgba(226,232,240,.14)!important}
+.vip-ring::after{content:none!important;display:none!important;background:none!important;animation:none!important}
+.vip-crown{filter:drop-shadow(0 2px 3px rgba(71,85,105,.45))!important}
