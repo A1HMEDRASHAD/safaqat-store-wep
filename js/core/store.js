@@ -471,8 +471,12 @@ export async function loadInitialCoreData() {
      * عند غيابهم حتى لا تفرغ الإحصاءات. الإحصاءات تُملأ في كل الأحوال. */
     const catalogBooks = await catalogBooksPromise.catch(() => null);
     if (catalogBooks?.length) {
-      if (Store.books.length === 0) {
-        Store.books = catalogBooks;
+      // الكتالوج العام هو مصدر الحقيقة للمنشور (154)؛ دفعة Firestore الأولى
+      // قد تعود بـ3 منشورة فقط من أول 16 فتخفي المكتبة. ندمج: كتالوج كامل
+      // وتفاصيل Firestore فوقه عند التطابق.
+      if (catalogBooks.length > Store.books.length) {
+        const detail = new Map(Store.books.map((b) => [b.id, b]));
+        Store.books = catalogBooks.map((b) => ({ ...b, ...(detail.get(b.id) || {}) }));
         Store.booksCursor = null;
         Store.hasMoreBooks = false;
       }
@@ -494,14 +498,15 @@ export async function loadInitialCoreData() {
       .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
     Store.authorsLoaded = authSnap.docs.length < 40;
-    if (Store.authors.length === 0 && catalogBooks?.length) {
+    if (Store.authors.length < 40 && catalogBooks?.length) {
       const byAuthor = new Map();
       for (const b of catalogBooks) {
         if (b.authorId && b.authorName && !byAuthor.has(b.authorId)) {
           byAuthor.set(b.authorId, { id: b.authorId, name: b.authorName, isVerified: Boolean(b.authorVerified) });
         }
       }
-      Store.authors = [...byAuthor.values()];
+      const known = new Map(Store.authors.map((a) => [a.id, a]));
+      Store.authors = [...byAuthor.values()].map((a) => ({ ...a, ...(known.get(a.id) || {}) }));
       Store.authorsLoaded = false; // التفاصيل الكاملة تُجلب عند الحاجة
     }
     rebuildVerifiedEmails();
