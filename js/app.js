@@ -1053,6 +1053,7 @@ async function bootstrap() {
     authResolved = true;
 
     await syncUserSession(user);
+    bridgeSession(user);
     syncHeaderAccountUI();
     if (nextUid) loadRemoteAssistantPrefs(nextUid);
 
@@ -1069,5 +1070,25 @@ async function bootstrap() {
     }
   });
 }
+
+/* جلسة موحدة: كوكي HttpOnly على النطاق الأم حتى تعرف صفحة app جلسة المتجر */
+let bridgeSessionTimer = null;
+async function bridgeSession(user) {
+  try {
+    if (!user) {
+      await fetch("https://api.safaqatkitabiya.com/session/bridge", { method: "DELETE", credentials: "include" }).catch(() => {});
+      return;
+    }
+    const token = await user.getIdToken();
+    await fetch("https://api.safaqatkitabiya.com/session/bridge", {
+      method: "POST", credentials: "include",
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  } catch (_) {}
+}
+setInterval(() => { if (auth?.currentUser) bridgeSession(auth.currentUser); }, 45 * 60 * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && auth?.currentUser) bridgeSession(auth.currentUser);
+});
 
 bootstrap();
