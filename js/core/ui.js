@@ -863,9 +863,23 @@ export function updateSeoMeta({
     document.querySelector('meta[name="twitter:image"]')?.setAttribute("content", safeImage);
   }
   document.querySelector('meta[property="og:type"]')?.setAttribute("content", ogType);
-  document.querySelector('meta[property="product:price:amount"]')?.setAttribute("content", String(price ?? ""));
-  document.querySelector('meta[property="product:price:currency"]')?.setAttribute("content", currencyCode);
-  document.querySelector('meta[property="product:availability"]')?.setAttribute("content", availability);
+  /* وسوم المنتج تُنشأ لصفحات الكتب فقط وتُحذف من غيرها، حتى لا تظهر
+   * فارغة (سعر بلا قيمة) في الرئيسية وبقية الصفحات أمام الزواحف. */
+  const productMeta = {
+    "product:price:amount": ogType === "product" && price !== "" && price != null ? String(price) : null,
+    "product:price:currency": ogType === "product" && price !== "" && price != null ? currencyCode : null,
+    "product:availability": ogType === "product" ? availability : null
+  };
+  for (const [property, content] of Object.entries(productMeta)) {
+    let el = document.querySelector(`meta[property="${property}"]`);
+    if (content == null) { el?.remove(); continue; }
+    if (!el) {
+      el = document.createElement("meta");
+      el.setAttribute("property", property);
+      document.head.appendChild(el);
+    }
+    el.setAttribute("content", content);
+  }
   /* توحيد النطاق: canonical وog:url دائماً على الأصل بلا www، بلا بارامترات تتبع —
    * حتى لو زار المستخدم عبر www أو حمل الرابط utm/fbclid. */
   const safeCanonical = normalizeSiteUrl(canonicalUrl, window.location.href);

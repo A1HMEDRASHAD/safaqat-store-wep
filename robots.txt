@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /?p=account
 Sitemap: https://safaqatkitabiya.com/sitemap.xml
+Sitemap: https://api.safaqatkitabiya.com/sitemap.xml
