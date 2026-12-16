@@ -1926,11 +1926,54 @@ function renderSettingsTab() {
           <i data-lucide="truck"></i><span>سياسة الشحن والاستبدال</span>
         </button>
       </section>
+      <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:10px;">
+        <h2 class="section-title">
+          <i data-lucide="messages-square"></i>
+          <span>تحديثات الطلب والفاتورة</span>
+        </h2>
+        <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
+          تصلك تحديثات حالة طلبك وفاتورتك واشتراكك على بريدك وواتساب معاً افتراضياً.
+          رسائل المعاملة الضرورية (تأكيد الطلب، الفاتورة، الشحن، التسليم) لا تتوقف بإلغاء التسويقي.
+        </p>
+        <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="pref-email" checked /> <span>تحديثات البريد الإلكتروني</span></label>
+        <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="pref-whatsapp" checked /> <span>تحديثات واتساب على رقمي المسجل</span></label>
+        <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="pref-marketing" /> <span>رسائل تسويقية وعروض الدار (اختياري)</span></label>
+        <button type="button" id="btn-save-notify-prefs" class="btn btn-primary btn-sm" style="width:fit-content;">
+          <i data-lucide="check"></i><span>حفظ التفضيلات</span>
+        </button>
+      </section>
     </div>
   `;
 }
 
 function bindSettingsEvents(container, ctx) {
+  // تفضيلات تحديثات العميل: users/{uid}.notificationPrefs (يقرأها مركز الكنترول والجسر)
+  if (Store.user?.uid) {
+    getDoc(doc(db, "users", Store.user.uid)).then((snap) => {
+      const prefs = snap.exists() ? (snap.data().notificationPrefs || {}) : {};
+      const set = (id, v) => { const el = container.querySelector(id); if (el) el.checked = v; };
+      set("#pref-email", prefs.email !== false);
+      set("#pref-whatsapp", prefs.whatsapp !== false && prefs.whatsappOptIn !== false);
+      set("#pref-marketing", prefs.marketing === true);
+    }).catch(() => {});
+    container.querySelector("#btn-save-notify-prefs")?.addEventListener("click", async () => {
+      const whatsapp = container.querySelector("#pref-whatsapp")?.checked === true;
+      try {
+        await updateDoc(doc(db, "users", Store.user.uid), {
+          notificationPrefs: {
+            email: container.querySelector("#pref-email")?.checked === true,
+            whatsapp,
+            whatsappOptIn: whatsapp,
+            marketing: container.querySelector("#pref-marketing")?.checked === true
+          },
+          updatedAt: serverTimestamp()
+        });
+        showToast("تم حفظ تفضيلات التحديثات.", "success");
+      } catch (_) {
+        showToast("تعذر حفظ التفضيلات، حاول مرة أخرى.", "error");
+      }
+    });
+  }
   container.querySelector("#btn-set-go-subs")?.addEventListener("click", () => ctx.navigate("subscriptions"));
   container.querySelectorAll("[data-hub-pg]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.openOfficialPage(btn.getAttribute("data-hub-pg")));
