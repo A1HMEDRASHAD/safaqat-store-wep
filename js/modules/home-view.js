@@ -13,6 +13,8 @@ import { getRecommendedBooks } from "../core/recommendations.js";
 import {
   refreshIcons,
   escapeHtml,
+  safeUrl,
+  safeCount,
   showToast,
   formatCurrency,
   updateSeoMeta,
@@ -34,7 +36,8 @@ export function buildBookCardHtml(book) {
   const canBuyPaper =
     Store.settings.visibility?.paperBooks !== false &&
     (book.availability === "both" || book.availability === "paper_only" || !book.availability) &&
-    Number(book.paperStock ?? 1) > 0;
+    Number(book.paperStock ?? 1) > 0 &&
+    Number(book.paperPrice) > 0;
 
   const hasDiscount = book.oldPaperPrice && Number(book.oldPaperPrice) > Number(book.paperPrice || 0);
   const discountPct = hasDiscount
@@ -46,7 +49,7 @@ export function buildBookCardHtml(book) {
     <article class="glass-card book-card ${book.isFeatured ? "is-featured-book" : ""}" data-open-book="${escapeHtml(book.id)}">
       <div class="book-cover-wrap">
         ${book.coverUrl
-          ? `<img class="book-cover-img" src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" loading="lazy" />`
+          ? `<img class="book-cover-img" src="${escapeHtml(safeUrl(book.coverUrl))}" alt="${escapeHtml(book.title)}" loading="lazy" />`
           : `<div class="book-cover-placeholder"><i data-lucide="book-open"></i></div>`
         }
 
@@ -94,7 +97,7 @@ export function buildBookCardHtml(book) {
           <div class="stars-row" style="font-size:0.76rem;color:var(--text-secondary);">
             <i data-lucide="star" style="fill:var(--star-gold);"></i>
             <strong class="tabular-nums">${Number(book.ratingAvg || 0).toFixed(1)}</strong>
-            <span class="tabular-nums">(${book.ratingCount})</span>
+            <span class="tabular-nums">(${safeCount(book.ratingCount)})</span>
           </div>
         ` : ""}
 
@@ -212,10 +215,19 @@ export function bindBookCardEvents(root, { navigate, promptLogin }) {
             title: book.title,
             unitPrice: book.paperPrice || 0,
             image: book.coverUrl || "",
-            qty: 1
+            qty: 1,
+            paperStock: book.paperStock
           });
           if (res?.busy) return false;
-          showToast(`تمت إضافة «${book.title}» إلى السلة.`, "success", 2600);
+          if (res?.error) {
+            showToast("هذا الكتاب غير متاح للشراء الورقي حالياً.", "warning", 2600);
+            return false;
+          }
+          showToast(
+            res?.capped ? `وصلت لأقصى كمية متاحة من «${book.title}».` : `تمت إضافة «${book.title}» إلى السلة.`,
+            res?.capped ? "warning" : "success",
+            2600
+          );
           return true;
         },
         {
@@ -505,7 +517,7 @@ export async function render(container, ctx) {
 
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               ${installHref ? `
-                <a href="${escapeHtml(installHref)}" target="_blank" rel="noopener" class="btn btn-primary">
+                <a href="${escapeHtml(safeUrl(installHref))}" target="_blank" rel="noopener" class="btn btn-primary">
                   <i data-lucide="download"></i>
                   <span>ثبّت تطبيق «${escapeHtml(appName)}» الآن</span>
                 </a>
@@ -546,7 +558,7 @@ export async function render(container, ctx) {
           ${topAuthors.map((a) => `
             <article class="glass-card section-card" style="display:flex;align-items:center;gap:13px;cursor:pointer;padding:14px;" data-open-author="${escapeHtml(a.id)}">
               ${a.avatarUrl
-                ? `<img src="${escapeHtml(a.avatarUrl)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid #fff;box-shadow:var(--shadow-xs);" alt="${escapeHtml(a.name)}" loading="lazy" />`
+                ? `<img src="${escapeHtml(safeUrl(a.avatarUrl))}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid #fff;box-shadow:var(--shadow-xs);" alt="${escapeHtml(a.name)}" loading="lazy" />`
                 : `<div style="width:54px;height:54px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);font-weight:800;font-size:1.25rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml((a.name || "م").charAt(0))}</div>`
               }
               <div style="min-width:0;flex:1;">

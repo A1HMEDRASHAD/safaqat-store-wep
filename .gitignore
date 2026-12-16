@@ -1,0 +1,21 @@
+# نظام التشغيل والمحررات
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# تبعيات وبناء محلي
+node_modules/
+dist/
+.wrangler/
+
+# أسرار وبيئة محلية — لا تُرفع أبداً
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# سجلات وملفات مؤقتة
+*.log
+tmp/

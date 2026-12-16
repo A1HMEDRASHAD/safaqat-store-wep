@@ -14,6 +14,7 @@ import {
 import {
   refreshIcons,
   escapeHtml,
+  safeUrl,
   showToast,
   formatCurrency,
   updateSeoMeta,
@@ -286,7 +287,7 @@ export async function render(container, ctx) {
           ${Store.accessories.map((item) => `
             <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:10px;">
               ${item.imageUrl
-                ? `<img src="${escapeHtml(item.imageUrl)}" style="width:100%;height:190px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(item.title)}" loading="lazy" />`
+                ? `<img src="${escapeHtml(safeUrl(item.imageUrl))}" style="width:100%;height:190px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(item.title)}" loading="lazy" />`
                 : `<div style="height:155px;border-radius:14px;background:var(--bg-paper-alt);display:flex;align-items:center;justify-content:center;color:var(--brand-500);"><i data-lucide="sparkles" style="width:32px;height:32px;"></i></div>`
               }
               <h3 style="display:flex;align-items:center;gap:6px;font-size:1.02rem;">
@@ -434,10 +435,19 @@ export async function render(container, ctx) {
             title: item.title,
             unitPrice: item.price || 0,
             image: item.imageUrl || "",
-            qty: 1
+            qty: 1,
+            stock: item.stock ?? item.quantity ?? item.inventory
           });
           if (res?.busy) return false;
-          showToast(`تمت إضافة «${item.title}» إلى السلة.`, "success", 2600);
+          if (res?.error) {
+            showToast("هذا المنتج غير متاح للشراء حالياً.", "warning", 2600);
+            return false;
+          }
+          showToast(
+            res?.capped ? `وصلت لأقصى كمية متاحة من «${item.title}».` : `تمت إضافة «${item.title}» إلى السلة.`,
+            res?.capped ? "warning" : "success",
+            2600
+          );
           return true;
         },
         {

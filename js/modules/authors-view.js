@@ -15,6 +15,8 @@ import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
   refreshIcons,
   escapeHtml,
+  safeUrl,
+  safeCount,
   showToast,
   formatDateArabic,
   updateSeoMeta,
@@ -126,7 +128,7 @@ export async function renderList(container, ctx) {
 
       return `
         <article class="glass-card" style="overflow:hidden;cursor:pointer;display:flex;flex-direction:column;" data-open-author="${escapeHtml(a.id)}">
-          <div style="height:76px;position:relative;background:${a.bannerUrl ? `url('${escapeHtml(a.bannerUrl)}') center/cover` : "linear-gradient(135deg,var(--brand-500),var(--brand-600))"};">
+          <div style="height:76px;position:relative;background:${safeUrl(a.bannerUrl) ? `url(&quot;${escapeHtml(safeUrl(a.bannerUrl))}&quot;) center/cover` : "linear-gradient(135deg,var(--brand-500),var(--brand-600))"};">
             ${isFollowing ? `
               <span class="badge badge-solid" style="position:absolute;top:10px;left:10px;">
                 <i data-lucide="user-check"></i>
@@ -138,7 +140,7 @@ export async function renderList(container, ctx) {
           <div style="padding:0 16px 16px;margin-top:-32px;position:relative;z-index:2;display:flex;flex-direction:column;gap:9px;flex:1;">
             <div style="display:flex;align-items:flex-end;gap:12px;">
               ${a.avatarUrl
-                ? `<img src="${escapeHtml(a.avatarUrl)}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;background:#fff;box-shadow:var(--shadow-sm);flex-shrink:0;" alt="${escapeHtml(a.name)}" loading="lazy" />`
+                ? `<img src="${escapeHtml(safeUrl(a.avatarUrl))}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;background:#fff;box-shadow:var(--shadow-sm);flex-shrink:0;" alt="${escapeHtml(a.name)}" loading="lazy" />`
                 : `<div style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--brand-500),var(--brand-600));color:#fff;font-weight:800;font-size:1.45rem;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:var(--shadow-sm);flex-shrink:0;">${escapeHtml((a.name || "م").charAt(0))}</div>`
               }
               <div style="padding-top:32px;min-width:0;flex:1;">
@@ -157,11 +159,11 @@ export async function renderList(container, ctx) {
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <span class="badge badge-brand tabular-nums">
                   <i data-lucide="book-open"></i>
-                  <span>${booksCount} إصدار</span>
+                  <span>${safeCount(booksCount)} إصدار</span>
                 </span>
                 <span class="badge badge-neutral tabular-nums">
                   <i data-lucide="users"></i>
-                  <span>${a.followersCount || 0} متابع</span>
+                  <span>${safeCount(a.followersCount)} متابع</span>
                 </span>
               </div>
               <i data-lucide="arrow-left" style="width:16px;height:16px;color:var(--brand-500);flex-shrink:0;"></i>
@@ -241,7 +243,7 @@ export async function renderDetail(container, ctx) {
     .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
   const verified = author.isVerified || Boolean(author.linkedEmail);
-  const socials = Object.entries(author.socialLinks || {}).filter(([, url]) => Boolean(url));
+  const socials = Object.entries(author.socialLinks || {}).filter(([, url]) => Boolean(safeUrl(url)));
   const shareBase = (
     Store.settings.appLinks?.webBaseUrl ||
     window.location.origin + window.location.pathname
@@ -359,13 +361,13 @@ export async function renderDetail(container, ctx) {
   container.innerHTML = `
     <!-- بطاقة المؤلف ببنر علوي على أسلوب X وأيقونات تواصل أصلية -->
     <section class="glass-card" style="overflow:hidden;">
-      <div style="height:175px;background:${author.bannerUrl ? `url('${escapeHtml(author.bannerUrl)}') center/cover` : "linear-gradient(135deg,var(--brand-500),var(--brand-600))"};"></div>
+      <div style="height:175px;background:${safeUrl(author.bannerUrl) ? `url(&quot;${escapeHtml(safeUrl(author.bannerUrl))}&quot;) center/cover` : "linear-gradient(135deg,var(--brand-500),var(--brand-600))"};"></div>
 
       <div style="padding:0 22px 22px;margin-top:-50px;position:relative;z-index:2;">
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;">
           <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;">
             ${author.avatarUrl
-              ? `<img src="${escapeHtml(author.avatarUrl)}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid #fff;background:#fff;box-shadow:var(--glass-shadow);" alt="${escapeHtml(author.name)}" />`
+              ? `<img src="${escapeHtml(safeUrl(author.avatarUrl))}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid #fff;background:#fff;box-shadow:var(--glass-shadow);" alt="${escapeHtml(author.name)}" />`
               : `<div style="width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,var(--brand-500),var(--brand-600));color:#fff;font-weight:800;font-size:2.35rem;display:flex;align-items:center;justify-content:center;border:4px solid #fff;box-shadow:var(--glass-shadow);">${escapeHtml((author.name || "م").charAt(0))}</div>`
             }
             <div style="padding-top:50px;">
@@ -380,7 +382,7 @@ export async function renderDetail(container, ctx) {
                 </span>
                 <span class="badge badge-neutral tabular-nums">
                   <i data-lucide="users"></i>
-                  <span id="author-followers-count">${author.followersCount || 0} متابع</span>
+                  <span id="author-followers-count">${safeCount(author.followersCount)} متابع</span>
                 </span>
                 ${showSnippetsTab && snippets.length > 0 ? `
                   <span class="badge badge-neutral tabular-nums">
@@ -400,7 +402,7 @@ export async function renderDetail(container, ctx) {
             ${socials.map(([key, url]) => {
               const meta = getSocialMeta(key);
               return `
-                <a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="icon-only-btn" aria-label="${escapeHtml(meta.label)}" title="${escapeHtml(meta.label)}">
+                <a href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener" class="icon-only-btn" aria-label="${escapeHtml(meta.label)}" title="${escapeHtml(meta.label)}">
                   ${meta.iconHtml}
                 </a>
               `;

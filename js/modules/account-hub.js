@@ -26,10 +26,18 @@ import {
   isVipSubscriber,
   notifyStore
 } from "../core/store.js";
+import {
+  sanitizeCart,
+  validateCheckoutCart,
+  buildOrderIdentity,
+  isValidGuestContact
+} from "../core/cart-logic.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
   refreshIcons,
   escapeHtml,
+  safeUrl,
+  safeCount,
   showToast,
   openModal,
   closeModal,
@@ -110,7 +118,8 @@ export async function render(container, ctx) {
 
   updateSeoMeta({
     title: `حسابك والسلة | ${Store.labels.siteName}`,
-    description: "إدارة سلتك، متابعة طلباتك لحظة بلحظة، مفضلتك، واشتراكك."
+    description: "إدارة سلتك، متابعة طلباتك لحظة بلحظة، مفضلتك، واشتراكك.",
+    robots: "noindex, nofollow"
   });
 
   if (Store.user) {
@@ -166,10 +175,10 @@ function getEffectiveCartCoupon() {
   return hubState.manualCoupon || getAutoCouponFor(["all", "specific_books"]);
 }
 
-function calculateCartTotals(coupon) {
-  const subtotal = Store.cart.reduce(
-    (s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 1),
-    0
+function calculateCartTotals(coupon, cartOverride = null) {
+  const cleanCart = sanitizeCart(cartOverride || Store.cart);
+  const subtotal = Number(
+    cleanCart.reduce((s, it) => s + it.unitPrice * it.qty, 0).toFixed(2)
   );
   if (!coupon) return { subtotal, discount: 0, total: subtotal };
   if (Number(coupon.minOrder || 0) > 0 && subtotal < Number(coupon.minOrder)) {
@@ -179,24 +188,25 @@ function calculateCartTotals(coupon) {
   let eligible = subtotal;
   if (coupon.scope === "specific_books") {
     const setIds = new Set(coupon.targetBookIds || []);
-    eligible = Store.cart
+    eligible = cleanCart
       .filter((i) => i.type === "book" && setIds.has(i.id))
-      .reduce((s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 1), 0);
+      .reduce((s, it) => s + it.unitPrice * it.qty, 0);
   }
   if (eligible <= 0) return { subtotal, discount: 0, total: subtotal, noMatchingBook: true };
 
+  const couponValue = Math.max(0, Number(coupon.value) || 0);
   let discount =
     coupon.type === "percent"
-      ? (eligible * Number(coupon.value || 0)) / 100
-      : Math.min(eligible, Number(coupon.value || 0));
-  discount = Number(Math.min(eligible, discount).toFixed(2));
+      ? (eligible * Math.min(100, couponValue)) / 100
+      : Math.min(eligible, couponValue);
+  discount = Number(Math.max(0, Math.min(eligible, discount)).toFixed(2));
   return { subtotal, discount, total: Math.max(0, Number((subtotal - discount).toFixed(2))) };
 }
 
 function renderHub(container, ctx) {
   const user = Store.user;
   const vip = isVipSubscriber();
-  const cartCount = Store.cart.reduce((s, i) => s + Number(i.qty || 1), 0);
+  const cartCount = Store.cart.reduce((s, i) => s + safeCount(i.qty), 0);
 
   container.innerHTML = `
     <!-- بطاقة الحساب العلوية المنظمة -->
@@ -205,7 +215,7 @@ function renderHub(container, ctx) {
         <div style="display:flex;align-items:center;gap:14px;min-width:0;">
           <div style="position:relative;flex-shrink:0;">
             ${user?.photoURL
-              ? `<img src="${escapeHtml(user.photoURL)}" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:var(--shadow-sm);" alt="" />`
+              ? `<img src="${escapeHtml(safeUrl(user.photoURL))}" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:var(--shadow-sm);" alt="" />`
               : `<div style="width:60px;height:60px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="user-round" style="width:26px;height:26px;"></i></div>`
             }
             ${vip ? `<span class="vip-ring"></span>` : ""}
@@ -218,7 +228,7 @@ function renderHub(container, ctx) {
             </h1>
             <small class="text-muted ${user ? "ltr-text" : ""}" style="display:inline-flex;align-items:center;gap:5px;margin-top:2px;">
               <i data-lucide="${user ? "mail" : "shield-check"}" style="width:13px;height:13px;color:var(--brand-500);"></i>
-              <span>${user ? escapeHtml(user.email) : "سجّل دخولك عشان تحفظ سلتك وطلباتك ومفضلتك على كل أجهزتك"}</span>
+              <span>${user ? escapeHtml(user.email) : "سجّل دخولك بحساب موثّق لإتمام الشراء وحفظ طلباتك ومفضلتك"}</span>
             </small>
           </div>
         </div>
@@ -389,7 +399,7 @@ function renderCartTab() {
           return `
             <div style="display:flex;align-items:center;gap:12px;padding:11px;border-radius:var(--radius-md);background:rgba(255,255,255,0.88);border:1px solid var(--glass-border);">
               ${it.image
-                ? `<img src="${escapeHtml(it.image)}" style="width:52px;height:70px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" />`
+                ? `<img src="${escapeHtml(safeUrl(it.image))}" style="width:52px;height:70px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" />`
                 : `<div style="width:52px;height:70px;border-radius:10px;background:var(--bg-paper-alt);display:flex;align-items:center;justify-content:center;color:var(--brand-500);flex-shrink:0;"><i data-lucide="book"></i></div>`
               }
               <div style="flex:1;min-width:0;">
@@ -403,7 +413,7 @@ function renderCartTab() {
                 <button type="button" class="icon-only-btn" data-qty-d="-1" data-ck="${escapeHtml(it.cartKey)}" aria-label="إنقاص الكمية">
                   <i data-lucide="minus"></i>
                 </button>
-                <strong class="tabular-nums" style="min-width:24px;text-align:center;">${it.qty || 1}</strong>
+                <strong class="tabular-nums" style="min-width:24px;text-align:center;">${safeCount(it.qty) || 1}</strong>
                 <button type="button" class="icon-only-btn" data-qty-d="1" data-ck="${escapeHtml(it.cartKey)}" aria-label="زيادة الكمية">
                   <i data-lucide="plus"></i>
                 </button>
@@ -491,6 +501,7 @@ function bindCartEvents(container, ctx) {
         async () => {
           const res = await updateCartQty(ck, delta);
           if (res?.busy) return false;
+          if (res?.capped) showToast("وصلت لأقصى كمية متاحة في المخزون.", "warning", 2400);
           renderHub(container, ctx);
           return true;
         },
@@ -659,8 +670,12 @@ function bindCartEvents(container, ctx) {
   });
 
   container.querySelector("#btn-open-checkout")?.addEventListener("click", () => {
+    // الشراء بحساب فقط (قرار الإدارة 2026-12-16): لا شراء كضيف، وبريد موثّق للتحقق أن الشخص حقيقي.
     if (!Store.user) {
-      return ctx.promptLogin("سجّل دخولك بجوجل عشان نطلع لك الفاتورة وتتابع توصيل طلبك لحظة بلحظة.");
+      return ctx.promptLogin("سجّل دخولك بحسابك عشان نطلع لك الفاتورة وتتابع توصيل طلبك لحظة بلحظة.");
+    }
+    if (Store.user.emailVerified === false) {
+      return showToast("وثّق بريدك الإلكتروني أولاً لإتمام الشراء، ثم حاول مجدداً.", "warning");
     }
     openCheckoutModal(container, ctx);
   });
@@ -777,18 +792,37 @@ function openCheckoutModal(container, ctx) {
   document.getElementById("btn-chk-c").onclick = closeModal;
   const submitBtn = document.getElementById("btn-chk-go");
   submitBtn.onclick = async () => {
+    if (!Store.user || Store.user.emailVerified === false) {
+      return showToast("الشراء بحساب موثّق فقط. سجّل دخولك ووثّق بريدك ثم حاول مجدداً.", "warning");
+    }
     const name = document.getElementById("chk-name").value.trim();
     const phone = document.getElementById("chk-phone").value.trim();
     const address = document.getElementById("chk-address").value.trim();
-    const mapsUrl = document.getElementById("chk-maps-link").value.trim();
+    const mapsRaw = document.getElementById("chk-maps-link").value.trim();
+    const mapsUrl = safeUrl(mapsRaw);
 
-    if (!name || phone.replace(/[^\d]/g, "").length < 7 || !address) {
+    if (!isValidGuestContact(name, phone) || !address) {
       return showToast("يرجى إكمال الاسم ورقم الجوال الصحيح والعنوان التفصيلي.", "warning");
+    }
+    if (mapsRaw && !mapsUrl) {
+      return showToast("رابط الموقع لازم يكون رابط https صحيح، أو سيبه فاضي.", "warning");
+    }
+
+    // تحقق أخير لحظة الإصدار: سعر موجب وكمية بالمخزون المعروف حالياً من الكتالوج
+    const stockById = {};
+    for (const b of Store.books || []) {
+      if (b.paperStock !== undefined && b.paperStock !== null) stockById[b.id] = b.paperStock;
+    }
+    const validated = validateCheckoutCart(Store.cart, stockById);
+    if (!validated.ok) return showToast(validated.error, "warning");
+    const freshCalc = calculateCartTotals(effectiveCoupon, validated.items);
+    if (!(freshCalc.total > 0) && !(freshCalc.discount > 0 && freshCalc.total === 0)) {
+      return showToast("إجمالي الطلب غير صالح، راجع سلتك وحاول مجدداً.", "warning");
     }
 
     const ok = await confirmAction({
       title: "تأكيد اعتماد الطلب",
-      message: `هل أنت متأكد من إصدار الفاتورة بقيمة ${formatCurrency(calc.total, currency)}؟`,
+      message: `هل أنت متأكد من إصدار الفاتورة بقيمة ${formatCurrency(freshCalc.total, currency)}؟`,
       confirmText: "نعم، اعتمد الطلب",
       icon: "file-check-2"
     });
@@ -798,25 +832,24 @@ function openCheckoutModal(container, ctx) {
       submitBtn,
       async () => {
         const orderNumber = generateLongInvoiceCode("SFQ");
+        const identity = buildOrderIdentity(Store.user, { name, phone, address });
         const payload = {
           orderNumber,
-          userId: Store.user.uid,
-          userEmail: (Store.user.email || "").toLowerCase(),
+          ...identity,
           status: "pending_whatsapp",
           paymentMode: Store.runtime.paymentModeWeb || "whatsapp_cod",
-          items: Store.cart.map((i) => ({
+          items: validated.items.map((i) => ({
             id: i.id,
             type: i.type,
             title: i.title,
-            unitPrice: Number(i.unitPrice || 0),
-            qty: Number(i.qty || 1),
-            image: i.image || ""
+            unitPrice: i.unitPrice,
+            qty: i.qty,
+            image: safeUrl(i.image)
           })),
-          subtotal: calc.subtotal,
-          discount: calc.discount,
-          couponCode: calc.discount > 0 ? (effectiveCoupon?.code || "") : "",
-          total: calc.total,
-          customer: { name, phone, address },
+          subtotal: validated.subtotal,
+          discount: freshCalc.discount,
+          couponCode: freshCalc.discount > 0 ? (effectiveCoupon?.code || "") : "",
+          total: freshCalc.total,
           location: { address, mapsUrl, ...gps },
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
@@ -824,7 +857,7 @@ function openCheckoutModal(container, ctx) {
 
         try {
           const ref = await addDoc(collection(db, "orders"), payload);
-          if (calc.discount > 0 && effectiveCoupon?.code) {
+          if (freshCalc.discount > 0 && effectiveCoupon?.code) {
             updateDoc(doc(db, "coupons", effectiveCoupon.code), { usedCount: increment(1) }).catch(() => {});
           }
           clearFormDraft(draftKey);
@@ -857,10 +890,11 @@ function buildWhatsAppLink(order) {
     `الجوال: ${order.customer?.phone || ""}`,
     `العنوان: ${order.location?.address || order.customer?.address || ""}`
   ];
-  if (order.location?.mapsUrl) lines.push(`الموقع على الخريطة: ${order.location.mapsUrl}`);
+  const safeMaps = safeUrl(order.location?.mapsUrl);
+  if (safeMaps) lines.push(`الموقع على الخريطة: ${safeMaps}`);
   lines.push("----------------");
   (order.items || []).forEach((it, idx) => {
-    lines.push(`${idx + 1}. ${it.title} × ${it.qty || 1} = ${formatCurrency((it.unitPrice || 0) * (it.qty || 1), currency)}`);
+    lines.push(`${idx + 1}. ${it.title} × ${safeCount(it.qty) || 1} = ${formatCurrency((it.unitPrice || 0) * (it.qty || 1), currency)}`);
   });
   lines.push("----------------");
   if (order.discount > 0) {
@@ -891,7 +925,7 @@ function openOrderInvoiceModal(order) {
       </div>
 
       ${waUrl ? `
-        <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" id="btn-wa-send-order" class="btn btn-success btn-lg btn-block">
+        <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" id="btn-wa-send-order" class="btn btn-success btn-lg btn-block">
           <i data-lucide="message-circle"></i>
           <span>${escapeHtml(Store.labels.confirmWhatsappBtn || "أكّد طلبك على واتساب")}</span>
         </a>
@@ -905,6 +939,7 @@ function openOrderInvoiceModal(order) {
   });
 
   document.getElementById("btn-wa-send-order")?.addEventListener("click", () => {
+    if (!Store.user) return;
     updateDoc(doc(db, "orders", order.id), {
       whatsappSentAt: serverTimestamp(),
       updatedAt: serverTimestamp()
@@ -959,7 +994,7 @@ function renderOrdersTab() {
         };
         const code = String(ord.orderNumber || ord.id.slice(0, 12)).replace(/^#/, "");
         const waUrl = buildWhatsAppLink(ord);
-        const mapsUrl = ord.location?.mapsUrl || "";
+        const mapsUrl = safeUrl(ord.location?.mapsUrl);
         const payLabel = PAYMENT_MODE_LABELS[ord.paymentMode] || "الدفع عند الاستلام";
 
         return `
@@ -1034,7 +1069,7 @@ function renderOrdersTab() {
                   <small>عنوان التوصيل</small>
                   <strong>${escapeHtml(ord.location?.address || ord.customer?.address || "—")}</strong>
                   ${mapsUrl ? `
-                    <a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener" class="link-btn" style="color:var(--brand-600);display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:0.8rem;">
+                    <a href="${escapeHtml(safeUrl(mapsUrl))}" target="_blank" rel="noopener" class="link-btn" style="color:var(--brand-600);display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:0.8rem;">
                       <i data-lucide="navigation" style="width:13px;height:13px;"></i>
                       <span>عرض موقع التوصيل على خرائط جوجل</span>
                       <i data-lucide="external-link" style="width:12px;height:12px;"></i>
@@ -1053,7 +1088,7 @@ function renderOrdersTab() {
                   <div class="order-line-row">
                     <div style="display:flex;align-items:center;gap:9px;min-width:0;">
                       ${it.image
-                        ? `<img src="${escapeHtml(it.image)}" style="width:36px;height:48px;border-radius:7px;object-fit:cover;flex-shrink:0;" alt="" />`
+                        ? `<img src="${escapeHtml(safeUrl(it.image))}" style="width:36px;height:48px;border-radius:7px;object-fit:cover;flex-shrink:0;" alt="" />`
                         : `<div style="width:36px;height:48px;border-radius:7px;background:var(--bg-paper-alt);color:var(--brand-500);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i data-lucide="book" style="width:16px;height:16px;"></i></div>`
                       }
                       <div style="min-width:0;">
@@ -1094,7 +1129,7 @@ function renderOrdersTab() {
             <!-- أزرار التحكم بالطلب -->
             <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--glass-border);">
               ${ord.status === "pending_whatsapp" && waUrl ? `
-                <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
                   <i data-lucide="message-circle"></i>
                   <span>تأكيد واتساب</span>
                 </a>
@@ -1162,9 +1197,17 @@ function bindOrdersEvents(container, ctx) {
       runButtonAction(
         btn,
         async () => {
-          for (const it of ord.items || []) await addToCart(it);
+          let addedCount = 0;
+          for (const it of ord.items || []) {
+            const book = Store.books.find((b) => b.id === it.id);
+            const res = await addToCart({ ...it, paperStock: book?.paperStock });
+            if (res?.added) addedCount++;
+          }
           hubState.tab = "cart";
-          showToast("تمت إعادة منتجات الطلب إلى السلة.", "success");
+          showToast(
+            addedCount > 0 ? "تمت إعادة منتجات الطلب إلى السلة." : "منتجات هذا الطلب غير متاحة للشراء حالياً.",
+            addedCount > 0 ? "success" : "warning"
+          );
           renderHub(container, ctx);
           return true;
         },
@@ -1246,7 +1289,7 @@ function renderFavoritesTab() {
             ${followed.map((a) => `
               <article class="glass-card section-card" style="display:flex;align-items:center;gap:12px;cursor:pointer;padding:13px;" data-go-au="${escapeHtml(a.id)}">
                 ${a.avatarUrl
-                  ? `<img src="${escapeHtml(a.avatarUrl)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="" />`
+                  ? `<img src="${escapeHtml(safeUrl(a.avatarUrl))}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="" />`
                   : `<div style="width:48px;height:48px;border-radius:50%;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${escapeHtml((a.name || "م").charAt(0))}</div>`
                 }
                 <div style="min-width:0;flex:1;">
@@ -1254,7 +1297,7 @@ function renderFavoritesTab() {
                     <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</span>
                     ${(a.isVerified || a.linkedEmail) ? verifiedBadgeHtml() : ""}
                   </strong>
-                  <small class="text-muted tabular-nums">${a.followersCount || 0} متابع</small>
+                  <small class="text-muted tabular-nums">${safeCount(a.followersCount)} متابع</small>
                 </div>
                 <i data-lucide="arrow-left" style="width:16px;height:16px;color:var(--text-muted);flex-shrink:0;"></i>
               </article>
@@ -1312,7 +1355,7 @@ function renderAuthorPanelTab() {
           </div>
           <div>
             <small class="text-muted">المتابعون</small>
-            <strong class="tabular-nums" style="display:block;font-size:1.55rem;">${au.followersCount || 0}</strong>
+            <strong class="tabular-nums" style="display:block;font-size:1.55rem;">${safeCount(au.followersCount)}</strong>
           </div>
         </div>
       </div>
@@ -1569,16 +1612,17 @@ function bindAuthorEvents(container, ctx) {
       saveAuBtn,
       async () => {
         const updates = {
-          avatarUrl,
+          avatarUrl: safeUrl(avatarUrl),
           avatarKey,
-          bannerUrl,
+          bannerUrl: safeUrl(bannerUrl),
           bannerKey,
           bio: container.querySelector("#my-au-bio").value.trim(),
+          // روابط https فقط عند الحفظ أيضاً، لا عند العرض فقط
           socialLinks: {
-            facebook: container.querySelector("#my-au-fb").value.trim(),
-            instagram: container.querySelector("#my-au-ig").value.trim(),
-            x: container.querySelector("#my-au-x").value.trim(),
-            tiktok: container.querySelector("#my-au-tt").value.trim()
+            facebook: safeUrl(container.querySelector("#my-au-fb").value),
+            instagram: safeUrl(container.querySelector("#my-au-ig").value),
+            x: safeUrl(container.querySelector("#my-au-x").value),
+            tiktok: safeUrl(container.querySelector("#my-au-tt").value)
           },
           updatedAt: serverTimestamp()
         };

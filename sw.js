@@ -3,12 +3,14 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v3";
+const CACHE_NAME = "safaqat-store-v4";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
   "./",
   "./index.html",
+  "./privacy.html",
+  "./delete-account.html",
   "./manifest.json",
   "./css/variables.css",
   "./css/layout.css",

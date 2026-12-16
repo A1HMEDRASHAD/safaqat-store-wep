@@ -4,6 +4,9 @@
  * الشريط السفلي المنسحب، محرك 360° بالهالة الضوئية، النوافذ المؤكدة، وباني فواتير PDF
  * ========================================================================== */
 
+import { safeUrl, safeCount } from "./safe.js";
+export { safeUrl, safeCount };
+
 export function refreshIcons(root = document) {
   if (window.lucide && typeof window.lucide.createIcons === "function") {
     window.lucide.createIcons({ root });
@@ -275,8 +278,10 @@ window.addEventListener("resize", () => {
 export function build3DBookHtml(book, { compact = false, showHint = true } = {}) {
   const title = escapeHtml(book.title || "");
   const author = escapeHtml(book.authorName || "");
-  const backHtml = book.backCoverUrl
-    ? `<img src="${escapeHtml(book.backCoverUrl)}" alt="الغلاف الخلفي لـ ${title}" />`
+  const backCover = safeUrl(book.backCoverUrl);
+  const cover = safeUrl(book.coverUrl);
+  const backHtml = backCover
+    ? `<img src="${escapeHtml(backCover)}" alt="الغلاف الخلفي لـ ${title}" />`
     : `
       <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
         <i data-lucide="book-open" style="width:28px;height:28px;opacity:0.9;"></i>
@@ -295,8 +300,8 @@ export function build3DBookHtml(book, { compact = false, showHint = true } = {})
       <div class="book-3d-float">
         <div class="book-3d-object ${compact ? "compact" : ""}" data-3d-book>
           <div class="book-3d-face book-3d-front">
-            ${book.coverUrl
-              ? `<img src="${escapeHtml(book.coverUrl)}" alt="${title}" />`
+            ${cover
+              ? `<img src="${escapeHtml(cover)}" alt="${title}" />`
               : `<div class="book-cover-placeholder"><i data-lucide="book-open"></i></div>`
             }
           </div>
@@ -394,8 +399,9 @@ export function bind3DBookInteractions(root) {
  * ========================================================================== */
 
 export function build3DAppCubeHtml(iconUrl, appName = "ص") {
-  const faceInner = iconUrl
-    ? `<img src="${escapeHtml(iconUrl)}" alt="تطبيق ${escapeHtml(appName)}" />`
+  const safeIcon = safeUrl(iconUrl);
+  const faceInner = safeIcon
+    ? `<img src="${escapeHtml(safeIcon)}" alt="تطبيق ${escapeHtml(appName)}" />`
     : `<span>${escapeHtml(appName.slice(0, 2))}</span>`;
 
   return `
@@ -718,6 +724,8 @@ export function buildOfficialPdfTemplate({
   mapsUrl = "",
   footerNote = ""
 }) {
+  const safeLogoUrl = safeUrl(logoUrl);
+  const safeMapsUrl = safeUrl(mapsUrl);
   const renderInfoRow = (row) => {
     const svg = PDF_ICONS[row.icon] || PDF_ICONS.receipt;
     return `
@@ -736,7 +744,7 @@ export function buildOfficialPdfTemplate({
       <!-- البانر العلوي الأحمر الاحترافي بنصوص بيضاء لإبراز الشعار الأبيض -->
       <div style="background:linear-gradient(135deg,${brandColor} 0%,${brandDark} 100%);color:#FFFFFF;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
         <div style="display:flex;align-items:center;gap:14px;">
-          ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(siteName)}" style="height:50px;width:auto;max-width:190px;object-fit:contain;display:block;" />` : ""}
+          ${safeLogoUrl ? `<img src="${escapeHtml(safeLogoUrl)}" alt="${escapeHtml(siteName)}" style="height:50px;width:auto;max-width:190px;object-fit:contain;display:block;" />` : ""}
           <div>
             <h1 style="font-size:19px;font-weight:800;margin:0;color:#FFFFFF;line-height:1.35;">${escapeHtml(siteName)}</h1>
             <div style="font-size:12px;color:rgba(255,255,255,0.92);margin-top:3px;">${escapeHtml(docSubtitle)}</div>
@@ -756,9 +764,9 @@ export function buildOfficialPdfTemplate({
           <div style="background:#FAF7F5;border:1px solid #EFE7E4;border-radius:14px;padding:14px 16px;">
             <div style="font-size:12px;font-weight:800;color:${brandColor};margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #EAE0DC;">بيانات العميل</div>
             ${recipientRows.map(renderInfoRow).join("")}
-            ${mapsUrl ? `
+            ${safeMapsUrl ? `
               <div style="margin-top:8px;padding-top:7px;border-top:1px dashed #E5D9D5;font-size:12px;">
-                <a href="${escapeHtml(mapsUrl)}" style="color:${brandColor};font-weight:700;text-decoration:underline;display:inline-flex;align-items:center;gap:6px;">
+                <a href="${escapeHtml(safeMapsUrl)}" style="color:${brandColor};font-weight:700;text-decoration:underline;display:inline-flex;align-items:center;gap:6px;">
                   <span>${PDF_ICONS.pin}</span>
                   <span>فتح موقع التوصيل على خرائط جوجل</span>
                 </a>
@@ -838,8 +846,10 @@ export function updateSeoMeta({
   currencyCode = "SAR",
   availability = "in stock",
   canonicalUrl = window.location.href,
-  jsonLd = null
+  jsonLd = null,
+  robots = "index, follow, max-image-preview:large"
 }) {
+  document.querySelector('meta[name="robots"]')?.setAttribute("content", robots);
   if (title) {
     document.title = title;
     document.querySelector('meta[property="og:title"]')?.setAttribute("content", title);
@@ -849,15 +859,21 @@ export function updateSeoMeta({
     document.querySelector('meta[name="description"]')?.setAttribute("content", description);
     document.querySelector('meta[property="og:description"]')?.setAttribute("content", description);
   }
-  if (image) {
-    document.querySelector('meta[property="og:image"]')?.setAttribute("content", image);
-    document.querySelector('meta[name="twitter:image"]')?.setAttribute("content", image);
+  const safeImage = safeUrl(image) || (String(image || "").startsWith("./assets/") ? image : "");
+  if (safeImage) {
+    document.querySelector('meta[property="og:image"]')?.setAttribute("content", safeImage);
+    document.querySelector('meta[name="twitter:image"]')?.setAttribute("content", safeImage);
   }
   document.querySelector('meta[property="og:type"]')?.setAttribute("content", ogType);
   document.querySelector('meta[property="product:price:amount"]')?.setAttribute("content", String(price ?? ""));
   document.querySelector('meta[property="product:price:currency"]')?.setAttribute("content", currencyCode);
   document.querySelector('meta[property="product:availability"]')?.setAttribute("content", availability);
-  document.getElementById("seo-canonical")?.setAttribute("href", canonicalUrl);
+  let safeCanonical = window.location.href;
+  try {
+    const parsed = new URL(canonicalUrl, window.location.href);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") safeCanonical = parsed.href;
+  } catch {}
+  document.getElementById("seo-canonical")?.setAttribute("href", safeCanonical);
 
   if (jsonLd) {
     const el = document.getElementById("seo-jsonld");

@@ -21,6 +21,7 @@ import {
 import {
   refreshIcons,
   escapeHtml,
+  safeUrl,
   showToast,
   openModal,
   closeModal,
@@ -262,7 +263,7 @@ function applySiteChrome() {
   const currentYear = new Date().getFullYear();
 
   // الشعار المتكيف في البانر
-  const logoSrc = b.logoUrl || "./assets/logo.png";
+  const logoSrc = safeUrl(b.logoUrl) || "./assets/logo.png";
   els.bannerLogoImg.alt = siteName;
   els.bannerLogoFallback.textContent = siteName;
   els.bannerLogoImg.onerror = () => {
@@ -280,8 +281,10 @@ function applySiteChrome() {
   // شريط الإعلانات العلوي
   if (s.announcementBar?.enabled && s.announcementBar?.text) {
     els.announcementText.textContent = s.announcementBar.text;
-    els.announcementLink.href = s.announcementBar.linkUrl || buildCleanUrl("offers");
-    if (s.announcementBar.linkUrl?.startsWith("http")) {
+    const annUrl = String(s.announcementBar.linkUrl || "");
+    const safeAnnUrl = safeUrl(annUrl) || (/^\?p=[a-z-]+/.test(annUrl) ? annUrl : buildCleanUrl("offers"));
+    els.announcementLink.href = safeAnnUrl;
+    if (safeUrl(annUrl)) {
       els.announcementLink.target = "_blank";
       els.announcementLink.rel = "noopener";
     } else {
@@ -296,8 +299,9 @@ function applySiteChrome() {
   // بطاقة المطور القابلة للنقر فوق سطر الحقوق
   const dev = b.developerCredit || {};
   if (dev.enabled && dev.name) {
-    const tag = dev.url ? "a" : "div";
-    const attrs = dev.url ? `href="${escapeHtml(dev.url)}" target="_blank" rel="noopener"` : "";
+    const devUrl = safeUrl(dev.url);
+    const attrs = devUrl ? `href="${escapeHtml(devUrl)}" target="_blank" rel="noopener"` : "";
+    const tag = devUrl ? "a" : "div";
     els.devCreditWrap.innerHTML = `
       <${tag} ${attrs} class="dev-credit-pill">
         <i data-lucide="code-2"></i>
@@ -317,11 +321,11 @@ function applySiteChrome() {
   els.footerCopy.textContent = `© ${currentYear} جميع الحقوق محفوظة لـ ${siteName}`;
 
   // أيقونات التواصل الاجتماعي الأصلية (بما فيها TikTok وX بدقة SVG)
-  const socials = Object.entries(s.socialLinks || {}).filter(([, url]) => Boolean(url));
+  const socials = Object.entries(s.socialLinks || {}).filter(([, url]) => Boolean(safeUrl(url)));
   els.footerSocials.innerHTML = socials.map(([k, url]) => {
     const meta = getSocialMeta(k);
     return `
-      <a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="icon-only-btn" aria-label="${escapeHtml(meta.label)}" title="${escapeHtml(meta.label)}">
+      <a href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener" class="icon-only-btn" aria-label="${escapeHtml(meta.label)}" title="${escapeHtml(meta.label)}">
         ${meta.iconHtml}
       </a>
     `;
@@ -376,7 +380,7 @@ function syncHeaderAccountUI() {
   prevCartCount = count;
 
   if (Store.user?.photoURL) {
-    els.headerUserAvatar.src = Store.user.photoURL;
+    els.headerUserAvatar.src = safeUrl(Store.user.photoURL);
     els.headerUserAvatar.classList.remove("hidden");
     els.headerUserIcon.classList.add("hidden");
   } else {
@@ -558,7 +562,7 @@ function renderSmartSearchResults() {
   els.searchResults.innerHTML = matches.map(({ item }, idx) => `
     <div class="smart-item" data-sr-i="${idx}" role="button" tabindex="0">
       ${item.image
-        ? `<img class="smart-item-thumb" src="${escapeHtml(item.image)}" alt="" />`
+        ? `<img class="smart-item-thumb" src="${escapeHtml(safeUrl(item.image))}" alt="" />`
         : `<div class="smart-item-thumb"><i data-lucide="${escapeHtml(item.icon || "sparkles")}" style="width:18px;height:18px;"></i></div>`
       }
       <div class="smart-item-info">

@@ -17,6 +17,13 @@ import {
   increment,
   serverTimestamp
 } from "./firebase-client.js";
+import { safeUrl } from "./safe.js";
+import {
+  sanitizeCart,
+  sanitizeCartItem,
+  resolveStockCap,
+  clampQty
+} from "./cart-logic.js";
 
 const BOOT_CACHE_KEY = "safaqat_store_boot_cache_v2";
 const LOCAL_CART_KEY = "safaqat_guest_cart_v2";
@@ -530,9 +537,10 @@ export function applyDynamicBranding() {
 
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", primary);
 
-  if (b.faviconUrl) {
-    document.getElementById("dynamic-favicon")?.setAttribute("href", b.faviconUrl);
-    document.getElementById("dynamic-apple-icon")?.setAttribute("href", b.faviconUrl);
+  const favicon = safeUrl(b.faviconUrl);
+  if (favicon) {
+    document.getElementById("dynamic-favicon")?.setAttribute("href", favicon);
+    document.getElementById("dynamic-apple-icon")?.setAttribute("href", favicon);
   }
 }
 
@@ -600,12 +608,16 @@ export async function syncUserSession(firebaseUser) {
   // دمج سلة الزائر مع السلة السحابية بأمان
   const guestItems = readLocalCart();
   const cloudMap = new Map();
-  cloudCartSnap.docs.forEach((d) => cloudMap.set(d.id, { cartKey: d.id, ...d.data() }));
+  // سلة سحابية قديمة/معدّلة يدوياً تمر بنفس التنقية: لا سعر <= 0 ولا كمية فوق المخزون
+  for (const item of sanitizeCart(cloudCartSnap.docs.map((d) => ({ cartKey: d.id, ...d.data() })))) {
+    cloudMap.set(item.cartKey, item);
+  }
 
   for (const gItem of guestItems) {
     const existing = cloudMap.get(gItem.cartKey);
+    const cap = gItem.maxQty ?? existing?.maxQty ?? null;
     const merged = existing
-      ? { ...existing, qty: Number(existing.qty || 1) + Number(gItem.qty || 1) }
+      ? { ...existing, qty: clampQty(existing.qty + gItem.qty, cap), maxQty: cap }
       : gItem;
     cloudMap.set(gItem.cartKey, merged);
     await setDoc(doc(db, "users", firebaseUser.uid, "cart", gItem.cartKey), {
@@ -623,7 +635,7 @@ export async function syncUserSession(firebaseUser) {
 }
 
 function readLocalCart() {
-  try { return JSON.parse(localStorage.getItem(LOCAL_CART_KEY) || "[]"); } catch { return []; }
+  try { return sanitizeCart(JSON.parse(localStorage.getItem(LOCAL_CART_KEY) || "[]")); } catch { return []; }
 }
 function loadGuestCart() { Store.cart = readLocalCart(); }
 function saveGuestCart() {
@@ -637,20 +649,25 @@ export async function addToCart(item) {
 
   pendingOps.add(lockKey);
   try {
-    const existing = Store.cart.find((c) => c.cartKey === cartKey);
-    const entry = existing
-      ? { ...existing, qty: Number(existing.qty || 1) + Number(item.qty || 1) }
-      : {
-          cartKey,
-          id: item.id,
-          type: item.type || "book",
-          title: item.title,
-          unitPrice: Number(item.unitPrice || 0),
-          image: item.image || "",
-          qty: Number(item.qty || 1)
-        };
+    const clean = sanitizeCartItem({ ...item, cartKey });
+    if (!clean) {
+      // سعر <= 0 أو مخزون معروف صفر: لا يدخل السلة أصلاً
+      return { added: false, error: "invalid_price_or_stock" };
+    }
+    const existingRaw = Store.cart.find((c) => c.cartKey === cartKey);
+    const existing = existingRaw ? sanitizeCartItem(existingRaw) : null;
+    const cap = resolveStockCap(item) ?? existing?.maxQty ?? null;
+    const wanted = (existing ? existing.qty : 0) + clean.qty;
+    const entry = {
+      ...clean,
+      title: clean.title || existing?.title || "",
+      image: clean.image || existing?.image || "",
+      qty: clampQty(wanted, cap),
+      maxQty: cap
+    };
+    const capped = entry.qty < wanted;
 
-    Store.cart = existing
+    Store.cart = existingRaw
       ? Store.cart.map((c) => (c.cartKey === cartKey ? entry : c))
       : [...Store.cart, entry];
 
@@ -663,7 +680,7 @@ export async function addToCart(item) {
       saveGuestCart();
     }
     notifyStore();
-    return { added: true, entry };
+    return { added: true, entry, capped };
   } finally {
     pendingOps.delete(lockKey);
   }
@@ -676,12 +693,16 @@ export async function updateCartQty(cartKey, delta) {
   const target = Store.cart.find((c) => c.cartKey === cartKey);
   if (!target) return { missing: true };
 
-  const nextQty = Number(target.qty || 1) + delta;
-  if (nextQty <= 0) return await removeFromCart(cartKey);
+  const step = Math.trunc(Number(delta) || 0);
+  if (step === 0) return { updated: false, qty: target.qty };
+  const wantedQty = Math.floor(Number(target.qty) || 1) + step;
+  if (wantedQty <= 0) return await removeFromCart(cartKey);
+  const cap = resolveStockCap(target);
+  const nextQty = clampQty(wantedQty, cap);
 
   pendingOps.add(lockKey);
   try {
-    const updated = { ...target, qty: nextQty };
+    const updated = { ...target, qty: nextQty, maxQty: cap };
     Store.cart = Store.cart.map((c) => (c.cartKey === cartKey ? updated : c));
 
     if (Store.user) {
@@ -693,7 +714,7 @@ export async function updateCartQty(cartKey, delta) {
       saveGuestCart();
     }
     notifyStore();
-    return { updated: true, qty: nextQty };
+    return { updated: true, qty: nextQty, capped: nextQty < wantedQty };
   } finally {
     pendingOps.delete(lockKey);
   }
@@ -739,7 +760,7 @@ export async function clearCart() {
 }
 
 export function getCartTotalCount() {
-  return Store.cart.reduce((sum, i) => sum + Number(i.qty || 1), 0);
+  return Store.cart.reduce((sum, i) => sum + Math.max(0, Math.floor(Number(i.qty) || 0)), 0);
 }
 
 export async function toggleFavoriteBook(bookId) {

@@ -21,6 +21,7 @@ import {
 import {
   refreshIcons,
   escapeHtml,
+  safeUrl,
   showToast,
   openModal,
   closeModal,
@@ -185,9 +186,9 @@ export async function render(container, ctx) {
         </div>
 
         ${extCenter.enabled && extCenter.url ? `
-          <a href="${escapeHtml(extCenter.url)}" target="_blank" rel="noopener" class="btn btn-dark">
+          <a href="${escapeHtml(safeUrl(extCenter.url))}" target="_blank" rel="noopener" class="btn btn-dark">
             ${extCenter.iconUrl
-              ? `<img src="${escapeHtml(extCenter.iconUrl)}" style="width:20px;height:20px;border-radius:5px;object-fit:contain;" alt="" />`
+              ? `<img src="${escapeHtml(safeUrl(extCenter.iconUrl))}" style="width:20px;height:20px;border-radius:5px;object-fit:contain;" alt="" />`
               : `<i data-lucide="external-link"></i>`
             }
             <span>الشراء عبر ${escapeHtml(extCenter.name || "مركز الاشتراكات")}</span>
@@ -489,13 +490,13 @@ export async function render(container, ctx) {
 
                 <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--glass-border);">
                   ${ord.receiptUrl ? `
-                    <a href="${escapeHtml(ord.receiptUrl)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
+                    <a href="${escapeHtml(safeUrl(ord.receiptUrl))}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
                       <i data-lucide="image"></i>
                       <span>عرض الإيصال</span>
                     </a>
                   ` : ""}
                   ${(ord.status === "pending_verification" || ord.status === "pending_whatsapp") && waUrl ? `
-                    <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                    <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
                       <i data-lucide="message-circle"></i>
                       <span>تأكيد ومتابعة واتساب</span>
                     </a>
@@ -562,6 +563,8 @@ export async function render(container, ctx) {
  * نافذة إتمام الاشتراك: البريد المستفيد + الكوبون (مع التحقق الكامل والإزالة) + طرق التحويل + معاينة الإيصال + التأكيد
  */
 function openSubscribeFlowModal(pkg, autoCoupon) {
+  // الاشتراكات والشراء بحساب دائماً، لا شراء كضيف
+  if (!Store.user) return;
   const currency = Store.settings.currency || "ر.س";
   const myEmail = (Store.user?.email || "").toLowerCase();
   const draftKey = `sub_flow_${pkg.id}`;
@@ -605,7 +608,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
       <div style="padding:14px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:9px;">
         <div style="display:flex;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--glass-border);">
           ${bank.iconUrl
-            ? `<img src="${escapeHtml(bank.iconUrl)}" style="width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;padding:4px;border:1px solid var(--glass-border);" alt="" />`
+            ? `<img src="${escapeHtml(safeUrl(bank.iconUrl))}" style="width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;padding:4px;border:1px solid var(--glass-border);" alt="" />`
             : `<div style="width:40px;height:40px;border-radius:10px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="landmark"></i></div>`
           }
           <div>
@@ -721,7 +724,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
               ${Store.paymentMethods.map((m) => `
                 <button type="button" class="pill-btn ${m.id === selectedBankId ? "active" : ""}" data-pick-bank="${escapeHtml(m.id)}">
                   ${m.iconUrl
-                    ? `<img src="${escapeHtml(m.iconUrl)}" style="width:18px;height:18px;border-radius:4px;object-fit:contain;" alt="" />`
+                    ? `<img src="${escapeHtml(safeUrl(m.iconUrl))}" style="width:18px;height:18px;border-radius:4px;object-fit:contain;" alt="" />`
                     : `<i data-lucide="landmark"></i>`
                   }
                   <span>${escapeHtml(m.bankName)}</span>
@@ -935,12 +938,12 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
       receiptStatus.innerHTML = `<span style="color:var(--success);font-weight:700;">تم رفع الإيصال بنجاح، يمكنك إتمام الإصدار الآن.</span>`;
       previewBox.innerHTML = `
         <div class="receipt-thumb-preview">
-          <img src="${escapeHtml(receiptUrl)}" alt="معاينة الإيصال" />
+          <img src="${escapeHtml(safeUrl(receiptUrl))}" alt="معاينة الإيصال" />
           <div style="flex:1;min-width:0;">
             <strong style="display:block;font-size:0.84rem;color:var(--success);">صورة الإيصال مرفوعة وجاهزة</strong>
             <small class="text-muted">يمكنك استبدالها أو معاينتها قبل الإرسال.</small>
           </div>
-          <a href="${escapeHtml(receiptUrl)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
+          <a href="${escapeHtml(safeUrl(receiptUrl))}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
             <i data-lucide="eye"></i><span>معاينة</span>
           </a>
         </div>
@@ -967,6 +970,9 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
 
   const submitBtn = document.getElementById("btn-sf-submit");
   submitBtn.onclick = async () => {
+    if (!Store.user) {
+      return showToast("الاشتراك يتطلب تسجيل الدخول أولاً.", "warning");
+    }
     if (isUploadingReceipt) {
       return showToast("انتظر ثانية حتى يكتمل رفع صورة الإيصال.", "warning");
     }
@@ -1066,7 +1072,7 @@ function openSubscriptionSuccessModal(ord) {
       </div>
 
       ${waUrl ? `
-        <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-success btn-lg btn-block">
+        <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" class="btn btn-success btn-lg btn-block">
           <i data-lucide="message-circle"></i>
           <span>أرسل التذكرة على واتساب للتفعيل السريع</span>
         </a>

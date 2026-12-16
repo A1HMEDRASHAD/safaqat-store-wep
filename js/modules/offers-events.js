@@ -13,6 +13,7 @@ import {
 import {
   refreshIcons,
   escapeHtml,
+  safeUrl,
   showToast,
   formatCurrency,
   updateSeoMeta,
@@ -108,7 +109,7 @@ export async function renderOffers(container, ctx) {
             return `
               <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;">
                 ${bnd.coverUrl
-                  ? `<img src="${escapeHtml(bnd.coverUrl)}" style="width:100%;height:185px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(bnd.title)}" loading="lazy" />`
+                  ? `<img src="${escapeHtml(safeUrl(bnd.coverUrl))}" style="width:100%;height:185px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(bnd.title)}" loading="lazy" />`
                   : `<div style="height:132px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="gift" class="icon-float" style="width:36px;height:36px;"></i></div>`
                 }
 
@@ -196,10 +197,19 @@ export async function renderOffers(container, ctx) {
             title: `باكج: ${bnd.title}`,
             unitPrice: bnd.bundlePrice || 0,
             image: bnd.coverUrl || "",
-            qty: 1
+            qty: 1,
+            stock: bnd.stock ?? bnd.quantity ?? bnd.inventory
           });
           if (res?.busy) return false;
-          showToast(`تمت إضافة باكج «${bnd.title}» إلى السلة.`, "success", 2600);
+          if (res?.error) {
+            showToast("هذا الباكج غير متاح للشراء حالياً.", "warning", 2600);
+            return false;
+          }
+          showToast(
+            res?.capped ? `وصلت لأقصى كمية متاحة من باكج «${bnd.title}».` : `تمت إضافة باكج «${bnd.title}» إلى السلة.`,
+            res?.capped ? "warning" : "success",
+            2600
+          );
           return true;
         },
         {
@@ -289,7 +299,7 @@ export async function renderEvents(container, ctx) {
           const meta = EVENT_TYPE_META[ev.type] || EVENT_TYPE_META.event;
           return `
             <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:11px;">
-              ${ev.imageUrl ? `<img src="${escapeHtml(ev.imageUrl)}" style="width:100%;height:185px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(ev.title)}" loading="lazy" />` : ""}
+              ${ev.imageUrl ? `<img src="${escapeHtml(safeUrl(ev.imageUrl))}" style="width:100%;height:185px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(ev.title)}" loading="lazy" />` : ""}
 
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span class="badge badge-brand">
@@ -326,7 +336,7 @@ export async function renderEvents(container, ctx) {
 
               ${ev.ctaUrl ? `
                 <div style="margin-top:auto;padding-top:8px;">
-                  <a href="${escapeHtml(ev.ctaUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm btn-block">
+                  <a href="${escapeHtml(safeUrl(ev.ctaUrl))}" target="_blank" rel="noopener" class="btn btn-primary btn-sm btn-block">
                     <i data-lucide="external-link"></i>
                     <span>${escapeHtml(ev.ctaText || "استعرض التفاصيل")}</span>
                   </a>
@@ -460,7 +470,7 @@ export async function renderDistribution(container, ctx) {
 
             ${dp.mapsUrl ? `
               <div style="margin-top:auto;padding-top:6px;">
-                <a href="${escapeHtml(dp.mapsUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm btn-block">
+                <a href="${escapeHtml(safeUrl(dp.mapsUrl))}" target="_blank" rel="noopener" class="btn btn-primary btn-sm btn-block">
                   <i data-lucide="map-pin"></i>
                   <span>افتح الموقع على خرائط جوجل</span>
                   <i data-lucide="external-link"></i>

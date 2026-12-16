@@ -33,6 +33,8 @@ import {
 import {
   refreshIcons,
   escapeHtml,
+  safeUrl,
+  safeCount,
   showToast,
   openModal,
   closeModal,
@@ -49,7 +51,11 @@ import {
 
 function triggerSmartDeepLink(book) {
   const links = Store.settings.appLinks || {};
-  const scheme = (links.deepLinkScheme || "safaqat://").replace(/\/+$/, "");
+  const rawScheme = String(links.deepLinkScheme || "safaqat://").replace(/\/+$/, "");
+  // مخطط تطبيق مخصص فقط؛ لا javascript:/data: من إعدادات قابلة للتحرير
+  const scheme = /^[a-z][a-z0-9+.-]*:$/i.test(rawScheme) && !/^(javascript|data|vbscript|file):$/i.test(rawScheme)
+    ? rawScheme
+    : "safaqat:";
   const deepUrl = `${scheme}/book/${encodeURIComponent(book.id)}`;
   const appName = Store.labels.appName || "ص";
 
@@ -57,7 +63,7 @@ function triggerSmartDeepLink(book) {
     const btns = [];
     if (links.googlePlayEnabled && links.googlePlayUrl) {
       btns.push(`
-        <a href="${escapeHtml(links.googlePlayUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-block">
+        <a href="${escapeHtml(safeUrl(links.googlePlayUrl))}" target="_blank" rel="noopener" class="btn btn-primary btn-block">
           <i data-lucide="smartphone"></i>
           <span>تثبيت من Google Play</span>
         </a>
@@ -65,7 +71,7 @@ function triggerSmartDeepLink(book) {
     }
     if (links.appGalleryEnabled && links.appGalleryUrl) {
       btns.push(`
-        <a href="${escapeHtml(links.appGalleryUrl)}" target="_blank" rel="noopener" class="btn btn-dark btn-block">
+        <a href="${escapeHtml(safeUrl(links.appGalleryUrl))}" target="_blank" rel="noopener" class="btn btn-dark btn-block">
           <i data-lucide="store"></i>
           <span>تثبيت من المتجر البديل</span>
         </a>
@@ -73,7 +79,7 @@ function triggerSmartDeepLink(book) {
     }
     if (links.directApkEnabled && links.directApkUrl) {
       btns.push(`
-        <a href="${escapeHtml(links.directApkUrl)}" target="_blank" rel="noopener" class="btn btn-ghost btn-block">
+        <a href="${escapeHtml(safeUrl(links.directApkUrl))}" target="_blank" rel="noopener" class="btn btn-ghost btn-block">
           <i data-lucide="download"></i>
           <span>تحميل مباشر (APK)</span>
         </a>
@@ -87,7 +93,7 @@ function triggerSmartDeepLink(book) {
         <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-paper);border:1px solid var(--glass-border);">
           <i data-lucide="shield-check" style="width:20px;height:20px;color:var(--brand-500);flex-shrink:0;margin-top:2px;"></i>
           <p class="text-muted" style="font-size:0.9rem;line-height:1.7;">
-            النسخة الرقمية محمية وتُفتح داخل تطبيق «${escapeHtml(appName)}» فقط (بمعاينة مجانية ${book.isFree ? "كاملة" : `${book.previewPercent ?? 10}%`} للزوار). لو التطبيق عندك افتحه مباشرة، أو ثبّته من هنا:
+            النسخة الرقمية محمية وتُفتح داخل تطبيق «${escapeHtml(appName)}» فقط (بمعاينة مجانية ${book.isFree ? "كاملة" : `${safeCount(book.previewPercent ?? 10)}%`} للزوار). لو التطبيق عندك افتحه مباشرة، أو ثبّته من هنا:
           </p>
         </div>
         <a href="${escapeHtml(deepUrl)}" class="btn btn-primary btn-lg btn-block">
@@ -158,7 +164,8 @@ export async function render(container, ctx) {
   const canBuyPaper =
     vis.paperBooks !== false &&
     (book.availability === "both" || book.availability === "paper_only" || !book.availability) &&
-    Number(book.paperStock ?? 1) > 0;
+    Number(book.paperStock ?? 1) > 0 &&
+    Number(book.paperPrice) > 0;
   const canReadDigital = vis.ebooks !== false && book.availability !== "paper_only";
   const isOutOfPaper =
     book.availability === "paper_out_of_stock" ||
@@ -190,7 +197,7 @@ export async function render(container, ctx) {
       name: book.title,
       author: { "@type": "Person", name: book.authorName || "" },
       isbn: book.isbn || undefined,
-      numberOfPages: book.pagesCount || undefined,
+      numberOfPages: safeCount(book.pagesCount) || undefined,
       image: book.coverUrl ? [book.coverUrl] : undefined,
       description: book.description || undefined,
       brand: { "@type": "Brand", name: Store.labels.siteName },
@@ -250,10 +257,19 @@ export async function render(container, ctx) {
           title: book.title,
           unitPrice: book.paperPrice || 0,
           image: book.coverUrl || "",
-          qty: 1
+          qty: 1,
+          paperStock: book.paperStock
         });
         if (res?.busy) return false;
-        showToast(`تمت إضافة «${book.title}» إلى السلة.`, "success", 2600);
+        if (res?.error) {
+          showToast("هذا الكتاب غير متاح للشراء الورقي حالياً.", "warning", 2600);
+          return false;
+        }
+        showToast(
+          res?.capped ? `وصلت لأقصى كمية متاحة من «${book.title}».` : `تمت إضافة «${book.title}» إلى السلة.`,
+          res?.capped ? "warning" : "success",
+          2600
+        );
         return true;
       },
       {
@@ -469,7 +485,7 @@ export async function render(container, ctx) {
             ${book.pagesCount ? `
               <div class="spec-pill">
                 <i data-lucide="book-open"></i>
-                <div><small>الصفحات</small><strong class="tabular-nums">${book.pagesCount} صفحة</strong></div>
+                <div><small>الصفحات</small><strong class="tabular-nums">${safeCount(book.pagesCount)} صفحة</strong></div>
               </div>
             ` : ""}
             ${book.publishYear ? `
@@ -481,7 +497,7 @@ export async function render(container, ctx) {
             ${canReadDigital ? `
               <div class="spec-pill">
                 <i data-lucide="smartphone"></i>
-                <div><small>معاينة تطبيق «${escapeHtml(appName)}»</small><strong>${book.isFree ? "100% مجاني" : `${book.previewPercent ?? 10}% مجاناً`}</strong></div>
+                <div><small>معاينة تطبيق «${escapeHtml(appName)}»</small><strong>${book.isFree ? "100% مجاني" : `${safeCount(book.previewPercent ?? 10)}% مجاناً`}</strong></div>
               </div>
             ` : ""}
             ${book.isbn ? `
@@ -593,7 +609,7 @@ export async function render(container, ctx) {
                 <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
                   <button type="button" class="btn btn-ghost btn-sm" data-like-rev="${escapeHtml(r.id)}">
                     <i data-lucide="thumbs-up" style="${liked ? "color:var(--brand-500);" : ""}"></i>
-                    <span>مفيد (${r.likesCount || 0})</span>
+                    <span>مفيد (${safeCount(r.likesCount)})</span>
                   </button>
                   ${isMine ? `
                     <button type="button" class="btn btn-danger btn-sm" data-del-rev="${escapeHtml(r.id)}" aria-label="حذف التقييم">
@@ -952,7 +968,7 @@ function renderCommentNode(c, replies) {
       <div style="display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
         <button type="button" class="btn btn-ghost btn-sm" data-like-cm="${escapeHtml(c.id)}">
           <i data-lucide="thumbs-up" style="${liked ? "color:var(--brand-500);" : ""}"></i>
-          <span class="tabular-nums">${c.likesCount || 0}</span>
+          <span class="tabular-nums">${safeCount(c.likesCount)}</span>
         </button>
         <button type="button" class="btn btn-ghost btn-sm" data-reply-cm="${escapeHtml(c.id)}">
           <i data-lucide="corner-down-left"></i>

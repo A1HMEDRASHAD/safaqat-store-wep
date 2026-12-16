@@ -48,7 +48,8 @@
   <link rel="stylesheet" href="./css/variables.css" />
   <link rel="stylesheet" href="./css/layout.css" />
   <link rel="stylesheet" href="./css/components.css" />
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- إصدار مثبت: 0.563.0 يدعم الأسماء القديمة المستخدمة (check-circle-2 وغيرها) كأسماء بديلة، فلا تنكسر الأيقونات صامتاً مع إصدار جديد -->
+  <script src="https://unpkg.com/lucide@0.563.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
   <!-- خلفية زجاجية حية بموجات أثير سلسة ونقوش هادئة تطفو في الفضاء -->
@@ -204,10 +205,14 @@
               <i data-lucide="info"></i>
               <span>عن الدار</span>
             </button>
-            <button type="button" class="link-btn" data-open-page="privacy">
+            <a class="link-btn" href="./privacy.html">
               <i data-lucide="shield-check"></i>
               <span>الخصوصية</span>
-            </button>
+            </a>
+            <a class="link-btn" href="./delete-account.html">
+              <i data-lucide="user-x"></i>
+              <span>حذف الحساب</span>
+            </a>
             <button type="button" class="link-btn" data-open-page="terms">
               <i data-lucide="file-text"></i>
               <span>الشروط</span>
