@@ -62,7 +62,8 @@ initPhysics();
 // 2. تسجيل Service Worker لتطبيق الويب PWA وتفعيله بسلاسة
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").then((reg) => {
+    navigator.serviceWorker.register("./sw.js?v=20261216crown3", { updateViaCache: "none" }).then((reg) => {
+        reg.update().catch(() => {});
       if (reg.waiting) {
         reg.waiting.postMessage({ type: "SKIP_WAITING" });
       }
