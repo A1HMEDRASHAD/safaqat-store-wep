@@ -198,8 +198,8 @@ function switchPersona(nextPersona, { dispatch = true } = {}) {
       id: `m_${Date.now()}`,
       role: "assistant",
       text: safe === "mai"
-        ? "مرحباً، معك مي الآن! يسعدني مواصلة مساعدتك من حيث توقفت."
-        : "أهلاً بك، معك راوي الآن! جاهز نكمل رحلتنا بين الكتب.",
+        ? "أهلاً بيك، معاك مي دلوقتي! نكمّل من حيث وقفنا؟"
+        : "حيّاك، معاك راوي الحين! جاهز نكمّل جولتنا بين الكتب.",
       links: []
     });
   }
@@ -700,7 +700,7 @@ async function askAiModel(text) {
     const res = await fetch(`${API_BASE}/ai/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, context: ("الشخصية: " + AssistantState.persona + "\nالفئات: " + categories.join("، ") + "\nعناوين من كتالوج الدار: " + catalogTitles.join("، ")).slice(0, 3500) }),
+      body: JSON.stringify({ message: text, context: ("اللهجة: " + (AssistantState.persona === "mai" ? "مي تتكلم بلمسات مصرية حلوة خفيفة" : "راوي يتكلم بلمسات خليجية خفيفة") + "\nالشخصية: " + AssistantState.persona + "\nالفئات: " + categories.join("، ") + "\nعناوين من كتالوج الدار: " + catalogTitles.join("، ")).slice(0, 3500) }),
       signal: controller.signal
     });
     if (!res.ok) return null;

@@ -14,6 +14,7 @@ import {
   ensureContracts
 } from "../core/store.js";
 import { authorHref, contractHref } from "../core/links.js";
+import { defaultAuthorAvatar } from "../core/author-avatar.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
   refreshIcons,
@@ -147,10 +148,7 @@ export async function renderList(container, ctx) {
 
           <div style="padding:0 16px 16px;margin-top:-32px;position:relative;z-index:2;display:flex;flex-direction:column;gap:9px;flex:1;">
             <div style="display:flex;align-items:flex-end;gap:12px;">
-              ${a.avatarUrl
-                ? `<img src="${escapeHtml(safeUrl(a.avatarUrl))}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;background:#fff;box-shadow:var(--shadow-sm);flex-shrink:0;" alt="${escapeHtml(a.name)}" loading="lazy" />`
-                : `<div style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--brand-500),var(--brand-600));color:#fff;font-weight:800;font-size:1.45rem;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:var(--shadow-sm);flex-shrink:0;">${escapeHtml((a.name || "م").charAt(0))}</div>`
-              }
+              <img src="${escapeHtml(safeUrl(a.avatarUrl) || defaultAuthorAvatar(a.name, a.gender))}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;background:#fff;box-shadow:var(--shadow-sm);flex-shrink:0;" alt="${escapeHtml(a.name)}" loading="lazy" />
               <div style="padding-top:32px;min-width:0;flex:1;">
                 <h2 style="font-size:1.05rem;display:flex;align-items:center;gap:5px;">
                   <a href="${escapeHtml(authorHref(a.id))}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</a>
@@ -381,10 +379,7 @@ export async function renderDetail(container, ctx) {
       <div style="padding:0 22px 22px;margin-top:-50px;position:relative;z-index:2;">
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;">
           <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;">
-            ${author.avatarUrl
-              ? `<img src="${escapeHtml(safeUrl(author.avatarUrl))}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid #fff;background:#fff;box-shadow:var(--glass-shadow);" alt="${escapeHtml(author.name)}" />`
-              : `<div style="width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,var(--brand-500),var(--brand-600));color:#fff;font-weight:800;font-size:2.35rem;display:flex;align-items:center;justify-content:center;border:4px solid #fff;box-shadow:var(--glass-shadow);">${escapeHtml((author.name || "م").charAt(0))}</div>`
-            }
+            <img src="${escapeHtml(safeUrl(author.avatarUrl) || defaultAuthorAvatar(author.name, author.gender))}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid #fff;background:#fff;box-shadow:var(--glass-shadow);" alt="${escapeHtml(author.name)}" />
             <div style="padding-top:50px;">
               <h1 style="font-size:clamp(1.35rem,2.6vw,1.62rem);display:flex;align-items:center;gap:7px;">
                 <span>${escapeHtml(author.name)}</span>
