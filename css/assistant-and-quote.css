@@ -437,6 +437,7 @@
 .sa-fb-svg .av-halo { transform-origin: 70px 44px; }
 /* تنفس طبيعي هادئ وتمايل خفيف (تصميم Gemini) على جسدي الصورتين */
 .sa-fb-svg .av-mai-body,
+.sa-fb-svg .av-rawi-body,
 .sa-fb-svg .av-breathe {
   transform-box: fill-box;
   transform-origin: 50% 88%;
@@ -554,9 +555,9 @@
   display: block;
   object-fit: cover;
   /* الوجه في أعلى الصورة: تركيز القصّ عليه وتكبيره ليبقى واضحاً حتى في الدوك */
-  object-position: 50% 16%;
-  transform: scale(1.55);
-  transform-origin: 50% 27%;
+  object-position: 50% 0%;
+  transform: scale(1.35);
+  transform-origin: 50% 3%;
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -1667,3 +1668,9 @@
   outline-offset: 2px;
 }
 .sa-switch input:disabled { cursor: not-allowed; }
+
+.sa-fb-svg .av-rawi-cup { animation: avRawiSip 4.6s ease-in-out infinite; }
+@keyframes avRawiSip {
+  0%, 52%, 100% { transform: translate(106px, 104px) rotate(0deg); }
+  68%, 84%      { transform: translate(88px, 70px) rotate(-14deg); }
+}
