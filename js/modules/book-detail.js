@@ -51,7 +51,7 @@ import {
   triggerActionBurst
 } from "../core/ui.js";
 import { stripEmoji } from "../core/safe.js";
-import { contractHref } from "../core/links.js";
+import { contractHref, serverBookHref } from "../core/links.js";
 
 function triggerSmartDeepLink(book) {
   const links = Store.settings.appLinks || {};
@@ -365,7 +365,7 @@ export async function render(container, ctx) {
       id: "share",
       icon: "share-2",
       label: "مشاركة",
-      onClick: (btn) => shareBookLink(book, canonicalUrl, btn)
+      onClick: (btn) => shareBookLink(book, serverBookHref(book.id), btn)
     }
   );
   setContextualDock?.(dockActions);

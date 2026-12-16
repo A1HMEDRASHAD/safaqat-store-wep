@@ -78,6 +78,7 @@ export const DEFAULT_BRANDING = {
   motifOpacity: 0.055,
   logoUrl: "",
   ogImageUrl: "",
+  previewImageUrl: "",
   faviconUrl: "",
   appIconUrl: "",
   hero: {
@@ -153,6 +154,7 @@ export const Store = {
     paymentModeWeb: "whatsapp_cod"
   },
   categories: [],
+  catalogStats: { books: 0, authors: 0, verifiedAuthors: 0 },
   tagsIndex: [],
   books: [],
   booksCursor: null,
@@ -238,12 +240,23 @@ export function setBooksViewMode(mode) {
 }
 
 const VIP_CACHE_KEY = "safaqat_vip_cache_v1";
+export function expiryMs(v) {
+  if (!v) return null;
+  if (typeof v === "object") {
+    if (typeof v.toDate === "function") return v.toDate().getTime();
+    if (Number(v.seconds) > 0) return Number(v.seconds) * 1000;
+    return null;
+  }
+  const ms = Date.parse(v);
+  return Number.isNaN(ms) ? null : ms;
+}
 export function isVipSubscriber() {
   const s = Store.subscription;
   if (s) {
-    const ok = s.status === "active" && (!s.expiresAt || Date.parse(s.expiresAt) > Date.now());
+    const expMs = expiryMs(s.expiresAt || s.endDate || s.expiryDate);
+    const ok = s.status === "active" && (!expMs || expMs > Date.now());
     try {
-      if (ok && Store.user?.uid) localStorage.setItem(VIP_CACHE_KEY, JSON.stringify({ uid: Store.user.uid, exp: s.expiresAt || null }));
+      if (ok && Store.user?.uid) localStorage.setItem(VIP_CACHE_KEY, JSON.stringify({ uid: Store.user.uid, exp: expMs ? new Date(expMs).toISOString() : null }));
       else localStorage.removeItem(VIP_CACHE_KEY);
     } catch (_) {}
     return ok;
@@ -290,6 +303,11 @@ export async function refreshFeatures({ timeoutMs = 4000 } = {}) {
   if (!data || typeof data !== "object" || !data.flags || typeof data.flags !== "object") {
     return { ok: false, changed: false, changedKeys: [] };
   }
+  const previewImg = data.previewImageUrl || data.ogImageUrl || data.branding?.previewImageUrl || data.branding?.ogImageUrl || "";
+  if (previewImg && previewImg !== Store.branding.ogImageUrl) {
+    Store.branding = { ...Store.branding, ogImageUrl: previewImg, previewImageUrl: previewImg };
+    applyDynamicBranding();
+  }
   const next = normalizeFeatures(data);
   const prev = Store.features || {};
   const changedKeys = [...new Set([...Object.keys(prev), ...Object.keys(next)])]
@@ -332,6 +350,7 @@ export function hydrateFromCache() {
       rebuildVerifiedEmails();
     }
     if (Array.isArray(cached.packages)) Store.packages = cached.packages;
+    if (cached.catalogStats) Store.catalogStats = cached.catalogStats;
     applyDynamicBranding();
     applyFeatureChrome();
   } catch (_) {}
@@ -348,7 +367,8 @@ function saveBootCache() {
       categories: Store.categories,
       books: Store.books.slice(0, 16),
       authors: Store.authors.slice(0, 20),
-      packages: Store.packages.slice(0, 10)
+      packages: Store.packages.slice(0, 10),
+      catalogStats: Store.catalogStats
     }));
   } catch (_) {}
 }
@@ -361,11 +381,52 @@ function rebuildVerifiedEmails() {
   );
 }
 
+const CATALOG_URL = "https://api.safaqatkitabiya.com/catalog/books.json";
+let catalogPromise = null;
+/** كتالوج الجسر العام: إحصاءات دائماً، وكتب احتياطية كاملة إن تعثّر Firestore.
+ * يستهلك صورة المعاينة إن وفّرها الجسر في الحمولة. لا يرمي أبداً. */
+export function loadCatalogApi({ timeoutMs = 6000 } = {}) {
+  if (catalogPromise) return catalogPromise;
+  catalogPromise = (async () => {
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      let data;
+      try {
+        const res = await fetch(CATALOG_URL, { cache: "no-store", signal: ctrl?.signal });
+        if (!res.ok) return null;
+        data = await res.json();
+      } finally { if (timer) clearTimeout(timer); }
+      if (!data || !Array.isArray(data.books)) return null;
+      Store.catalogStats = {
+        books: Number(data.count || data.books.length) || 0,
+        authors: Number(data.authorsCount) || 0,
+        verifiedAuthors: Number(data.verifiedAuthorsCount) || 0
+      };
+      const previewImg = data.previewImageUrl || data.ogImageUrl || data.branding?.previewImageUrl || data.branding?.ogImageUrl || "";
+      if (previewImg && !Store.branding.ogImageUrl) {
+        Store.branding = { ...Store.branding, ogImageUrl: previewImg, previewImageUrl: previewImg };
+      }
+      return data.books.map((b) => ({
+        ...b,
+        coverUrl: b.coverUrl || b.cover || "",
+        branchName: b.branchName || b.branch || "",
+        pagesCount: b.pagesCount ?? b.pages ?? 0,
+        ratingAvg: b.ratingAvg ?? b.rating ?? 0,
+        published: true,
+        hasDigitalCopy: b.availability !== "paper_only"
+      })).filter((b) => b.id && b.title);
+    } catch (_) { return null; }
+  })();
+  return catalogPromise;
+}
+
 /**
  * 2. تحميل البيانات الأساسية الأولية بخفة (أول دفعة كتب + الإعدادات + الأقسام + الكوبونات + الباقات)
  */
 export async function loadInitialCoreData() {
   return runOncePerKey("initial_core", async () => {
+    const catalogBooksPromise = loadCatalogApi();
     const [pubSnap, lblSnap, brdSnap, runSnap, , catSnap, tagSnap, booksSnap, authSnap, autoCpSnap, pkgSnap] = await Promise.all([
       getDoc(doc(db, "settings", "public")).catch(() => null),
       getDoc(doc(db, "settings", "labels")).catch(() => null),
@@ -405,10 +466,44 @@ export async function loadInitialCoreData() {
     Store.booksCursor = booksSnap.docs[booksSnap.docs.length - 1] || null;
     Store.hasMoreBooks = booksSnap.docs.length === BOOKS_PAGE_SIZE;
 
+    /* الكتالوج الاحتياطي: إن عاد Firestore بلا كتب (قواعد/حصة/شبكة) لا تختفي
+     * المكتبة — كتب الجسر الكاملة تحل محلها، وتُشتق الأقسام/المؤلفون منها
+     * عند غيابهم حتى لا تفرغ الإحصاءات. الإحصاءات تُملأ في كل الأحوال. */
+    const catalogBooks = await catalogBooksPromise.catch(() => null);
+    if (catalogBooks?.length) {
+      if (Store.books.length === 0) {
+        Store.books = catalogBooks;
+        Store.booksCursor = null;
+        Store.hasMoreBooks = false;
+      }
+      if (Store.categories.length === 0) {
+        const byCat = new Map();
+        for (const b of catalogBooks) {
+          if (!b.categoryId || !b.category) continue;
+          if (!byCat.has(b.categoryId)) byCat.set(b.categoryId, { id: b.categoryId, name: b.category, branches: [] });
+          const cat = byCat.get(b.categoryId);
+          if (b.branchId && b.branchName && !cat.branches.some((x) => x.id === b.branchId)) {
+            cat.branches.push({ id: b.branchId, name: b.branchName });
+          }
+        }
+        Store.categories = [...byCat.values()];
+      }
+    }
+
     Store.authors = authSnap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
     Store.authorsLoaded = authSnap.docs.length < 40;
+    if (Store.authors.length === 0 && catalogBooks?.length) {
+      const byAuthor = new Map();
+      for (const b of catalogBooks) {
+        if (b.authorId && b.authorName && !byAuthor.has(b.authorId)) {
+          byAuthor.set(b.authorId, { id: b.authorId, name: b.authorName, isVerified: Boolean(b.authorVerified) });
+        }
+      }
+      Store.authors = [...byAuthor.values()];
+      Store.authorsLoaded = false; // التفاصيل الكاملة تُجلب عند الحاجة
+    }
     rebuildVerifiedEmails();
 
     Store.autoCoupons = autoCpSnap.docs
@@ -470,7 +565,12 @@ export async function ensureBookById(bookId) {
     const again = Store.books.find((b) => b.id === bookId);
     if (again) return again;
     const snap = await getDoc(doc(db, "books", bookId)).catch(() => null);
-    if (!snap?.exists()) return null;
+    if (!snap?.exists()) {
+      const catalogBooks = await loadCatalogApi().catch(() => null);
+      const fromCatalog = catalogBooks?.find((b) => b.id === bookId) || null;
+      if (fromCatalog) Store.books = [fromCatalog, ...Store.books];
+      return fromCatalog;
+    }
     const book = sanitizePublicBook(snap);
     if (book.published === false) return null;
     Store.books = [book, ...Store.books];
@@ -642,6 +742,12 @@ export function applyDynamicBranding() {
 
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", primary);
 
+  const previewImg = safeUrl(b.ogImageUrl || b.previewImageUrl || b.shareImageUrl || b.socialImageUrl);
+  if (previewImg) {
+    if (!b.ogImageUrl) b.ogImageUrl = previewImg;
+    document.querySelector('meta[property="og:image"]')?.setAttribute("content", previewImg);
+    document.querySelector('meta[name="twitter:image"]')?.setAttribute("content", previewImg);
+  }
   const favicon = safeUrl(b.faviconUrl);
   if (favicon) {
     document.getElementById("dynamic-favicon")?.setAttribute("href", favicon);
@@ -742,6 +848,7 @@ export async function syncUserSession(firebaseUser) {
   Store.followedAuthors = new Set(Store.userProfile.followedAuthors || []);
 
   if (subSnap?.exists()) Store.subscription = subSnap.data();
+  notifyStore(); // التاج/إدارة الباقة فور معرفة الاشتراك، قبل دمج السلة والمؤلفين
 
   await ensureAllAuthors();
   if (mySeq !== sessionSyncSeq) return;

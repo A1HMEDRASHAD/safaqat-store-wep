@@ -44,6 +44,12 @@ export function pageHref(page, id = "") {
 }
 
 export const bookHref = (id) => pageHref("book", id);
+
+/** صفحة منتج خادمية من الجسر (OG/JSON-LD جاهزة للزاحف والمشاركة، وcanonicalها
+ * يعود لصفحة المتجر). تُستخدم حيث النقر العادي مُعترض لتنقّل SPA (بطاقات
+ * الكتب) وفي رابط المشاركة؛ الروابط غير المعترضة تبقى على bookHref. */
+export const API_ORIGIN = "https://api.safaqatkitabiya.com";
+export const serverBookHref = (id) => `${API_ORIGIN}/book/${encodeURIComponent(id)}`;
 export const authorHref = (id) => pageHref("author", id);
 export const contractHref = (id) => pageHref("contract", id);
 export const contractsHref = () => pageHref("contracts");

@@ -6,7 +6,7 @@ import {
   ensureDistributors
 } from "../core/store.js";
 import { eventsContractsTabsHtml } from "./contracts-view.js";
-import { bookHref } from "../core/links.js";
+import { serverBookHref } from "../core/links.js";
 import {
   buildBookCardHtml,
   bindBookCardEvents,
@@ -138,7 +138,7 @@ export async function renderOffers(container, ctx) {
                       <span>محتويات الباكج (${books.length} كتب):</span>
                     </small>
                     ${books.map((b) => `
-                      <a class="link-btn" style="text-align:right;font-size:0.84rem;display:inline-flex;align-items:center;gap:6px;" href="${escapeHtml(bookHref(b.id))}" data-open-book="${escapeHtml(b.id)}">
+                      <a class="link-btn" style="text-align:right;font-size:0.84rem;display:inline-flex;align-items:center;gap:6px;" href="${escapeHtml(serverBookHref(b.id))}" data-open-book="${escapeHtml(b.id)}">
                         <i data-lucide="book-open" style="width:13px;height:13px;color:var(--brand-500);flex-shrink:0;"></i>
                         <span>${escapeHtml(b.title)}</span>
                       </a>

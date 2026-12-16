@@ -12,7 +12,7 @@ import {
   feature
 } from "../core/store.js";
 import { getRecommendedBooks } from "../core/recommendations.js";
-import { bookHref, authorHref, SISTER_LINKS } from "../core/links.js";
+import { serverBookHref, authorHref, SISTER_LINKS } from "../core/links.js";
 import { buildContractCardHtml } from "./contracts-view.js";
 import { buildBookBundleHtml, bindBookBundleEvents } from "./book-bundles.js";
 import {
@@ -53,7 +53,7 @@ export function buildBookCardHtml(book) {
   return `
     <article class="glass-card book-card ${book.isFeatured ? "is-featured-book" : ""}" data-open-book="${escapeHtml(book.id)}">
       <div class="book-cover-wrap glass-frame">
-        <a class="book-cover-link" href="${escapeHtml(bookHref(book.id))}" aria-label="${escapeHtml(book.title)}">
+        <a class="book-cover-link" href="${escapeHtml(serverBookHref(book.id))}" aria-label="${escapeHtml(book.title)}">
         ${book.coverUrl
           ? `<img class="book-cover-img" src="${escapeHtml(safeUrl(book.coverUrl))}" alt="${escapeHtml(book.title)}" loading="lazy" />`
           : `<span class="book-cover-placeholder"><i data-lucide="book-open"></i></span>`
@@ -93,7 +93,7 @@ export function buildBookCardHtml(book) {
       </div>
 
       <div class="book-card-body">
-        <h3 class="book-card-title"><a href="${escapeHtml(bookHref(book.id))}">${escapeHtml(book.title)}</a></h3>
+        <h3 class="book-card-title"><a href="${escapeHtml(serverBookHref(book.id))}">${escapeHtml(book.title)}</a></h3>
         <div class="book-card-author">
           <i data-lucide="feather" style="width:12px;height:12px;color:var(--brand-500);flex-shrink:0;"></i>
           <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(book.authorName || "")}</span>
@@ -528,6 +528,8 @@ export async function render(container, ctx) {
             </span>
             <h2 style="font-size:1.5rem;margin-bottom:8px;">${escapeHtml(promo.title || Store.labels.appPromoTitle)}</h2>
             <p class="text-muted" style="margin-bottom:14px;">${escapeHtml(promo.subtitle || Store.labels.appPromoSubtitle)}</p>
+
+            ${(() => { const st = Store.catalogStats || {}; const nb = st.books || Store.books.length; const na = st.authors || Store.authors.length; return (nb > 0 || na > 0) ? `<div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px;">${nb > 0 ? `<span style="display:inline-flex;align-items:center;gap:6px;font-size:0.9rem;"><i data-lucide="book-open" style="width:16px;height:16px;color:var(--brand-500);"></i><strong class="tabular-nums">${nb}</strong><span>كتاب في مكتبة التطبيق</span></span>` : ""}${na > 0 ? `<span style="display:inline-flex;align-items:center;gap:6px;font-size:0.9rem;"><i data-lucide="feather" style="width:16px;height:16px;color:var(--brand-500);"></i><strong class="tabular-nums">${na}</strong><span>مؤلفاً لدى الدار</span></span>` : ""}</div>` : ""; })()}
 
             ${(promo.features || []).length > 0 ? `
               <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:18px;">

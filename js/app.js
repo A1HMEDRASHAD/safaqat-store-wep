@@ -20,7 +20,7 @@ import {
   ensureDistributors,
   feature,
   refreshFeatures
-} from "./core/store.js?v=20261216crown5";
+} from "./core/store.js"; /* لا تُضف ?v= لأي import: اختلاف الرابط = نسخة Store ثانية فارغة للواجهات */
 import {
   refreshIcons,
   escapeHtml,
@@ -40,7 +40,7 @@ import * as BookDetail from "./modules/book-detail.js";
 import * as AuthorsView from "./modules/authors-view.js";
 import * as OffersEvents from "./modules/offers-events.js";
 import * as SubscriptionsView from "./modules/subscriptions-view.js";
-import * as AccountHub from "./modules/account-hub.js?v=20261216crown5";
+import * as AccountHub from "./modules/account-hub.js";
 import * as ContractsView from "./modules/contracts-view.js";
 import { mountAssistantWidget, cleanupWidget, toggleAssistantWidget, isAssistantWidgetOpen } from "./modules/assistant-view.js";
 import {
@@ -62,7 +62,7 @@ initPhysics();
 // 2. تسجيل Service Worker لتطبيق الويب PWA وتفعيله بسلاسة
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=20261216crown4", { updateViaCache: "none" }).then((reg) => {
+    navigator.serviceWorker.register("./sw.js?v=20261216fix1", { updateViaCache: "none" }).then((reg) => {
         reg.update().catch(() => {});
       if (reg.waiting) {
         reg.waiting.postMessage({ type: "SKIP_WAITING" });
@@ -1032,16 +1032,46 @@ window.addEventListener("popstate", () => {
 window.addEventListener("hashchange", renderRoute);
 subscribeStore(() => syncHeaderAccountUI());
 
-// تشغيل فوري من الكاش ثم تحديث حي من Firestore بدون سباقات أو تكرار رسم
+// تشغيل فوري من الكاش ثم تحديث حي بدون سباقات أو تكرار رسم.
+// الجلسة تُسجَّل قبل انتظار البيانات: التاج/الحساب لا ينتظران Firestore،
+// وأي تعثّر في التحميل لا يترك هيكل التحميل معلّقاً للأبد.
+let coreLoaded = false;
 async function bootstrap() {
   applySiteChrome();
   refreshIcons(els.storeShell);
+
+  onAuthStateChanged(auth, async (user) => {
+    const nextUid = user?.uid || null;
+    const isFirstGuestBoot = lastSyncedUid === undefined && nextUid === null;
+    lastSyncedUid = nextUid;
+    authResolved = true;
+
+    await syncUserSession(user).catch(() => {});
+    syncHeaderAccountUI();
+    if (nextUid) loadRemoteAssistantPrefs(nextUid);
+
+    // عند تسجيل الخروج تُغلق محادثة المساعد فوراً (للمسجلين فقط)
+    if (!nextUid && assistantWidgetMounted) {
+      cleanupWidget();
+      assistantWidgetMounted = false;
+    }
+
+    if (!coreLoaded) return; // bootstrap سيرسم بالحالة الأحدث بعد التحميل
+    const { page } = parseCurrentRoute();
+    if (isFirstGuestBoot && page !== "assistant") return;
+    if (page === "account" || page === "book" || page === "subscriptions" || page === "home" || page === "assistant") {
+      renderRoute();
+    }
+  });
 
   if (Store.books.length > 0) {
     renderRoute();
   }
 
-  await loadInitialCoreData();
+  try {
+    await loadInitialCoreData();
+  } catch (_) { /* كتالوج الجسر/الكاش يغطيان العرض عند تعثّر Firestore */ }
+  coreLoaded = true;
 
   if (Store.runtime.maintenanceMode) {
     els.maintMessage.textContent = Store.runtime.maintenanceMessage || "بنحدّث الموقع حالياً، شوي وراجعين!";
@@ -1052,31 +1082,9 @@ async function bootstrap() {
   }
 
   applySiteChrome();
+  syncHeaderAccountUI();
   await renderRoute();
   startAssistantSystems();
-
-  onAuthStateChanged(auth, async (user) => {
-    const nextUid = user?.uid || null;
-    const isFirstGuestBoot = lastSyncedUid === undefined && nextUid === null;
-    lastSyncedUid = nextUid;
-    authResolved = true;
-
-    await syncUserSession(user);
-    syncHeaderAccountUI();
-    if (nextUid) loadRemoteAssistantPrefs(nextUid);
-
-    // عند تسجيل الخروج تُغلق محادثة المساعد فوراً (للمسجلين فقط)
-    if (!nextUid && assistantWidgetMounted) {
-      cleanupWidget();
-      assistantWidgetMounted = false;
-    }
-
-    const { page } = parseCurrentRoute();
-    if (isFirstGuestBoot && page !== "assistant") return;
-    if (page === "account" || page === "book" || page === "subscriptions" || page === "home" || page === "assistant") {
-      renderRoute();
-    }
-  });
 }
 
 bootstrap();
