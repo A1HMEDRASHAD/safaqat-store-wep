@@ -39,7 +39,9 @@ import {
   getSavedPersona,
   savePersona,
   getPersonaMeta,
-  buildPersonaSwitchHtml
+  buildPersonaSwitchHtml,
+  getAssistantPrefs,
+  saveAssistantPrefs
 } from "./assistant-avatars.js";
 import {
   refreshIcons,
@@ -1896,6 +1898,15 @@ function renderSettingsTab() {
   const appName = Store.labels.appName || "ص";
   const persona = getSavedPersona();
   const personaMeta = getPersonaMeta(persona);
+  const aPrefs = getAssistantPrefs();
+  const switchRow = (id, title, desc, checked, disabled = false) => `
+    <div class="sa-setting-row ${disabled ? "is-disabled" : ""}">
+      <div class="sa-setting-text"><strong>${title}</strong><small>${desc}</small></div>
+      <label class="sa-switch">
+        <input type="checkbox" id="${id}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${title}" />
+        <span class="sa-switch-track" aria-hidden="true"></span>
+      </label>
+    </div>`;
   return `
     <div class="two-col-grid">
       <section class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;" aria-label="إعدادات المساعد الشخصي">
@@ -1905,12 +1916,20 @@ function renderSettingsTab() {
         </h2>
         ${Store.user ? `
           <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
-            اختر شخصية مساعدك في المتجر: <strong>مي</strong> أو <strong>راوي</strong>.
-            اختيارك الحالي: <strong>${escapeHtml(personaMeta.name)}</strong> — ${escapeHtml(personaMeta.role)}.
-            يظهر مساعدك جالساً فوق الشريط السفلي، والمساعد متاح لأصحاب الحسابات المسجلة فقط.
+            كل ما يخص مساعدك يُدار من هنا فقط. اختيارك الحالي:
+            <strong>${escapeHtml(personaMeta.name)}</strong> — ${escapeHtml(personaMeta.role)}.
+            المساعد متاح لأصحاب الحسابات المسجلة فقط، وتُحفظ إعداداتك في حسابك وعلى هذا الجهاز وتُطبَّق فوراً.
           </p>
-          ${buildPersonaSwitchHtml(persona)}
-          <small class="text-muted">يُحفظ اختيارك على هذا الجهاز ويُطبَّق فوراً على الشريط السفلي والمحادثة.</small>
+          ${switchRow("sa-pref-visible", "إظهار المساعد", "إخفاؤه يزيل جسمه الحي وأيقونته من الشريط السفلي معاً، وإعادة إظهاره من هنا.", aPrefs.visible)}
+          ${switchRow("sa-pref-home", "منزل المساعد فوق الشريط", "جسمه الحي يمشي فوق الشريط ويجلس يقرأ ويشرب قهوته ويركب سماعته. إلغاؤه يخفي الجسم فوراً وتبقى أيقونة الشريط لفتح المحادثة.", aPrefs.home, !aPrefs.visible)}
+          ${switchRow("sa-pref-motion", "الحركة الحية", "إيقافها يعني الهدوء: يجلس ساكناً يقرأ فوق الشريط بلا مشي.", aPrefs.motion === "lively", !aPrefs.visible || !aPrefs.home)}
+          <div class="sa-setting-row ${!aPrefs.visible ? "is-disabled" : ""}" style="flex-direction:column;align-items:stretch;">
+            <div class="sa-setting-text">
+              <strong>شخصية المساعد</strong>
+              <small>التنقّل بين مي وراوي من إعدادات حسابك فقط.</small>
+            </div>
+            ${buildPersonaSwitchHtml(persona)}
+          </div>
         ` : `
           <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
             المساعد الشخصي (مي / راوي) متاح لأصحاب الحسابات المسجلة فقط.
@@ -1979,6 +1998,40 @@ function renderSettingsTab() {
 }
 
 function bindSettingsEvents(container, ctx) {
+  /* حفظ إعدادات المساعد: محلياً فوراً + في حساب المستخدم (users/{uid}.assistantPrefs) */
+  const persistAssistantPrefs = async (patch = {}) => {
+    const prefs = saveAssistantPrefs(patch);
+    try {
+      window.dispatchEvent(new CustomEvent("safaqat:assistant-prefs", { detail: prefs }));
+    } catch (_) {}
+    if (Store.user?.uid) {
+      try {
+        await updateDoc(doc(db, "users", Store.user.uid), {
+          assistantPrefs: { ...prefs, persona: getSavedPersona() },
+          updatedAt: serverTimestamp()
+        });
+      } catch (_) {}
+    }
+    return prefs;
+  };
+  const bindAssistantToggle = (id, toPatch, toastOn, toastOff) => {
+    container.querySelector(id)?.addEventListener("change", async (e) => {
+      if (!Store.user) {
+        ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أولاً.");
+        return;
+      }
+      const on = e.target.checked === true;
+      await persistAssistantPrefs(toPatch(on));
+      showToast(on ? toastOn : toastOff, "success");
+      renderHub(container, ctx);
+    });
+  };
+  bindAssistantToggle("#sa-pref-visible", (on) => ({ visible: on }),
+    "المساعد ظاهر الآن فوق الشريط وفي أيقونته.", "تم إخفاء المساعد كلياً. أعد إظهاره من هنا متى شئت.");
+  bindAssistantToggle("#sa-pref-home", (on) => ({ home: on }),
+    "منزل المساعد مفعّل: جسمه الحي فوق الشريط.", "تم إلغاء منزل المساعد وإخفاء جسمه فوراً، وأيقونة الشريط باقية.");
+  bindAssistantToggle("#sa-pref-motion", (on) => ({ motion: on ? "lively" : "calm" }),
+    "الحركة الحية مفعّلة.", "وضع الهدوء: مساعدك جالس ساكن يقرأ.");
   // إعدادات المساعد: اختيار مي/راوي من إعدادات الحساب الشخصية فقط (للمسجلين)
   container.querySelector("#btn-set-assistant-login")?.addEventListener("click", () => {
     ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تختار مساعدك (مي أو راوي) وتتحدث معه.");
@@ -1989,10 +2042,12 @@ function bindSettingsEvents(container, ctx) {
         ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أولاً.");
         return;
       }
+      if (!getAssistantPrefs().visible) return;
       const picked = savePersona(btn.getAttribute("data-pick-persona"));
       try {
         window.dispatchEvent(new CustomEvent("safaqat:assistant-persona", { detail: { persona: picked } }));
       } catch (_) {}
+      persistAssistantPrefs({});
       showToast(`مساعدك الآن: ${getPersonaMeta(picked).name}`, "success");
       renderHub(container, ctx);
     });
@@ -2000,6 +2055,22 @@ function bindSettingsEvents(container, ctx) {
   // تفضيلات تحديثات العميل: users/{uid}.notificationPrefs (يقرأها مركز الكنترول والجسر)
   if (Store.user?.uid) {
     getDoc(doc(db, "users", Store.user.uid)).then((snap) => {
+      const remoteAssistant = snap.exists() ? snap.data().assistantPrefs : null;
+      if (remoteAssistant && typeof remoteAssistant === "object" && !container.dataset.saPrefsSynced) {
+        container.dataset.saPrefsSynced = "1";
+        const before = JSON.stringify({ ...getAssistantPrefs(), persona: getSavedPersona() });
+        if (remoteAssistant.persona === "mai" || remoteAssistant.persona === "rawi") savePersona(remoteAssistant.persona);
+        saveAssistantPrefs(remoteAssistant);
+        const after = JSON.stringify({ ...getAssistantPrefs(), persona: getSavedPersona() });
+        if (before !== after) {
+          try {
+            window.dispatchEvent(new CustomEvent("safaqat:assistant-persona", { detail: { persona: getSavedPersona() } }));
+            window.dispatchEvent(new CustomEvent("safaqat:assistant-prefs", { detail: getAssistantPrefs() }));
+          } catch (_) {}
+          renderHub(container, ctx);
+          return;
+        }
+      }
       const prefs = snap.exists() ? (snap.data().notificationPrefs || {}) : {};
       const set = (id, v) => { const el = container.querySelector(id); if (el) el.checked = v; };
       set("#pref-email", prefs.email !== false);

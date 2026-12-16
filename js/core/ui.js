@@ -128,8 +128,7 @@ export async function runButtonAction(btn, actionFn, options = {}) {
     burst = true,
     burstColor = null,
     iconOnly = false,
-    restoreAfter = true,
-    vibrate = true
+    restoreAfter = true
   } = options;
 
   btn.dataset.busy = "1";
@@ -156,9 +155,7 @@ export async function runButtonAction(btn, actionFn, options = {}) {
       return result;
     }
 
-    if (vibrate && navigator.vibrate) {
-      try { navigator.vibrate(14); } catch (_) {}
-    }
+    /* لا اهتزاز في الموقع كله: ممنوع navigator.vibrate نهائياً */
 
     if (btn.isConnected) {
       btn.classList.remove("is-loading");
@@ -239,6 +236,15 @@ export function renderMorphingDock(items, { activeId = null, mode = "main" } = {
         wrap.querySelectorAll(".dock-icon-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         moveDockIndicatorTo(btn);
+      }
+      // مرافقة المساعد لتنقّل الشريط (عدا زر المساعد نفسه)
+      if (!btn.classList.contains("dock-assistant-btn") && chosen.label) {
+        try {
+          const r = btn.getBoundingClientRect();
+          window.dispatchEvent(new CustomEvent("safaqat:dock-nav", {
+            detail: { label: chosen.label, centerX: r.left + r.width / 2 }
+          }));
+        } catch (_) {}
       }
       if (typeof chosen.onClick === "function") chosen.onClick(btn);
     });

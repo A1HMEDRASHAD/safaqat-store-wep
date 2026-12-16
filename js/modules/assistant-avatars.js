@@ -512,6 +512,305 @@ const RAWI_PHOTO_DATA_URI =
   "GHavCtZhhhtCyIuTgA4rVbHii94d11bjSrl4pEbByMrIO4Ydwaq4p9AdZ0Vrvh5xVbcX8OpqkEbQyK5iniP7kgAJAPcbgg+9" +
   "bFWIg//Z";
 
+const MAI_IMAGE_DATA_URI =
+  "data:image/webp;base64," +
+  "UklGRqhWAABXRUJQVlA4WAoAAAAQAAAAfgAAowEAQUxQSAs1AAAB/yckSPD/eGtEpO4TENs2kiS11fMsUHb+AXdXz10GEf2fgLHa" +
+  "ltgu3uhq/Gfa+d8K1I7tnJLmcm0AgfQTiy/QarRcnZTdBZKY8jJAU6vnGMMT1H/jk8acJ0icXUisjS75g+TxwR6X3WF7jHF1Y+8p" +
+  "RRKdZ2znaqYSpxJ2JKmkM9FTiVPd89h2wsa2pmR7AyRTSlWThCtOvCMhValqbPy6GaQMOStIDlhcX+7EHQt0E+BnYGMK4ABXKKq6" +
+  "G8NJCsAHo0hhnzgFdgdfBjZ1Mn3hgk56sZ+DElAabb2+zatqhmRfkReG47aRHKmk/LNut3vmHxETkD8qO5KwCuQfc/qxnNaqK9sF" +
+  "J8dOTedUc0icOIkKavrGukJN74mTvMXA4OAAAmzUXU5KNSMquMgNLomJeRdPrDR70tjY4/9fddPseyXapO4Uhw1nw2G4M8FhsMH2" +
+  "zN3d3Z3xzMcenftwhyledEC9pd7U0iQ3184fbZKbc07+j4gJ8KNt+xrJt2093w+k4KzKUTiYeQwLOwAd4V6MPoxWjGGNYZI5XPLA" +
+  "wqoa9YeqjMiIEPzg+wwpYkALImICNAkApEiSJAkoGLl7UGYkNDMMLDMf97m8J2bGwYai5AxwNzdSEJFD5WJ/ICImAKymDz/vwgF2" +
+  "WZbCiq/oROFZBYk0/5JpPfyI1myq2L3jVFWiyLt9Iiwt//3TP5VEMOZpWK7tWf9TOefEBUtTYT0xq/FtL655nilAXNUdvy3a82Qq" +
+  "r1wjRs+FFh9g3+fr79k4kUupl17hAGCLF0JZX6T++ISLO56lqwho9TX4+/1xdwlfLngMVFdXjzxzDVdWXAXKjbC70s0Px+MFYNHp" +
+  "5UXSa2DULvAh+XUwq7XyQH4GDHf4OPCYyRLqm5lb0R9sV7Uwdv41YJzsUpiyvwDma3YzdSVhDwedDPVcDQ6S1eyID4GLd6YxM6kX" +
+  "HwavZEW4HXwU7spiZFQaJ3De5YzcBG7ekMLEeQP5MXQ+E3PAT2GhyIBjFkcwPIuBoTk86TOGgQfAU2ExffIWrmBad+pyvXzpMZW6" +
+  "PjpfhGnUDQZnR3poG8Wb88dRZjuPN44ZlOVLvMFEN109gtwZWkBXss6dlMF0pYC/w+jK4dD5dBVwaGAqTXIfDuVl0+TO4VBaDk0e" +
+  "mT+GvYAmF+GOUQknTTZwVy/XQzQJ/PHvnTmNJk3jTrDJM5AmRWHGrK9e+enLSP9HJin00OTvYAaBtgrNEFnBXQf8EzTrQRBWIpup" +
+  "xauMeVSFimB9e4MiZWaI8QOop42TSYeeImDnfKrME4Z1htLeoOdn2ii4UmtQ+uC6z6jCD03ZlnVJDEGiCPAl2/58z0UV3iLxidIk" +
+  "Ur3GNGwWYQJXdaeq26EIhMTFrLblcG3ZH1daBSjpYacJQw51ZZpxiVkPJ8XBqhsaztGE7icBCJKIGMuT0+MR5/CplI2tNI34HZZu" +
+  "7DOAGRRqwY00PR60hukwmfvTSYruAsV2iUCIBxzjlfcNeu6kSPg/fvAAPaYlxCKqB4PeEtUKgT0HRSdbrOBgG0U1R7hURpHxDeGQ" +
+  "fz9FWF9Encn/zneWpoaPozEta1WjqepTK/8BiQkmTfj4tyjUdt2ikB4NmHr+QzOmFo0q9MuL5HSoxJq4SzG9dxsV6d5aFfDIgOyI" +
+  "AIdbYCLm5tmHKBD+cYOt4+PPV5z4ZSWQJEbg5MYtQwNfxS3pH0D/G83qLwZPKBDQ0cwT0uEFTmfGK7R/CmBbhX6A1EwwkbGwTYym" +
+  "y9LceKEuW0TEpu24DkCgnRVd1CXEfCvifX03RPtFyVXAlxeNeNJgQhVsbsT+vhSvTETd+p8pKg4eLXnlNyZsIVmyoC43Xj2uigr/" +
+  "qe+ADVDXqiyACLDwiDte6JkcVeHjJXAA+PEbJiwteRTx75kZTeDeregNQP/bOlWw0VR/CyiUlshRYO+m9rFeIGuFdWExJiLEQb0b" +
+  "VI6aEY056/iA+cD8QdbRvfYIHVjijQI3lpoPpGO6yIW/1oDCXrPHJ3e7PJq8fn8Of0BIQ2eFhiZkWtd8NyhcUl2y4f0b1vSIAhf8" +
+  "uO3upUIX760NxW3Hfd7/9bSKfFJVkIOmeP3323xRHv7M4miwb6+X/HNuJ+GOeV8F42L+/x7fb3N+ilC2ozm6srSveyv22j5xGj0K" +
+  "nd1RoRFtrqxOF9n3XDF/txmHxhHngDPvdRF6ZfUt/uhyrwcgj70jTvCVASCmEBVsLTu0Tr17wNxx2fJvgpadGBsE0LOLxbV1QUTv" +
+  "BgDh7Kh4ob4cgCBGh4z2mZ3SRgDo+G7FgqNW7R9vAsLiLh5oCMFC9bPvEX8jHRaevJkAkJeKAGBu/96q4Of/343xF3UijzTAwopH" +
+  "BdDodFhALkHnS8Z38txxlVVA8Ams9HbCGFi47Q1Q6h0aGwShk/tuO2B/Y01f69Dy6EJ0FmDhznWgdnqv2CLOnwQsuR5xfaGgCyv3" +
+  "rgO90vOGVfgG2/8Gm+2gWrovYFVNxjaw+V4rXcDqeov0mRoTxiv1oP2Hxw1rYAOTb7aC/v/+aRGbxzeCetkefqaNG62vgnLXgs/3" +
+  "/fr5ZSo3ipEUoGrIZo2QMSvvzOLGBW/IRfsnzr3j1hlpVNj7yuCxKQLk6GtfUMBz0iZ+5YlXtY9n8O0a/z9nnI6A76fXVbwan9lB" +
+  "zmH9nS2XxiPjAfBef+azg5443Aj+F60uu9u6gdMTAHn+jTOZlq1CIpxb4rrEqoyJCWFo+oaVdosuRkK0T9kxZJQ1rhWJAcNTT11p" +
+  "zVgxQWTM+ntChhXClUiQ4lRb95FWnD8oUSB7hDLHivlInEPV8fbYvLMSiL3234lttpZA6MP3YnJei8Ty05iuNhNKyX9yxTBwORJr" +
+  "7QZFZ/8SCfe26G7WuUUEy7Y7opnaTLgVR21OFJX14DixTL5GiFB9HCbHTNMqzB7WVXifCZ5LolV62vVd7W0TTJ5B0yyStZUXdjp1" +
+  "UBDBdSlIrIGZ8YQdwNcEnBeJYpHcOGsI0O00uJ9sEmtITfga4GrwXzT91sjCXwv6Y7JGuAejPckStOwav+blAUEkwGZdsgRlZeJc" +
+  "p5EIzOYsa8LrR99kkkSAoNNlCY5lfX5OTwhok63RlN9/Q2I0/IolwL5tSmJAuMm05uSBswkCYrU1xU3bEoUpZlkSwi8kQUDw2q2o" +
+  "xMHjiQLEJsYW/hq+jxIGNCO2PxuBz75KGER3xKK8CSB4yzdmgkBYFKMzX0Pnlmv3JQpCnNF9WdoFOo4lChBZiMb3MQTSSchNGFBt" +
+  "QhSvAwSd7QkkWt+bDkTUAglo3yOI0vw5AV2DqD9aRxKNdll0obu2JZq2GdGhY0OiKR4dAxpJYtHuXRvLBW0J5cgbAmJ1liSS0w/A" +
+  "wi2JZAOs/LI5cYR3WXL8K2sMLu2WLMEHrVZ89g2PyEew9vg3Fnx42yEebTUtIl+GYyH/vC9EOORfA6uT33VEV/sqABd/yFuw/pZB" +
+  "Uf3xMgCMZO90xw8xFO6KQ+7lURgfbwKAvEz2Xn+z6mUtqo8Qz1w5AnmiGZ3HEPZe2oOPvBJNYXFc0LyvLQVA08siupwD9o9e4MWf" +
+  "IlW+iDhXrR3QzyguQdcFwzlANyB0129dGL98griTfcWIcqzJg1EAKpY+uD5ZLdllgPIR4OGlSQDqX1vUYQP14teP8qC6L5gV1i3j" +
+  "QfNQdjB3MQ98AxlCfxcHNrlZEgSVuT97gWny90aDMPX71WD91hqNsHNuzTofc3lJENh5526w/4iggt1eNg58GabC8hku+ROaz54e" +
+  "aXQ+e6nV7aZlRRycZ9B5e7yTbLunPpZX1LfQ1S0n3dVFFnvOpyUfrCx5enh/ev28++9HKCPkTUPQnPN6vly2y+El3QbaDcCwjWfu" +
+  "dnI8NtPx/ec5ay52CaXD9CZpQezGu41Q2kV/eTMEh9tWoRKx9ab+jKVe1i4i1rcfto9p9TobxYsENMH9BsW2MpelUnMxtiq9n8vp" +
+  "cuUFVFSQ5wS2ZhsEMW/T9B6r2wIs+SoslsM5L7mDOZXd4G4bt0hyPEDAnuIQBhtzhjPlvg4x6hXlKbeX0jkEuL6+ut7oKgJkK2JJ" +
+  "j0tY8z1NwSbvCI/eUkd0yINSb2Zqph5DefX5v/27b+5yzjkZxuD6bdF3b23aqPi4g9ztvtddPvvi7XtfIZSuSAB8/RmSliF6dV3j" +
+  "AdQnycejaio/HBYuDpcavMsQqOvQyrMPQO/TXhkY9LUS4GmGhveIgrS/6l8ocFmCY8ZuUrCmsfVwv8YaOwESYS5cavpBeU8xLUae" +
+  "q6SyPISTGexc3a46I1T99Y++870ewEbsgDEjLN5oV/HoCeMe/LZ1eTEutt7uXnGN1evtV1NT19hArmGmz9DTPdB1dcXQf/QnfOh9" +
+  "O+8DLnP1iXMbsQpeJounUDVWsHomkOHivXifQqpdOlRz4q+jW0VWFvsQUS/N7Ps//4L6w+6JolKarSQPDqOMz6owreANV0CwDMxP" +
+  "37IWa1cDvf44Wlj+Yv1gRpzzzp4Xwa/19cufLNDe7FBNMMosbAv3a+bGq+5GDckBqQay/P13q1bzqyF3YHuNf0nZg4xc1N6EiLrb" +
+  "0+37t0OLh8YTVDX1nuqacTyACmDkWrFDY1XB9I0p52J+v7+5/+bi0IJNu2xM7PjMG4r05v5J3Lon4B6KWqmcqqXzMEg9phjUXXhn" +
+  "FTuYcgFA/WY5khTNVNXiVUWme9eQ85l4othndmGCCeRmdH5KZZwcmmVpa27L5CP7aMiAOzTXQMMgh+4BYIUs2WpTh5WLxU0LmXjI" +
+  "UY5oTdLDTCgtjIWSI6+YRRAZECx7qRarCwZirO7mHjHaQERSPfeorP99iZsBYUO4Mio4nxnKbbRaF6SCVtAbLJ6B/JZUAjC6dOYL" +
+  "p83ubORkAlOoz+7VKmzu3p+BDONQOYnCqk1eM+Kgbnee0bsNSdkEtojqcj64DIBKzjvQ52/ZjEBXTPLnijTjcOkEBiaO31IVwbBa" +
+  "WZda3a5S6IaHikEcuzJbEKk1iXHXi1YeWo+otx8XTariUNqbqsMXG+ah+Qw8f9FJE11X5CxyV4gBAP1wRRNODXAjx8ABtg1iByn2" +
+  "q100ezMJN/fJigLFkMLqGfECR8WgPtQ59xin0bWh3bk2d0wtJkLK6TCEZdwr1HyhRVWROgMdYe+vwBjkCk7qDFVRNVFu/3FKvs81" +
+  "lrqBZ4oLIiDmBcAeNbq0rgRlszZzpVguHPtM5iIpolDX9VZr66hd1MEMrrC1TUPDgvC50dQtKe2ZEgGgFmiXTJZmqYVyDlZ5KBE1" +
+  "Ujwl5wHVGHpzuAkTBb+qEwqMZ60sbx7g+H2qk7Z3yscjopVVoF9LFWiKrGYkikNbSaquon6vxYTACJ3LylosDIsEZ9tqaZVg+dYZ" +
+  "v3bvRZntz2BWJKwK0N1BLU7JYrJQk2tagxWNNPDaqrh4FRzX1QKl3rv82OBeNKRcltbg1ylS2UDKelUZRO+khz262MQ8JlFDaG0j" +
+  "AiiA3F/emW9ChN6yvwHnoCRF9IBNc4TACfwqqYQ66tbN9Q2hbHZDXcBvADA1D+iCSapgsoGhZ7IVrkBVXWw39N0046UppUq+rxaq" +
+  "xcM5LGdcpNs2MTTb/tLz+1J2f0tZWDAA4guzIZRjd+ie1+PMKNxI2u+T2GoAsfG51mbHWrXR6pGIvPI3S82nxXxcpqqEifPLHwcl" +
+  "0/WJUd1qlwGlwQjbVt/Zk+E6Ph2mM6FqbPu0bAXCoEqVy+7Sp2KAFLa1gFaGobiDfVigABSXQ5SNoh5pVDXfAlw/JoDzdgpRZokD" +
+  "2AGEyupC4Psep03UpoURrN33HQdpnOH5tAhq20irE3/z/PAhuwp51eB/2X2bqotLmfNicPwln39RegEc1EZsgNlYct5US2W3Jcuw" +
+  "lueDdzHMh6u7ZRvN4LBfreSQp+Vme/8OiTKYwq+++BlVT0qGPBWgdb6/Py+I/U0OmlkigJatlJoBXKS2MXe4oVpNU6qYec0sNTbb" +
+  "8eAC33PzoWTSBmqu6avvU/V0HUGwAvJS/DoqH9r7IFwZbgFKbVI+tRy4U8MQ2dN+lWHaGlNwjorE86AyxePx5NxGGAuCpF9+l6oX" +
+  "93TouF1+QQGG3f5lmeoRfki5eQjBLu5L1W6z5LS5bAJPJdZCVMgDsK66rwuN2WR2pbKzGRHSmxc2mn7yC941Hcc+NhQPv9Puzu9H" +
+  "BQSGN98GbWfLeboal1r4p4SoJWJo5y1IMBCrtdZycfm9i/eAwY0OvAHA7zXZNF2vNemLyM+vAafzSM+uw2VVRdAeNl0F3u24PI6X" +
+  "F+O4aINWPXSsPq1FCK1p/B7g+N1vysub/zFIqTmBmfMfd4Mpis///Xft6QDQ39KHbf347tfXP79A698VdUHiZufbWvOlLh++5HZd" +
+  "fD/gOBusCRBz/FPP4ZNqd9nsrJV9uKz4Kk6iqIl30l4AQCq1yFrH0dJ47Zo2fayoze3eO3Gwg+u7CeLj4hqjEpJkOSm9t1MHADCE" +
+  "+3/85vs1wJ3fmMDL8c97KRroY/dEoci7X+ddPluWPf+Bv+6hG+I8W7/fednScg3sBuB1OoVdyDZXXga6XOeL9D/flguFx8e++rLo" +
+  "gec/k01RY2f/ZpSU3nx1tJahTL641sMQoduPVdQnF5ojPF0cb71I3RZ50ScdEd+N8mr42U0ox4fJ1ZobMye3fSjqAD+26XF5D7pl" +
+  "bCU/cPjsrni+GgCam4Z3Jv3trV82KH0Gss6+MSDi4+/J1YsGg7D8d4g5F5OD69fLdIoCvKbfuTwt44OpJhu6Geqrh6MvGa4iQHPz" +
+  "tKNeLsAhsDDIy0OATxNf0fH5z4YNk5Lt1w8QalHs4mF96qGoTdOtakneknDMEw6Pb3ieHI3jFJ46AO52+9dnCErI0DYAUDwAtaw8" +
+  "2Pc7T9dlc9dccHo6bha0hgsFu06i6HD/8DI9trFiZSDHqst7Lq47OKK0wmUEABe2TQ0AAAmMHKD1bEVSn+6yEw+A5kUIHjOo5eYy" +
+  "8gpZFIUNPV9cSNUYVDjSeE64czT4rid5nw9XDEDBSWX4JCK8K6zN75vntIslxXrt77eCtD2cfCndAfq4DBJFlHwP7cSuugRe7LRd" +
+  "DaYuqU7YgL/Z/eTH32KIkoyIpL3wwEdCaDpkb2sfmrmguFf9tVnY67mv9dFGk/QeiK63O6CoNY83f2t+v7hGQ6xWQo8kN3/ORJRm" +
+  "6TlfG6DpriVd102lAJquxydXShAYZd3diRQFvRUAxne7hpMv98OTVs1f8cWf7sG2Inm6/5yLtSi0ZrtEQoPw9bS+/WNBIdRj2AsG" +
+  "r0HH9nISRHqkcarQ2Pywb3xtzztb5sXHcH59+4Thk7XoZhTRW7u/XD8DWVvMTxJW7T0+zPCkIYSeLSqhO4eME2qLbZicyfLR8Ztf" +
+  "xafPX7oGAECElaJCrnlfbop6gRf6sHF/sz9uWNKlTtPl1Vp7fh2/9zHZnG5cO7dO0nrOcHyshx/85IdMELUpmKRuuyRvHkvz+v33" +
+  "r+vZI5HsFV7gq3MPyNkAvdIfjqoXlsxXLxu4JiuEHpYCS2Gz9seHZ99ojSJc0tIeCrn2W9/BoNvn6/ccR96cFyRyvU0LmcAuRNHc" +
+  "XGRAW8AToTre1gFmadjnQr6Aj9GF/gCJpBwuFXSN8Pa6Q3nb/iT4sjiqbg8TJh9Wa4z0hZ+ifd+GhcO6GNu8aC4bsjbADNoQeqpM" +
+  "l39GR5R1ezrCsrgezDrWZHPjxngcYQlYTmtGRtEQpKgbXIwAA4oVSamaC5x7JAjBNQFB+bt/zSPq0o1IDgzJOwj+rACFE6THHCpz" +
+  "4aQxrWeNpjvGbBYZvBhBcZ2agSdgy+yhGX7nT8D/adF+iaMZZxEKZ4XVlBGK1XqXGUo2qDpFx3fJKPYvYhicH/oWKBplR1grxrj+" +
+  "iT8FAKYeFUrOJki8ZMMUNA3jus0bgKDq5mNE4Oc1FA0nVtTiXnJ2XIBLLpD4wAWdKNb2TwDAUlIRHSr+4HjOjwEp5wi79QyWNqbC" +
+  "qC4iEd80UWQJQnT29PYpi8uKNO9uYjcjSLUlfD+F/PlDXVUM+r///QetNTQEud09fGw4EJHGxHusC4YaooiX1AqIQ2eolQkwuZ7F" +
+  "ZQMHNsR3n6GGqooY8NnfmUkJO4ucn9x/zMV4JtYnh7Vy6i5DM017fKoAmueixMFTjAyEFIjJpGxhsO3kqVjy33lFWnQXV6hXr84m" +
+  "7BECHtxatYwN1NP0ALAqiO0WDTin1cVj5eylAvvVuWAl+GzX9e60eMa8IiE3qyNnvi+gOddpho2QLY3Q9JlidLB8oMutgYPC4YHQ" +
+  "gDtKBA98WSmurV5hg9XP9Ilu6GhVoYChCrOJp4NDCmsi0hw6Te+0YgUNy2Wr4MIGlPyScpbqtWzdbQ19yuUKfdVxVxsp6rcEPlJs" +
+  "RguUYb19GRRNQoL9SJim06rkgc3Oa9FoBm7RtcoyrWraDN51frP1V9QXsL9fxftxDMSN7LoilozyU2eKEEhbpi7SdH8fyYH/yKKx" +
+  "pSqgc2MSl6VANe9l7wZ0G3eFvfLhVS5AZwCsIhdYA7YtlKFmmwHRNIYfBc3jK/AARdUcGiSm1W1FzRMiGMVeqEt6Ba9S9wtHrGZc" +
+  "VCgh7wK5to0ZREKImdv7D6ryK8gZOCb/NPcu5WTi6oreEYBIGZ93aUjumv0/374cNyKE4rxqklY6HPFAXsOmbjiT+++lSt9B9IC4" +
+  "4Nnb6sw9irTOupZYC8N0vMqjv+b4+y4UKBl6yt5mNlJypjLEohmy3XD33kIVyiCqwc1SVteSYuhe5rUlcRfCrlaqOTTe2TVFyPfn" +
+  "WotA0Q1hk2jWIXUkV7xOVbev6Koh8MC2bUwgl9gBr6SdntUqkd8b7GQt10jent1+5qei6meLWNKO/E6hAU2o6xKnE11NIQgQ10ud" +
+  "BTxAbBsdbEvAJbamLWrziGtRW2lwTpbO2+qBgANjInGX4WEt3nhJdFX5zQn5mJxTIGyCNGIiqhh9cYHcYnsVFNKDpDmvadkaqd0U" +
+  "XFEvPoL3oebvvJ/oqm801QwsL71v0Esbiq7EVSyIa0Cp38lVWwv6OK3LvMCSgptp57VC68UAwEV49j82ujqqTUXgxnzr+prIm6Kr" +
+  "AaoDcA1pxTcKlDRXk/n1BLvHZKJZ7tSjlGyRMWdg212+AsorZBTYtRKabObEVnAei5I6T+YKpgQM+zk+OT1B9irEjDDXpfUlec3s" +
+  "iEX24fX/b1ViCECzlSzdRd28+1ApFmEFIvWOgw/A+e1cXQH+O8HI3SJIp7fIYt5VdFgh1Pj04tf/v5VCAOK6SNkqSYybBFWC2JS8" +
+  "tZvvA8CrP15Y1f/0plgJ64xOPa/EjBxiHYNsF0g2qmgrClQD/KpsNY15ml0FIN9Kqka88UUMBrz43Vx14d+vJYsri2K5wAdPKtGz" +
+  "YdEVwZNbWUNbU2MVgF0uS0poFhYGq6lp1sh1Hfa+VsD2gAlL18NnLpdwXoG5zVCTUoTq2REC1XM2TFtL611fgZsP6O5wjTEWdFup" +
+  "wBCYVr/DhwpQHRQCwR/0daXtoWZxfPVxIZ8Kc2BlU5dUdzlob6s5Z8Bk5zODTe/NbzW1UYSLtHAoD4ce6A9KpsWF4xA+rNtaV+ep" +
+  "+6gs6ryP3ixsmkGjhjpS9MiLIdYMF9GkulgliJiIMsCONqs9lTcnYeqTlv19BTAFIPfQYwIXYC9cBdEAzlKHsyGUEdztcNi7rdpF" +
+  "uc6wbpsBrlj3JK4ivBlhAeiwWtMmqwh4XDAPZFAV2LkiQneSGgZcZ2MhtzvVbLo+XzeozkQhm6tvr+29I47DYFYkYmeD0qMj6bo8" +
+  "L4t6FmaUtoIhOPNRR9/5RyETaCPPG6j1DopV3oRMuw3QyihAGlPXBKhxpdRP7NhttdmOMaNrglRWFZCU7/fRl3Uyqwrg8zoLRh8y" +
+  "gSsExXne++VNoxUo/TBKAP/4Zrqc7pyok0rc4uzMOl9njKJB3FUafUnvuQpBfRfy1kkGXTsCIUIo4VrvHl11KH0qXhX8ZmfrCMJg" +
+  "zWIGJVKwmQxMDSfJ+gkM/qIzTOauqkuPlYNfMwOCgdEWIbUpg9GPY1YBK6UoTNZSPOdezzs8V6YmSCHVHrKdZeG/V4SsEHv/OkXz" +
+  "A0x7FFFQ5QogrhEgj2kpAKe3ImEvAmhOF4nqWaI1JYMpdCQ1svCHi7hFgBjSPDv3zJ1ThBCpmWpToVbzZO1qohTQw0BpdSy6AnRW" +
+  "fQ1q0kJNmw1OuZ6Fz+upjQQMBF8h6eAVQNw1JtmckML9gGku501SQGw5A+qWJW7Czm2VgDcLuDrC2WE/Cx8f1V86AAMdgacrZ0RF" +
+  "q5RuPzms4AxPqh2LCFg3VVJSV1bXrzwiSdzPoEkUe15HGwuHl0/UAKuqa/beiH0zT1DxGx7BwI80kkUkOMy1obJZpbpmH9r3GINr" +
+  "pm7JrEG72NTOgv655f4M2Cg/ZBqUnTVQWbt0g1nDSkBL7RGoecDM2uOkBHiQo6cQZVbkgVrV5IowC7wSc9UAqPgO1ltfsq8VWwkZ" +
+  "xXxYREi9pslwlyVVlkIGbb2gaVjYxl4DzM4jpZ8Eky9qDeUMgJvrxNFvx6ACcQfDJtBAAcZMAZAaxlUa8IUVoodlIkgcmXK2HEfa" +
+  "KTZed2itlSAU/7EJHlRUUXAYkqHUZgPdQJ1ok1dRE5DjteBgFWsW14HV6jKQ1sjGizvZ6lAdgkQpFiBzVBmlU0aG9uNPoVSUCv3r" +
+  "5JISRdCc9ZnceQdcMxalmhbQ69g49m8tijGgJTYePBmAUSDtG0u7D7ZQlASwDK2s4Kwsm5l7Mt0hgZZ1rUqtt6WphY1z6lUNBqiJ" +
+  "Ix8Iomvq9U/d2dSidwoIA2LIqJqkIlULki6OtC2QCmA2ekacpUE2zu98JisGi7htS19b5zzchBVbMaOlghpHRIDuiL5JsovQngmn" +
+  "ruZKG7iIz9vzag027FfpZB4NGrddlp0PHtp4k31LGdSbQpc5U0Hu9/e8U9DjqXUYH8JxqujA316Ub9Xm1IPR37MvYs1As0hVrwYP" +
+  "FEJKAUo2aKmw70kIcOxSM1clv607t320tDKSdvvI3xTTK1n5pfvlsDeAkDVjTxiKrVuosZpvRUGNWenG6k0a3SpMaOelBmdmmGv/" +
+  "82ScYuVLfCyICqw/0FrMGKyJ27aHrNj1zkP0KAZ67HJpPPiQ5mNb5lG1okEq5VtXyaSWlcfzcJ9BgJvb0XVr8hT7CAbgKN56YVpN" +
+  "QdOx+C0ALRR5WBddXWxQYyrfuswnLayM036LrQfoSyU20aU8v6wAqLaeFEQIKNZsj50LCRgGgK6gR9C2x7GkP4uOoJ+V7fjUwNmk" +
+  "BOf6wSo7XRxSh00pkWnAURfPyrnhBHFwojwCujrHsgnu/vwjqVdYkV8ezp6ZLjbrYf/axbrrLAplOJ+WAQQaEYxN4wyl9oN1SqUK" +
+  "QC6Nib/5U+/lk2D2V3ElFDDcGPv9GIgeYyGfBZ0QwAkDYp7Vw9ug2LW7jgSb0TnEMltMf+LpY34hO79oj/Dp1ar1HYcUnm6bb1R5" +
+  "1xRAhBNBC6ukgNCYRVOw2YmgqpPmL8MmH2Lni+bwCcENr1NcIeCCYSukGbIKqJFAjEVWA8dOK+D8plVQUHXN9Z8A89ey83p8oVAN" +
+  "8K0nrhqkI4DK3DSpCNMKLtI+2LUSiztQrmuGRCig6r/3AystKjvbl61CTgBrU992gIOIrdw2MjwAvHAGHMvdprdeIfr+xDQTiALL" +
+  "+tNvaF+psZNfXbFFrcBTjl272184lWyeAcJzwGBfAGTTCPC8Gl1Sf6xihqLm/iIqngPDXzBKdgJELf2LF7t4kko+2OnBeaDP3A0K" +
+  "BD8GFpUatb8+5qIuVsGnvwsKRSz9C2qXJ+HBtht2vmgFCtHnPAAcRubj08YF18pag7o5G1gO0W8eAedYepmI6+WED9abTpM6sr4t" +
+  "Beh20hlHdQDPV5W48c7FOM+5FjH1cbkmLMuYOiFRmD55fujbmC0oZM/yrctJgmNhulxXABKHmmRLqWK1m0eLglg9S+8eEJkYzeB3" +
+  "VA1DpUMby3OY9jDkmWa9Aeas43g+SIFah69++5s3ezgHWNofYEaQg4NSJYaZIB+x/8QIp/sZ97GyZbBUHB7UyPKLrz1aLQq8K7OU" +
+  "7gGMKXWU24vgoogdf/v7n3gDx/0M2+vjCC5SIAcmLrzwd5l34WRniT1WxzkfkcWSxfnYdz+lTwyQ/z3H7byszgM6DcGGb1+52507" +
+  "wCgzNSDlkGY4EILiImDpey/gk0fgrxe+HbZFGcuYyfnLbwzRk8+Vk5MpAXtAPwPObbFry3QSifgJmxwvENxVDMv95dl1h249nd9/" +
+  "5FygmkxtuXpX5vgC0/k4qaW6pU8VYH8BDpu1vuTDqPvmaKsmpGWDbDBVZ4mBeWqhiDXMhcr4CfHAcImm+zTNwtAZ17qlzQdJ26Qx" +
+  "te08l/HaJcOqHPb8pX0NA9IlkHd5E3Vru0cquI8V1mkpYLowXBvU56kEkfPI8HUrQLhiWNWVcwyRqa/25Bv7dTmTsjVuk10hWaU5" +
+  "OB/Lww4BqgIsAdUJuVM9Pu5IL+PRRLttycdMbJ1VuRLLYuyHPiBlAEjmAAcYs4fK2Oi8Wy7XeorhouUKzNYY+IJWYGRI6ewi0suv" +
+  "Rd8AW8DLDMc6DGnetWs8UXt5e9VKTmzt11wycA5MXZNOY4qT4FbACrA5Hu/UXZfu+cM6aXeaOKR7Yev+QXshAOzaBFaq5n41A1vg" +
+  "ESDM+7am0PxOGcXZ+Nlj5Rl+w/vNJQzRt9OqY6nuk5u5R8AzrvUu+LJrj7yPoaa7o8UmsQVmFxACliZB2DSLh8w/BrbXmHejOlv1" +
+  "srh6li3PJ//AVk+qFwB06/xlCYtN3FxwIPEa2i+son3c7crYjGc0qH+wzGwNejzP1MG5XGph0y5SLhhgqF4QNQKnmY2Tj67fL793" +
+  "PrFVa1jNuKz7JqarAK1L+f0LHqxg1QADXHQbPj0qUhnYabetqmypOGZ1Y7gLeYUuxqJmE0MAxWmB/gTw0acfWd7eJ8rQjYrLcYqJ" +
+  "rUEfla+l3ARo3ALBNHo6vYwAigeJEAXevleB+InnzWkZV6SqQkTdzchYusmgDOJEGJG7DAgRvtWYgbBx4BAHuhwV4MO3epy6YuTJ" +
+  "M/suPrA1DiFPCwcXmYBc3FnGTLffOpWGCssAoIrVhb4yYPtYSk0+r613LjeXNrJ1PgjmVqobDIGHlDg6AADrG0VQA091Re31i7/t" +
+  "gd3N0cBUUTID7AZY2cpn1ElHBF9HscoKHgH7tjjBgQhOWiO0aw+IGKJWAE0uAn9LHtniDZqHFeInrqjEUAj2Ot5/21m1ZFjGCYJf" +
+  "78QAJEFpwBsQO/fk8cTYKxzkdNBPXODm1yd+kyqtOac5OhAEsPiIF3mCTsCwyeRErv2YGbsHUIfkPhG57RtpMCO0q1KLGChT4Xaj" +
+  "54kgIMQQ1kbXrn9UxvzQ2vUE+DU2cVUOkhJ8bJKNiHB5HdcxT2qzAOoMQVNen/8PY6wOpwkJEb6uZT6JH60FgLC0RWtgMmfWPFoa" +
+  "MG+GtYPKkGyU98B4PXa1FElCAJDH87Q2VtGgdeICRREuhhQbAKEQVhTQNJMfPvym+YJ5LbkqyKoAhaRUa9TVugfNAGXO9WPf5ImS" +
+  "sToRKY27ev2b1tzk52VcvUNGuDo4vwE3CqtqX2sBrJ/L2qy1GNSM3qkyCdqY19+0UOu1OlgKmAnsu2UyqX2TzLkuddkBpxmL7vzP" +
+  "v98XWLBX06qQGa7g8Tct3PzNlrx3AOMGoIwiiWPd6aoWtKtwmBG6nLptgMQExixiTi71w29aqP55zBCX5FsDv2+CLp3fMMpd70p7" +
+  "NPAzjOO42S0EEBf0WmwrB7+r028a3BBpTXnANhAXTkBTNpO7f+lIBdo57bVdG5AVQRWrKQok1Qww14FV6oIjhOUqIB4VynD3shA8" +
+  "kOY2Z0lGxE7TTpKjKtpJm1LLnre4Y0W3Hh10pShOk1YjlWVjXNkGbclQVceAq6nXZiQVHCbMUeGSupKWDKaj4hHn15aSqzoCaW5U" +
+  "8Y0HASaomIQYmjelDMzXzXdzH5ZaB3ysxLBoIdXauBDuAZnLuiwNoBswIFI0Qg6HVMleTqHorOV6nZHWzFa30deBmobBztdEpQHI" +
+  "SV2uYI0q2RyeWvbS3ZPlbujjPNTEKjrTcbRKYSSYAuMc3h9pFKd1NshCDslj6D726okSJefreag03jfmN3gtNOsdFRjmbNnd+51Y" +
+  "FYWYKlaHSSSlnT2/NNwlbuqABUwRQuMQ1y0GH1HgMBfkuAcghCRuc93urJFQQVsbe/zKzMcsYhTgJrI4cVIFUcSkAfZzzsxXA6gq" +
+  "s++bIoI9aPO1c+Az7M+rClt08HTXNMViLYAaXTEDdK5K7wMA1C0IEmpn6qLXF+LAg+uiF7KyJogGCDSba0CFQgL8HMkAA8LKHnke" +
+  "3AwzHKw1OXC/LgJOVdIsvlNkFcSKYQthBGTOco8P0WMxsPqCHmeSpAgBcPBurrlxjvU0iUVXEwKg9+ykVgXqXLhIZFmoQF89jela" +
+  "tIdSKnmwWm0XDfFmcI7NdBMgf+hg67UEQOfc/v5Epe4tsqErTg29Eed48PY0/XjpIxpK2T6KIgDXfIg3spYM2Bwu5RGQYxOk4I1u" +
+  "oXYtp44Hj9tduM6Lgyeuqk0+gkbI5BKCzNhMs6umMWi7CkDwqMKJah4sE8xDXeDQWm4lsSVoPTNUBDcjM8Qc0nSvbqndxZ3zaM9p" +
+  "6eCBPMTHH8JuzQLUeMyG+6xm2FJtbh5JxmSGKh5hcpSs5ZWCi9vNCI1r6nLyffV11yvEEpeOKhN3QXy6Mxchd0P3OSrIgX6FTi68" +
+  "/psIjoeMXmVbuqbPdddWXmCyAMKFDYYLtsY3S2dnh9qh5DTbuPD55S+OO4EBd7BQJgnQVs6DI/gtsLgQ/A5mw/MhhLR5nrXAoDKB" +
+  "C+M+ffXbho4B/OWEftImbp4Mk4fAwznT+d2H9Sxbf6gbrsyKntwOLp779b46+Dr3STJ6j+DEgAZYYBPOm4JuTvawWfC5BgxXgA93" +
+  "tjqcAcEEzSCKeeerUGsAmjmxVHWcKCij+FSLPz/lCCfGpmkBG86GX0WjLbi9WyMYsEMm5OPo925eBrNalHw4yV7Ph7dvnmxPQBkU" +
+  "8wASIhReIDUDG7BJezzVEtLxwiVFUlFtcgcfuvtoLycq7pFWRRAkwURNEQgoM05lLY1gjWIEqiVrLXxIw/Duyz34GAk5ZUSxitrh" +
+  "Ww84vEzAojbORShq6umDY2DLGT4M5+3S7qHZNqAZsgSLrYCVja9EFMA2WxZRZgNAwyrBNK2FD/m9hrAFcKwf+MU558y1DejCg6Mq" +
+  "UPlpr9UMjFjKgupKaQzxgcPY4SdQCOAcIu21p5yCA1EBkJhO2zqdFDYMLikJeVUSJ54988OWOhMAQWpuVqlL4W7DVodDcGmqLbXN" +
+  "NAAiqM9V0vLR7iGq4oTgyTkCTt5x9LtfqlUCVYPYprfLFh2XizZdVr0GMaV2jQCCiKkmzOnOI0BSRCHs9pzjxYLTn++q8IVUIoIE" +
+  "WySStjVmp+bo8a0E4/c8QzCIYYQXurSDUwO65k5rCruzC3nh+bylpKi8NWiYIGZQyyUsPjYes+XTcwCe+pfD5g+DUL15l+rjYoZd" +
+  "SWKZsuCJEw/zAs6biw0jRW3p0GR7cItQ9i+eBax/E51bbl2xxSlJ6vjHC0K+R0kSTLH/as+628HRbvcfcmSnO0XTntLEy58eBADv" +
+  "oGvjx2UnbLD773zxe+Ucvk3SknN71//nTnA2ec4Jl1tKG7fiejD4pDvYFRC2AfL175bx1xvsMiWCV9eAvzt/BpA0tC/8r73+SEkp" +
+  "6Oyv/yx8sv5L8FizwRQEPRhpnivSRUoXMEVVMXRASuKR2BvtbcRV9twjG4wuZq/1djV2GboM1BzeXdy8ZJ2RlMUh7xvh1tTMc3tL" +
+  "71u7IyB2Mhbe3kXyY0FdBkjtsT3ftQTEDde97no6mzsd4rmmVDOkl4j7W9NmLBcA5NqWejpd4NIBwGg+/Kec28PXa/jZFu9aD2ey" +
+  "AuJPpEOZ+N9377rxtqu+uPjnBgB6QUankbpiR6Aqe/C8OlvKl9NeXDVy6765K/kyeOBvNav6udTmAeHTrc3HXa1VlU0mcSVldupt" +
+  "wgyo/cqPFg/qk33OJ/cepDa9tWIxT3zexkETzNqSQd5l2PvjgJunFgUaxVpBcvbq5IEckIw9ninid4XXrJNTt/nHTR2+4+4r+VG4" +
+  "zZvsVP6SVqqGhMkNR4MHBFESCwMiusiCLkmbr50aWiNc4U+Tpz+w/rOOkhUHVnu5gY9l3XVq/LSkLV/lDZszgrx6YW/U9hzE+Q8D" +
+  "7Q68++O/3Rf+9PUllU+enl2Q4i452W3+Nk8KP8a+95c5cwB044vNyavzhyevL/pzQtuHJNunAjzT2dPTL/8J+RhHSl49b83vfw+1" +
+  "JZU3CMWN/MCSb6GGPP7Th4SeWzu8PfN6DKsqGd8v6dkGXs53Enc/k3GkWJ04brNn/qBF3xb0LVj0Tpgjt60JG4Jx+P2TwbsXexbm" +
+  "y9qn+1x3oW1XAa5klIf+Vsz/Ha2uudY7WOwxtXDv8UB2b/Azf4+cHlaC3oySI8fzbC3rp5M9xH6IDu+AtTQy43fKam4pDF8zvLlP" +
+  "lr7nXJPv8ssEfjz+YFWSWdDwxanavLSMsxOyji3y1V6oO6FUWIablK+n88aXdmwdcGG9f9cZeag2/e20yedxY+COSl/bmJyjSrBm" +
+  "3PDmX3vU/jQ79deLvtiYPd1BcY4vDP6jY6Y6aOyW31P0flfc8uWx50qOXcsL6V8Lf0+T5fIGf7egMq/40S0nxYrS2kmfQeTxl+BP" +
+  "ASAp/iLlJwwbUXuNmJHZ1HP/+t/q/zUrmRPLl50a0dASavL5laIOocdj/U35xH6p/y3AZ+ALGM6BHytDT55GB9yQxT5DHvf+cQMf" +
+  "Rrzuaz2dPjFcFBKUzG61Pw64VtVNUUxm+hC2GEAVZ6QfuCTNr0uSnO1dn/kuVp3I40HGR+79kidfPb3ljF8esiJl+d7Nbsjwemci" +
+  "8iwD2HLK8WzfxK1PtMvp6UPvr73+gMO7/U0OiB+k7euJmq+PBoJ1AWnAzHlfvHfQIYpOjwxmJHCogXzr+Ka/ritvmHq2Krd3Rv+B" +
+  "of9nYnblQPYuqzqRtqOwWtdJm6IR05l77etOQzIwwA0I72EvaxUqj+vk+6sWVxCNOLWg4e0x/cPFtvfeE1lL+q3F/dFZUSJCOBQy" +
+  "TI+zLlj0fLruyFmQgin//i38qhVwDIGJu77VDEN1uLSACqDny89PON6XtenhMtQZggCiqYYRgNxhfrb5DsO5eiio/vWP/wI//0UD" +
+  "MMz55DuHGgTsoqKis7Tylc1XsvZie3k34heJV7a3hA1/K9xO/Kd2eq8xRhj/i+/+Ejj98GcFsYfaSFdIVQhx6wFEXFm5ljHPnJDc" +
+  "/8svQCpm2VYCUENH/epMuU4ve0VDl41XvUogmMIg7FdFgoIGf1eCbefp0TaNqYuHdQSa9h9U3bYPHQEAhZIzUB+URNpSbkBk9VdF" +
+  "h2STB4gVqqbaVaMr4u5VsnrAcaZGk4DY/Cj8/pSWMwCQdsOue7bflV/bvWdtFMiQwwSSIPUZ4mxrDyKirZs9pbEXmE6Rvao0v/u9" +
+  "/TSlkBB3nbKj+yC9TPYPE6MRbe6QoglEybD3dByp1gEIMrLs00DcbJEGAVG665W75kMJDcv+5YTsmg5Xizcvqg6diA0KIUJ7TTil" +
+  "/JgvqISIJ3XWRNkfFNgKyLYkl16975//+LvUd7t7/E//sq45UFQqDj2JaMv8ROwRLi5XIbvk8paA35ac0tNhdGhbbzLZqodmcIDx" +
+  "s9dfYju9eT398U9+cuxQqb97b/ObqE4XklAoOSNFa/XpwTbDVIlQ2a5nqef8ea1s7RGgBe6u5BcfXo2Drf3Fq1dlrfKAKcqauqiU" +
+  "B2uUUr/iTO9J/jxR40dbq2SIgis5PFs8xBY/UdMBdd/X1crysG2OUcNZF5Nv30Ws2S53la4L7uI9kqypJsAEXZo35Gow7n74p0E2" +
+  "qI0VZSd/9eax4u7lD8bb/3+NjNjb/pqTXNNIkknL3bQhKB96Dxl9ZjnYfzhs8vjenjSXMW5HM/GPz79mwtJ9Z3rP6Cn1vzhvyuwd" +
+  "7rjo94c/BCdTs7LTCy5cOb19//k7WH72l60+TUOfZojHj+vbf3+gDXQCAFZQOCB2IQAAcIQAnQEqfwCkAT5tLpJHJCKhpqoUvYDQ" +
+  "DYljbt/MAITIv/JvyT+R55nJfev8blAch+cz0F52fTX5hvPe8yHmu+m7+wejl1W3oq9NBgNH99/FX9QPl75Kft/yY/cb1x8pfyHv" +
+  "O+cX8kzP9b/096t/zD8h/yeK/gFvL+XH7D+wRaH6qfgb/v+4D/N/65/z/WP/e+Nj9x/5fsBfy/+y/9//I+xn/7/6r0N/oH+i/+P+" +
+  "q+A3+bf3DrWeij+y3/4SxhfYqLs8XYhLZ7FN+XHSpbnJRGr+YXFfxMSHgAUe/IUcWWHa7P9lNUSY2u6AyL8vxAd8B4bpRK9LgKmU" +
+  "4Wc9MC8YA7r3yMJ+98k2B40KvB6m51H++6eMEW6+nqJDlkuUl37l4z24Jle4CFYzcNlKlU2yKY0EYitM3wDrGFr9GzqO/6s9sRyz" +
+  "Jr20XjhPv9w69XNpt0eHdYKMgqta96wgdeDRnZ1+S/TG2+FzVlLpFU9tF1JNYPk0e1AJjGnvyZ0KxDkCLuqRuRsMzQtATdy0NfPd" +
+  "EOX6c6hb2tXWeYnG4N3jG/MJU1t6YVxU9jCoJu7OoGJ2kUsJZ/GGo5X+7kGnsXN7jxGnuiZYXWKhUfPQAysL7NZE6ZG8IeEHCtXn" +
+  "+O1srydONN/qNqtBUpDrcwl+EBeioIqRiDJ3PHGnm56CdPjZAWLAkl6e9FdM5ezMlKHtT4pAFA09ezHYA8ER1sUhxJezMKdDIxSd" +
+  "T8dnfhniFre+6cYTjRFuAOAjbjlqLWk++fwDMeYB4/yEKwVOOZDLJ+yE2wQjYcWYPjWcZoRT333FeYwpK93FhLX7y4No7jUAhnIa" +
+  "uk5HDd6tDeR+SGaVsZGEGMuqy4arDmRZUb7ljGdQsrL1gbXfVsGdzIcXMNdYQfEdZQrSRklHAQCy/868EFeZH2MFfC42RIv5aBm8" +
+  "wM1qaq05sL837ln11h0U0an+1LE6bIBxgu9U5SiIquX9GY1oM1GTspYL+n3SJ2WPZEEZOnzntCKp/hHDrQADVGYXZPEstnQ1TtyJ" +
+  "gNRz7cqd+FwJDLjJBmVnrIvyAMghWDK7jhXjDREqt3wpwEcdj99Qr4YrUyuoHdj2nivyQp0sNqAVlXyXWRPrBVHx9llr1gEHlju5" +
+  "MIfiUjfvaSBe1vVxTghClbCzZBVOboMbPyqPkgLT8fXRwtkL8Q9caY7xaat1ywOAl/UdBLpSpCBXKJkx5n5dadEm/meFFESUR3YY" +
+  "mJHgd0Tz38fQSYwtW8r6G4e+7YF0l3FINY1w7bjJrq9r9HqLLXY3aOF1EolfMtQe/htrzbi+uqQdMR6tdJ/B8254loRGCCJHST3b" +
+  "AJp7+qs7k3b++QM5oF9OdchufeItsmMNSwSN3TqEpNvROo54V8//GZnfrDnFfiBQHFi+8l32RXaFoN2f1RbL5HAUUm2AAP79Nm6v" +
+  "xxE/Jm96UUwBgSfaUa2XSXhywpl+K77fz7y3Le9Xg5q45avD/4BbcdeZXzXCwC156t8e8PWStCOYdfD7aZUW2UxjYjXaSn+KM7lk" +
+  "RA4X8bjYgMIMPjf8mqTaMEYnPEWCeVYouJDY9SvdCJDXK5YdESIYTNH3g1rbXVrf/x9BAfkb42uJviWl+f6Yz/JY/Esg19P+TDyy" +
+  "sc2jUty+03KtKcSl7AHPzsQVXBZ8FqAhbQ3KmQnCOxs3lQGnIZMaUsrMXUJahOlGmcFWMcXLqbuL6+reB2uxuwOqav5+o3jhTFWQ" +
+  "rnuQdE9tJTOWkDfqaWXqJFmGYw++028ptuIwg+u1gF5aYwoQ8qSV5w1JD7N4LgsCxk/pcijXfvqqDqmxsbKohJEi9jxOR/S/ZukO" +
+  "Mc5so4V/hOw1uEP9FS0TxnrcHfyKvNWvA9FJ6R4CmQxskRWtl0932W08velXC45bZVSUJCH2r+zAugpQy5vVtpt+tv9J0ixALiX+" +
+  "OeGpXwoft6s8gYqlKl/RPV+q1L65xAiJgz93oLr936nWiprjUmWMGElCS+9T8sul01pkK9xOwCa3EI0HIDm7Fzas4AT7TkpulUqt" +
+  "ahNh9vvLkFlrFeXARJ2TofINdDBKiQxihMuw7uUYUzrcTHnsG6X3Ink16PzGKvMRXiq36GR2MSdSPyE32DOSaysMjwVwVGyKokN1" +
+  "6rBdwwlDphdjhxrxf+MjErvTm3OgywZ5r2LiJDzj5SxtCXINImt8Q7a9imz0ED0xO/uk+zfoEAaX98a5Muqbs7gXGucEnCvevfIm" +
+  "nRM7o7O3EG8KKTyMvP9+14tAyetrAGwcVJgKsVh1EzcZP9kQnEwkkXPeEpww49aw51jEo6MAyAXl9EC4J7+k46rFvFe+5axHo0EF" +
+  "otsBWhQquwr1qKgbIbnLaWEME5svXm82HEL2jJCNX2HQdoCtUkEvEfEEhpH9Ntu7LZNFZHW8h8j2yxOXDn6m871NZy+c9mFtF9ZC" +
+  "41DwTJDKXP/x27ZQ4LNDjauzS5JPaCO/r4WeUwJhhM5HDOhFmfPRjoROPhSrJ6Kz+RStDysco8s0wbkmU6JPOKp4XwWHXNt4a5Vi" +
+  "+wi22gABgoTdMLQ6zzoATzPbB3Gq+e/eAL+1d/A7wR7hlrL+j5xHXPkXN7J+sKssiFeAZrfiFn4Ylj/z1XV8ANP4bZMg0kgSY4gs" +
+  "AMJwP3iSWMeySiaTwMk9mWWEZnimxMgZwPhM7C1FJDCg7+U8pzm0Uq4Cv6vFe3RFueDCHBFAhaV+WGio30tNVrV6qKV6pHAMOLPH" +
+  "K7QoEusuCU/a4LFLf1baN8TCzQLxZqTPjthjVBN+5B68zJ0XU3jjh4ulscH7+uGVIxgwsIuCasJSTWtsxws4YJ887y0oO6k6jNe7" +
+  "EQ8hE90U4fJdB8KR8OBlBjI/pntVzi6VhVNl/hDygil9Fnd3HXp2pb71OjTbeAS2R992XWL9GY8qDjifqgl9MDZU7WsFxGJR7llu" +
+  "gFGUpEbwom3LX4KlPiIQ2nqfbI+koQtWsFtVb9gPexBbOWzQxcWrnt2egI3ZzlAzNAerE4sXWf1Ylt9pESkDuMAcplWIaZ4PQjmI" +
+  "2K1VUh3iZdQDVkHW14ucwT1rPizBAQyzeoSDqCF3nM/S29Ss2asQbjkkvhaGMoHdCQB6OcT4aREDb4RWDHQjLvyN5o30yIxGTMAf" +
+  "fImYXvaFu6jNuolSPZsdTNAclMBBttW6ZnHCw4fRUHr9AKxxB1VQiW0BNMSJ/brhL8J8QvBvd/3mf/HgkxPVEaZDPEQYhDoqBzLL" +
+  "ou+Z6B6NkMSgSYSepnhTUB1abjIa1NinIjYWYNjJKLvks5/10U9DE8UsOSTQNMEIgHcux0jxGDvJ2xNHCpK5hOQy9qp/RgAyrr7i" +
+  "+8xWYXSZlw29VOsEPztnKYs/cjnVFHJ4Ae1WMr/sZu6If5XTXtBB2jlZxcF7Hspw7rlQ8WcaklcBpmTpAHaeHy7Todcg9n7IX1I4" +
+  "YZbAGn0Z+aXrZ9ehq6uMml+5K28C+dWQw7Qhokho3XNkkCiOnjgh1QCIksd0x9FMy3HH/nAorV74HIfCbRUL1SOA7X0i4dvvhD+s" +
+  "AXSFPtFKDzZC47OUqMOxlBLEzPjeDQvyBiNs8d73G5RzLiVV5KFR9+qS/lj/WqeN6SMFNwV7A+qfyZWCTeQSDsVdTJnbPMBnfahy" +
+  "Dp9X4rJPp66mEWnWWjmfHQf3QReTMk3NgwqQrl+L8UmGBexK5pBqe6HkblUOAZNACATbaLWhwHIoXHLF7PuqPOsX/SzA+YBku1i6" +
+  "DXXPfGUXm5LRnELG3A9PXZxvol5Qy8c+bavKlil8fRq8n2VKyNzwRwXlQ8t9BR0atxpjlYt07GmM3uSKMURhQYZlIlwQGR5EljoC" +
+  "Hon8/l2A5x8QIloRIP8vk//7lhHjGTmfXfPbySY4mE4g1hqtsz/DEqYwMUJh0+51XgOEEHHsLk9ElWZ4+UknNL6iE6dwedCtqyJs" +
+  "GK0Z6/3rm1QZi0mKrlOUeK3wwLwuYmsoAf/B+EEYOU1mpVV/tYMhGV0WiLCpF5chriWJQ0PRP1XloAXMk92qo4ZuDJ5xfvVXb5vx" +
+  "5U6ZspylTtcON36E42VHRA+778rn6NAlDtqDiBBtoUY/g201IwU5yrPwPhNt9qvEarGgTfSxnNLacFdGu2hkhuC1zPrreqQfTLqF" +
+  "pJfCWqSrrlAy+6Jb5wMuM36qv9VX2c1zeL1k2+YvgzrQwuJk6bhVwx3bDz5nzS1oMvFXP/PoVKVymt1lZcZGMrGGGFn0HXN3Yi2k" +
+  "jO4oDzqv9vrK449d1uyN7wnVltBu/se0Ih6LMMBWtQ+DqG3Vrw6FIdq/9/BVa9keNeJNgsctbB4uxQp3ICDsZJtGQA7qtHZz1z/C" +
+  "/a/+4TozUfkcvGXiawOum78Ztjj6M0YoKFk+v8iLgw0cNAjSDkh+nTlpMZaXBtHierIfcqBb+lwj6etpsIb2cn+EZZgJ9YovrARN" +
+  "MWJWGhKVjAtYkCG4bdEmUjj1morX48wNNe+FbDXot7f5Pbzfdw31flDl0biwg21927jawgmi341v7hhWKtdLPIze1d0wgzHe70Wh" +
+  "kh6sdWOFGpIPvWdqH7/3di5sdSDwHp1aHgU4CxOuLhpkJ8XXE5qk+LdhPvoJYApvVz2UnK0fiZWXrbADcdG0lD9fyDWJRCy8wfgf" +
+  "03AHOJ0vKmgSZpUxe5/IHLES7h3Ty43czsFMx44t5/Ru1J1zOUnTvJwIHkgJa5vlWVb8GbZMTMsgI0Lv/tjMErONb0tydUiyKWU0" +
+  "BSUz02I9JHFz8WcohHOy5qJgHMGhT3sO8fm2FqDI17jxv9MkzpFBKK1/BirXMp7WLmm9wyQBM6myB0Xjz6bNl/xa/IpO9Aaj6anb" +
+  "zY07Hw5CvYqHwgjrkuZeGbB/wsJbzxuMmd2NlfHbFtA1jwq2E4LS3cyl+qhXK4gyEu10vqONHVVdpVlL6btUPqcxPBMjeNVttjfz" +
+  "wq+LN1J1eD+8nqkNrJAsRhKH2B80kAQU5B+EYXvf4b02RuJatxT0yvmuxrodu0Rfy/Y7GK6nZcfwwudbo+J3EtCXzARWkjcdXkmV" +
+  "IhT3xhHRhnil6y8hg55lT8cMaMGZOq6B/EU761boGBFn+siW7SYnndRz09s46eSUr4W/ZNwwAESQhQ3drbtc0ZeSyuHtRKXSYWh6" +
+  "dpbUDJr4P+tZ4nynyMlFHct729DLbl9X+5UnssyhD4khHnaZ1NW8t31rBMBPBx6ga1A/oRhhtkOr8BXUHIImOi1Lijaednx1Xj28" +
+  "/QCwz1xh3jP4V78CJoRn1zi42FZRWzt6ZOkpgVfouNEZJe5YBEU/qJ5+R7Ezz+D6m4fyLm3sZ8+1u/eUOcPyMZoE2k7xeLZ3N0C3" +
+  "lR8XfTIZTgQbpRSRK7LvA33TkVlYpwp0huMTQxgFroXZWYeS5x29LXWqTo/iNFrCMgXPvPapfoWFvziBVGnr4wXx6bx6UkwtQnqQ" +
+  "mX+RQbcFqhLP7i5vg2F4/cYenucT0A2Qi1ClrfucDM3tzuoMgy8dMC01Dhqh/gW2i0jtPRQnM1aXHP2+bC9/gc05dOPjj32LOXvX" +
+  "AIsVtXYBmaU7NEXU+ADnK8DIJjbt8gVpceTXALLDVGNtm49S1kMbNINz51FQbAvM1unSQc+c/itsYNDvyQO6YzxaUJrBs7/g8MqC" +
+  "pL9eUK983N1qoHeuPVSjhdsBaNADO6cqD9G9c/1GSfqeOOaeLCxKTwy/qpJBK8UWwLlsvtQ3ny3ye/ZIZkJAjXD6TfyRQnlC6ADy" +
+  "oshH59bwoYQmzdqZOwDA0JbLSV8w5knbvYKM5Jp5GWcZhyQwg3eLQBYu6vDgclsv0USb3z3PC1mjR+kyxkckjw6HkYBllwmLq1+J" +
+  "U4a4QjnrM3Rzyt9UmREhtv9dXVPqW+mLE6pfIzB3UZHJB9fPxsrOhc+WEl6T29dsnTXOijcoBBITvGXpxx9TJHyMbzsxQJGcslJc" +
+  "76O+EDe5yo75xCC1zTi3ArX7aOMD3Krw+BrPGabuOWANrgAkxeHJiqoTaz/IL3zydykKG1oPnlbjb0+FAXLBN4yql6Ljs8x/5MP4" +
+  "/EklNXT5zPNEd09DNcoUrC7yUVqcYPsCQQjb0jy1mNvj0DQKvF4D/kJq39QWVmVgt9e5LyXa+DSf8GtjUP/JJ862lln3EP7TX6rl" +
+  "hVFvmwcLiLMC5G+y0c1l7oSULmYkGfqQs4BejHcyUtUNt81brZY8/ZH5hg7ubfKQ9k2Sbd2fvLRb12eNAAE9eclt7EozGMwnZ9Dz" +
+  "NcKgsappkZTqzQKK17izKRCnVU0fo/5sNuTYeSO7tXFBx78l5cn0/bdjxTfVnAVjZKk7fb/4JxR7yvwBbVQTDcsNhELkuef7SAcZ" +
+  "hMRfsbXbMbSyu11rGVmfWglyXA5twlaCv+TImWN4u7GyoS1hr8TYrhQN0FfgwF/rvoKoPHnYd5BlTrO18jokB24iharSWXmsLRXo" +
+  "R5xlanpEUxBgLB8e1uLTgY8p13rIutP891L6ARfQUbeQ435HVT2VEA+d+Nn5UDdVjZdvzb5xNPMuP0Xr4xT+xtPUhUDRbLR52hJu" +
+  "e8HYXE118CGycrZEXgvMMi3Ftm9Zhsww4ot3sSJr3mbWpP32iHSyxp6nxFHjpPI4Ir5A0FJJHZS9p9OjA94RxmjAt0awCuaaZAWB" +
+  "FNucCosIOHGMNqDl763ixha6HrB+ELwpfFvaOePktrUl5WcGQKIhSL9mh99U9Tp2/GXFB29XGlQ/2Elz2lioVhNnxtVIE2+cTqn1" +
+  "zz7Zyy7s+EeScTEDvhMoMbjtmNgSFgsRQ1IdqaNIp1QbQXOqaoGzCMalMLrJ1Jiw9/63V3+keG8HardGiQeX50s91fr2zctUlDCv" +
+  "0I4x4reScDpAyjBhkyeQXk1B6qXYO5kPU/HWDzHJAXr/DFws/tHU/V/5zWOylll89UAllRkBa3jSWKXH+zuh7I354t3ulDo9cVBn" +
+  "FFlau3F+tUXJFd0IWdvCp9JRId4NLFf3yeCEHh2FhycUOkWLiB8E3YisELjwVyc9KnfSQl0fl3wnH4gu7T6bOmf2x0cruu1So+C/" +
+  "85ojeF/qQjrxVWR7pwRI953nxCzNJtNFFQN3hsP/0h3/A04T5enKhPrEUSIbFhcyHeqMa23ChVe3L/3nJuEIbcR2e7tlmQHVlVIG" +
+  "wVRk+9KtnDyZPydnPwhYtGg5wwi77ir6M6SRW5QUgZnAdrce1TQYh5i37k+sGEI9z+M5Zm/Js3JRRjzcGeDhiR5SWxCjuseSGHnc" +
+  "JwxwttoelA1r5k6XL/ISZx6gBkKZkYS40PtASu7zMZMoXBh2i6BLd2ataSLPcDOq6jVeNYrIuYGVrCBbBl17Yv3ZQTv3W6LDJH9X" +
+  "2nUv1qU6maR2xSfmsRha4NM19zzvVGlM9HRh0hJwNYZPF/Iq4tGgiPVMDXLtF9+Vvb4ARal2NWXmbCFh1ewowEAIPrSzxGYiVpsM" +
+  "3QXUpLzYMIIakeP7G6MwET8ix4miBQ7sGZ+FUEgMXSA83KGPru+0j+le9TwDKd+lqvn9BGvG2jHGyteuJkmKOATxfTyRm2TNsXRt" +
+  "41mP0Zg0B1RpXuDkVl39Jb6dlEntymAKvUgouap4MyEpn67TGhByD+jj3W7+lS177UrY8smyma6MrEtFlLR7H1KEGQaLzp/bGe1k" +
+  "/NNnBRA2GgNlFC6IzU4/WQX5GRLcij2MQ9lHEr6i4j3VTXAg9S02zAcRJl8QRkgh2xZ0tn5LWBhEl5oTEQMt94W8oa285lSmjRi7" +
+  "IEA6eJN7uCvZdTgJ/tKDJyM0Uotjwu6OiQe+u6e99YCK3LSKcNxy6a4JPhTkeQ5V/5tx9MfT/zztKjtpWOWC/8Ot1vlsdakjIYff" +
+  "1qbhohBW91I7i77USyQtrvDOTMFMMng5P9IkES6T/7+SRTGDku7uLvfeDHWwclke+lew85m66s5yxaEEo7lOysnXdBwXYhSgQZlU" +
+  "bP+ILhLoT8uj61KIQURuadWK1TTueyhcKknmkvdxo6EMsBAmDGYbWfPsV1MTCnJk4nCLQmf1ZPjEPXS9iK/LldIoAyazq3yojc4I" +
+  "aIui60p8Kl+rgAm0Oxue+JX9N5Oo9GQbu4zFoa/eIdmSAMvf6rzkR/HMiSZpm5N68ZkBRisbkuv/YWwkikRfNOVkkEdX4SHNdoLk" +
+  "TCOmCtv2bmHtD0R8cbQQDlRkn2la41Buw2I70iJvUu6gDguigrguFXQ3kf8ZRE6ymxV1pFPgIBu9N/rgKf+CiZt2naGUM/O3MTPM" +
+  "tKeok54HlWt+DeQnvPTYeTs+KOVofRMXcfHgu0EmKyX0KfxD663y5cggval2QbnZ33BgsnUgZOCWNTxloVTwerdlo76bpLQ/raTq" +
+  "SBycKjCEU8HTiBTgVMx41sWa+S/BoQ2Rb7D2MtmaGqQMccXtca1X2/kcN2RkFU+JNv0FDzM9SmxxQjJbxE/OGFLusNPDKHMMSfAd" +
+  "m+W+qdcIdZfcQtqPJWUj1M8nMvvScxEUCzbhAl6Oygi5uOJv4IPzeSreQNWPiFWjv2Gj1yFYgnyV7ZiYZd4ltLl6XyFTViVdFCPR" +
+  "IJ+bj5JxRndacbsDbizndvCOmcSv8bn0AMP7FSOr2x9E/FdCladH+kIzy6qsuiscjxGUKwqq/brw+R2tFTMDhRJzx3Wd5L4sGMm7" +
+  "rTEd6PiuE3kE+sokPJLFyxkrvs2JT35YZFDZUrpSkdnqBtFjCRgKrBA4MCDJPb+NTACmuMkaxmXNbzEm+5zz3EL/DaOr8oLEpyjq" +
+  "wTB+Yr9nixb+0NXdf9niFf8mSSnI82QFcobpxaO6rhU+jaxzv7m2QGS1Z1be5cTVrKlxjWlzReU60sYV3L++754D25ACGsCRQKZM" +
+  "owUr0H7/9ZZXi4pDylCZ1xDV7ukrzcrmEPuUZtEjsdTPCW1hVWVVeVuYLT4iIhsvEW9CLgvm+je9+B4NRt+C0om6Zps4BLo3kJqw" +
+  "c6bI3RFVSex6y7R9l9zEvER/N2ZvHseD1tUVFy5ohuaFiSS22Qwbmun71Hy0EEko+qcPtljojkYC3aJDaJlZPNZ1FIlyS9E9wQEN" +
+  "g3d88sGeBF4NJFa3eibxYvWIHD7K5e3IqMgwbbXE5luqWiq4Bdf1gWHuY4sJGtJbqb9AX0QSpLcjIRRoK743J4X1WJaRQDwQJ/Tr" +
+  "vSq3HKtoPUqy+ufd94bL7/C9czeeFeO9S2YFKamFhIiXcIQ7/+BM8+JS11krJZ8fkRKJ8yq9ke5Kord1xbiyJsc9vZj9S18ol3MP" +
+  "Goe1bB1O5h9Fxr+XSsHit+RG1Sg7616xjaZSBTzoIhkSUBtrs3cUrMF68svl7MdTltInTBBUW3Wf+npwbx4rCjLiSHa0nium0vag" +
+  "heA0hIgcl1iXphsy9d4WHJE/r66+BUaGo6/ZD4IQ9JAHus4Ijm0bj2TItxThRuUTMfgKsjfbfnENYsiinGK80FHzameRgyp+gYLu" +
+  "lqQzJzrCiOu+WOhOAjvMa3L2ba+WAM13L25LE+lTevVHfb1x3F978zinZO+DZFIofZXotlKC7zS5tvEAyl8v13VM44Is1HSPO9vu" +
+  "wbpQYYV1cWgqvwJNPSCWPjTBgOYJJ6o3nckUYWgJ6YuVUk81ZPeZxIkQwoFRXjzs44Mw0rb/GxBkDOc3i8acdW0IrZ6eg4t+6S6D" +
+  "5v4JdMpIrb2HP/p+P9REOyLXnsrLvAWyVujR9CVeHALDzgrR+jSYElXY0aXhvbv4faN+Dn6lD9sWtSMlHCnfxp4xNl6gvFt+BwcL" +
+  "G9j3MLLwBD/FDQbxRXRqHYks87MPvE6nmJfDZ1E/BM+MUWjpzAMQ/zV8w8udDKe9eQfy+cGmybYPsK90f/5vnleionyGSuJvfjoY" +
+  "IFPwMlU2KHLNhhDeUv8wb0LhA8+mV5af0vsWbI20hNa+HNHMfBc/h68vQH6j+limO7T9Hf5h3EAUvFc4CZAFg7YkcSVOyuAlTl83" +
+  "k2HD2+dew6ane+JvpCWck6NRTPuDlf+Kej9QTTSgAccZzvxz5WXh5x5EVK+N7C54Ehqmx1Fl5Lqz/sucbN3x7laVJl6mq8OVsf85" +
+  "4VmQCb/h0m/ENGKIF+RO7zcD/OMlySoMCu521olynYhWVQF/QVuJD3jUktNg/dH97VpXe0sy/qFUBV584ytHtE2E1ZdiAvC1C0iR" +
+  "c8bT9xG1F99ajSnn+tN/edbJVLVvpmhvPOXgl0ymDboWYvQPzkjj49NeqOeuzswugC6FxHLKYst4L6E7u8eQ9bMHgXorapvZHSYE" +
+  "ESM7MHOqQ9kNfFojSxS0VxzRLnQP7zaapxXUHMz7F2040k0SAO5ezens3T4EthuXzgBloHMoW+DVhMW4CmIeCT8GpCS4pDCCxn1f" +
+  "fOnf0F3xzRRe51fezf38uUne/mSfDxaKls/cN2Vzj9Ip9n0hxqFmDWqrCson7Gyk5WWGazll7T+cvqFPych3xBDU9ccr5UVOx4GL" +
+  "wgaQzU423JncJrvPdDtqiOBM4YMSDLOD7Fws2+tXsvBCD2PvKvzDAV1iMHzPqH7VFFReLHEdjYV3k8d1JbjRDAf6RmLFfpzI3gVI" +
+  "d0Q0lf4GUFV6ZNk2b/q9WdIIgp5t9QMMiG6llNr39yEp5vFwVMxws/LirDnMuLJEYTZk6YEw27rZpMSXwzxHTiKvF28kYhU8UL2H" +
+  "aPQ/vpkqA9vPdvUVpkcZDrIlnbmvyEPJyKJljOfVnHkNBMBQeocF2wH1pb90vxsmReSyduDmSePtdB1nwosr9jUIP8r+sghTwyLu" +
+  "3X2CEXB9vQkQd2dzztgbwQNr0OYKE8cuDm5x+HEXS0OMF6I0GSzA36tCyjvcOg3r4wUUltS4ZcppirAqwBLVuCvl+Ka3/aybvwvg" +
+  "YUSOAk54SSaz5tp4tg3tG+OQNGBCGvVIQ/kpzzjZx1Ippn9Sgb1NlSpPVkSUFVNBMwSaBg3ZqgHVd8lu8MJXg/Zn/8DkVnhLiBwR" +
+  "cch6/BMgZniNIAQGCBw8EBZIEWEMJzzDwhesKRQIBYQjeEejQvLvemfpLjIrn6MgsAfP0LuXBAZPD1v4h2I0v5HT4tKxMU8KQ/MF" +
+  "bLA0bNZcuojoXZQIPT5C/GfX9c5BYnxnc2Xk2VW8NYIMILubWqZJl4qd4dD88oIaiWAQcdbH/DlOmHpKh4VwGhrrWoHsyrUaW8P0" +
+  "jJet3BUadeqKkuazDP8tlPU6l9j+dOp8lL2awkhPHQ1IRe+pVe173bcQJkwzJVXcTekNzdR89BsgstEIIh0MJMX9i8JLX3f8m8jR" +
+  "7GcLHg8Uv1qZOIAUQkF6QdHJeJ2spSI7/U+9DfVSY/5+vbbkVWfuJ869n6n+NIab34In7mHID+TK//+zCCTILwzl9P8OA3/4nKD4" +
+  "yUqmbzIz6J58HIDOv6m2cpdDA6zsYMO6i3cu31jhfZtIInVBelaG3ylS/RqAbyrVoTsDfbY9KncCQ8q7Qce0vFAAAA==";
+
 let svgUidSeed = 0;
 
 export const PERSONAS = {
@@ -560,179 +859,40 @@ export function savePersona(personaId) {
   return safe;
 }
 
-export function getPersonaMeta(personaId) {
-  return PERSONAS[personaId === "rawi" ? "rawi" : "mai"];
+
+/* ============================================================================
+ * تفضيلات المساعد (تُدار من إعدادات الحساب فقط — account-hub):
+ * visible: إظهار/إخفاء المساعد كلياً (الجسم + أيقونة الشريط)
+ * home:    منزل المساعد الحي فوق الشريط (مشي/جلوس/قهوة/سماعة) — مفعّل افتراضياً
+ * motion:  "lively" حركة حية كاملة | "calm" هدوء (جالس يقرأ بلا مشي)
+ * ========================================================================== */
+const ASSISTANT_PREFS_KEY = "safaqat_assistant_prefs_v1";
+export const ASSISTANT_PREFS_DEFAULTS = { visible: true, home: true, motion: "lively" };
+
+export function getAssistantPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ASSISTANT_PREFS_KEY) || "{}");
+    return {
+      visible: raw.visible !== false,
+      home: raw.home !== false,
+      motion: raw.motion === "calm" ? "calm" : "lively"
+    };
+  } catch {
+    return { ...ASSISTANT_PREFS_DEFAULTS };
+  }
 }
 
-/**
- * SVG حي بالكامل للمساعدة «مي» — شابة رزينة ومحتشمة بحجاب ناعم، نظّارة قارئة، وكتاب صغير
- */
-function buildMaiSvg(u, { dock = false } = {}) {
-  return `
-    <svg class="sa-avatar-svg" viewBox="0 0 140 140" role="img" aria-label="أفاتار المساعدة مي">
-      <defs>
-        <radialGradient id="mai-bg-${u}" cx="50%" cy="38%" r="62%">
-          <stop offset="0%" stop-color="#FFFFFF" />
-          <stop offset="68%" stop-color="#FAF1EF" />
-          <stop offset="100%" stop-color="#F2DDD9" />
-        </radialGradient>
-        <linearGradient id="mai-hijab-${u}" x1="15%" y1="10%" x2="85%" y2="95%">
-          <stop offset="0%" stop-color="#D43A3A" />
-          <stop offset="55%" stop-color="#B91C1C" />
-          <stop offset="100%" stop-color="#8C141A" />
-        </linearGradient>
-        <linearGradient id="mai-shawl-${u}" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#FFFBF9" />
-          <stop offset="100%" stop-color="#F0E2DE" />
-        </linearGradient>
-        <linearGradient id="mai-skin-${u}" x1="50%" y1="0%" x2="50%" y2="100%">
-          <stop offset="0%" stop-color="#FADEC9" />
-          <stop offset="100%" stop-color="#F0C7AC" />
-        </linearGradient>
-        <linearGradient id="mai-book-${u}" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#C62828" />
-          <stop offset="100%" stop-color="#8E161C" />
-        </linearGradient>
-        <clipPath id="mai-clip-${u}">
-          <circle cx="70" cy="70" r="64" />
-        </clipPath>
-      </defs>
+export function saveAssistantPrefs(patch = {}) {
+  const next = { ...getAssistantPrefs(), ...patch };
+  next.visible = next.visible !== false;
+  next.home = next.home !== false;
+  next.motion = next.motion === "calm" ? "calm" : "lively";
+  try { localStorage.setItem(ASSISTANT_PREFS_KEY, JSON.stringify(next)); } catch (_) {}
+  return next;
+}
 
-      <!-- الهالة الخارجية الناعمة -->
-      <circle class="av-halo" cx="70" cy="70" r="67" fill="none" stroke="var(--brand-500, #C62828)" stroke-width="2" stroke-dasharray="6 5" />
-      <circle cx="70" cy="70" r="64" fill="url(#mai-bg-${u})" stroke="rgba(198,40,40,0.18)" stroke-width="1.6" />
-
-      <g clip-path="url(#mai-clip-${u})">
-        <!-- الجذع والعباءة المحتشمة (تتحرك مع التنفس) -->
-        <g class="av-breathe">
-          <!-- طبقة الرداء الخارجي الكريمي المحتشم -->
-          <path d="M22 142 C24 110, 42 98, 70 98 C98 98, 116 110, 118 142 Z" fill="url(#mai-shawl-${u})" stroke="rgba(165,29,36,0.14)" stroke-width="1.2" />
-          <!-- طيّة الحجاب المنسدلة بأناقة على الكتفين -->
-          <path d="M35 96 C44 113, 56 120, 70 120 C84 120, 96 113, 105 96 C100 107, 89 115, 70 115 C51 115, 40 107, 35 96 Z" fill="url(#mai-hijab-${u})" opacity="0.92" />
-          <path d="M40 102 C50 122, 62 128, 70 128 C78 128, 90 122, 100 102 L94 98 C86 112, 78 117, 70 117 C62 117, 54 112, 46 98 Z" fill="url(#mai-hijab-${u})" />
-          <!-- خط تطريز ناعم على الياقة -->
-          <path d="M56 124 Q70 131 84 124" fill="none" stroke="rgba(198,40,40,0.28)" stroke-width="1.4" stroke-linecap="round" />
-        </g>
-
-        <!-- الرأس والحجاب وتفاصيل الوجه (يميل مع وضعيات القراءة/القهوة/الترحيب) -->
-        <g class="av-head">
-        <g class="av-pose-head">
-          <!-- الحجاب الخلفي المحيط بالرأس -->
-          <path class="av-sway-accent" d="M33 74 C31 44, 46 25, 70 25 C94 25, 109 44, 107 74 C106 92, 99 105, 89 111 L51 111 C41 105, 34 92, 33 74 Z" fill="url(#mai-hijab-${u})" />
-          <!-- طبقة بطانة داخلية بيضاء رقيقة تحيط بالوجه -->
-          <path d="M44 63 C44 43, 55 34, 70 34 C85 34, 96 43, 96 63 C96 84, 85 97, 70 97 C55 97, 44 84, 44 63 Z" fill="#FFFDFC" opacity="0.95" />
-
-          <!-- الوجه -->
-          <path d="M47 64 C47 47, 57 38, 70 38 C83 38, 93 47, 93 64 C93 81, 83 94, 70 94 C57 94, 47 81, 47 64 Z" fill="url(#mai-skin-${u})" />
-
-          <!-- طيّات حجاب ناعمة علوية -->
-          <path d="M43 49 C54 37, 86 37, 97 49 C91 34, 82 28, 70 28 C58 28, 49 34, 43 49 Z" fill="#9E171D" opacity="0.32" />
-          <path d="M46 53 C57 42, 83 42, 94 53" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.3" stroke-linecap="round" />
-
-          <!-- حمرة وجنتين خفيفة جداً -->
-          <ellipse cx="55.5" cy="74" rx="5" ry="2.7" fill="#E07A74" opacity="0.26" />
-          <ellipse cx="84.5" cy="74" rx="5" ry="2.7" fill="#E07A74" opacity="0.26" />
-
-          <!-- الحاجبان -->
-          <path d="M53.5 55.5 Q59 52.8 64.5 55" fill="none" stroke="#3D2422" stroke-width="1.9" stroke-linecap="round" />
-          <path d="M75.5 55 Q81 52.8 86.5 55.5" fill="none" stroke="#3D2422" stroke-width="1.9" stroke-linecap="round" />
-
-          <!-- العيون مع الرمش الطبيعي -->
-          <g class="av-blink">
-            <g class="av-eyes-pupils">
-              <ellipse cx="59" cy="64" rx="3.4" ry="3.7" fill="#2A1918" />
-              <ellipse cx="81" cy="64" rx="3.4" ry="3.7" fill="#2A1918" />
-              <circle cx="60.2" cy="62.7" r="1.15" fill="#FFFFFF" />
-              <circle cx="82.2" cy="62.7" r="1.15" fill="#FFFFFF" />
-            </g>
-            <!-- رمش علوي ناعم -->
-            <path d="M54.8 62.6 Q59 59.5 63.2 62.4" fill="none" stroke="#2A1918" stroke-width="1.4" stroke-linecap="round" />
-            <path d="M76.8 62.4 Q81 59.5 85.2 62.6" fill="none" stroke="#2A1918" stroke-width="1.4" stroke-linecap="round" />
-          </g>
-
-          <!-- أنف رقيق -->
-          <path d="M70 67.5 Q68.6 71.5 70.6 72.5" fill="none" stroke="#D19E82" stroke-width="1.4" stroke-linecap="round" />
-
-          <!-- الفم (يتبدّل حسب الحالة: هادئ / ترحيبي / تفكير) -->
-          <path class="av-mouth-calm" d="M63.5 79.5 Q70 84 76.5 79.5" fill="none" stroke="#8C423E" stroke-width="1.9" stroke-linecap="round" />
-          <path class="av-mouth-smile" d="M62 78.5 Q70 86.5 78 78.5" fill="none" stroke="#8C423E" stroke-width="2.2" stroke-linecap="round" />
-          <path class="av-mouth-think" d="M66.5 80.5 Q70 79.2 73.5 80.5" fill="none" stroke="#8C423E" stroke-width="1.9" stroke-linecap="round" />
-
-          <!-- نظّارة القارئة الأنيقة -->
-          <g class="av-glasses">
-            <rect x="49.5" y="57.5" width="18" height="13.5" rx="6" fill="rgba(255,255,255,0.22)" stroke="#5C2020" stroke-width="1.8" />
-            <rect x="72.5" y="57.5" width="18" height="13.5" rx="6" fill="rgba(255,255,255,0.22)" stroke="#5C2020" stroke-width="1.8" />
-            <path d="M67.5 63.5 Q70 61.5 72.5 63.5" fill="none" stroke="#5C2020" stroke-width="1.7" />
-            <line x1="47.2" y1="62.5" x2="49.5" y2="63" stroke="#5C2020" stroke-width="1.5" />
-            <line x1="90.5" y1="63" x2="92.8" y2="62.5" stroke="#5C2020" stroke-width="1.5" />
-            <!-- لمعان العدسات -->
-            <line class="av-lens-glint" x1="53" y1="60.5" x2="57" y2="64.5" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" />
-            <line class="av-lens-glint" x1="76" y1="60.5" x2="80" y2="64.5" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" />
-          </g>
-        </g>
-        </g>
-
-        <!-- وضعية القراءة: كتاب مفتوح بين يديها (تظهر أيضاً مع وضعية القهوة) -->
-        <g class="av-pose-book">
-          <g class="av-book">
-            <path d="M36 106 Q53 97 70 106 Q87 97 104 106 L104 131 Q87 122 70 131 Q53 122 36 131 Z" fill="url(#mai-book-${u})" stroke="#FFFFFF" stroke-width="1.6" />
-            <path d="M41 108 Q55 101 70 108 Q85 101 99 108 L99 126 Q85 119 70 126 Q55 119 41 126 Z" fill="#FFFDF8" />
-            <line x1="70" y1="108" x2="70" y2="126" stroke="rgba(165,29,36,0.35)" stroke-width="1.4" />
-            <path d="M46 112 Q56 108 65 111 M46 117 Q56 113 65 116 M46 122 Q56 118 65 121" fill="none" stroke="rgba(60,40,40,0.4)" stroke-width="1.5" stroke-linecap="round" />
-            <path d="M75 111 Q84 108 94 112 M75 116 Q84 113 94 117 M75 121 Q84 118 94 122" fill="none" stroke="rgba(60,40,40,0.4)" stroke-width="1.5" stroke-linecap="round" />
-            <!-- فاصل قراءة ذهبي -->
-            <path d="M68 127 L70 134 L72 127 Z" fill="#F59E0B" />
-            <!-- يداها تمسكان الكتاب من الجانبين -->
-            <ellipse cx="37" cy="121" rx="5.5" ry="7" fill="url(#mai-skin-${u})" stroke="#D8A78B" stroke-width="1" />
-            <ellipse cx="103" cy="121" rx="5.5" ry="7" fill="url(#mai-skin-${u})" stroke="#D8A78B" stroke-width="1" />
-          </g>
-        </g>
-
-        <!-- وضعية القهوة والقراءة: فنجان قهوة ببخار متصاعد بجانب الكتاب -->
-        <g class="av-pose-coffee">
-          <path class="av-steam av-steam-1" d="M106 100 C103 94, 109 91, 106 85" fill="none" stroke="rgba(165,29,36,0.45)" stroke-width="2" stroke-linecap="round" />
-          <path class="av-steam av-steam-2" d="M114 100 C111 94, 117 91, 114 85" fill="none" stroke="rgba(165,29,36,0.35)" stroke-width="2" stroke-linecap="round" />
-          <ellipse cx="110" cy="127" rx="14" ry="3.4" fill="#F3E3DE" stroke="rgba(165,29,36,0.25)" stroke-width="1" />
-          <path d="M99 106 L121 106 L118.5 122 Q110 126 101.5 122 Z" fill="#FFFFFF" stroke="rgba(165,29,36,0.35)" stroke-width="1.4" />
-          <path d="M99.8 111 L120.2 111 L119.4 117 L100.6 117 Z" fill="url(#mai-book-${u})" />
-          <ellipse cx="110" cy="106" rx="11" ry="2.8" fill="#6B3A2A" />
-          <path d="M121 109 Q129 111 126.5 117 Q124.5 121 119 120" fill="none" stroke="rgba(165,29,36,0.55)" stroke-width="2.2" stroke-linecap="round" />
-        </g>
-
-        <!-- يد التلويح الترحيبي عند الفتح أو التمرير -->
-        <g class="av-wave-hand">
-          <path d="M101 112 C99 104, 102 96, 106 95 C109 94, 111 97, 110 101 C112 97, 115 98, 114 103 C116 101, 118 103, 116 108 C114 114, 109 118, 104 117 Z" fill="url(#mai-skin-${u})" stroke="#D8A78B" stroke-width="1.1" />
-        </g>
-      </g>
-
-      ${dock ? `
-      <!-- الجلوس فوق الشريط السفلي: تنّورة تنسدل على حافته وساقان تتدليان وتتأرجحان أمامه -->
-      <g class="av-dock-legs" aria-hidden="true">
-        <path d="M36 122 Q70 110 104 122 L110 143 Q70 154 30 143 Z" fill="url(#mai-hijab-${u})" />
-        <g class="av-leg av-leg-left">
-          <path d="M50 140 L61 140 L60 163 Q55 166 51 163 Z" fill="#F6E9E1" stroke="rgba(165,29,36,0.18)" stroke-width="1" />
-          <ellipse cx="55" cy="166" rx="7.5" ry="4" fill="#8C141A" />
-        </g>
-        <g class="av-leg av-leg-right">
-          <path d="M79 140 L90 140 L89 163 Q84 166 80 163 Z" fill="#F6E9E1" stroke="rgba(165,29,36,0.18)" stroke-width="1" />
-          <ellipse cx="84" cy="166" rx="7.5" ry="4" fill="#8C141A" />
-        </g>
-      </g>` : ""}
-
-      <!-- مؤشر حالة التفكير (3 نقاط ناعمة أعلى اليسار) -->
-      <g class="av-think-dots">
-        <circle class="av-think-dot-1" cx="22" cy="34" r="3.2" fill="#C62828" />
-        <circle class="av-think-dot-2" cx="31" cy="24" r="4.2" fill="#C62828" />
-        <circle class="av-think-dot-3" cx="44" cy="18" r="5" fill="#FFFFFF" stroke="#C62828" stroke-width="1.6" />
-      </g>
-
-      <!-- مؤشر حالة الكتابة (بريق قلم لطيف) -->
-      <g class="av-type-sparks">
-        <path d="M115 22 L117.2 27.8 L123 30 L117.2 32.2 L115 38 L112.8 32.2 L107 30 L112.8 27.8 Z" fill="#C62828" />
-        <circle cx="104" cy="20" r="2.4" fill="#D97706" />
-      </g>
-    </svg>
-  `;
+export function getPersonaMeta(personaId) {
+  return PERSONAS[personaId === "rawi" ? "rawi" : "mai"];
 }
 
 /**
@@ -749,6 +909,229 @@ function buildRawiPhotoHtml() {
   `;
 }
 
+
+/** أفاتار «مي» الدائري (المحادثة/الإعدادات): صورتها الكاملة مقصوصة على الوجه في CSS */
+function buildMaiPhotoHtml() {
+  return `
+    <span class="sa-photo-ring" aria-hidden="true"></span>
+    <span class="sa-photo-clip">
+      <img class="sa-photo-img sa-mai-img" src="${MAI_IMAGE_DATA_URI}" alt="أفاتار المساعدة مي" draggable="false" />
+    </span>
+    <span class="sa-photo-think" aria-hidden="true"><span></span><span></span><span></span></span>
+  `;
+}
+
+/* ============================================================================
+ * الجسم الكامل الحي فوق الشريط السفلي (منزل المساعد):
+ * - «مي»: صورتها الشفافة الكاملة مضمّنة base64 + طبقات SVG (كتاب/قهوة/سماعة/تلويح)
+ * - «راوي»: جسم SVG أنيق بقميص أسود + رأسه صورته الحقيقية مقصوصة دائرياً
+ * الوضعيات تُقاد بسمة data-life على الإطار: walk | read | coffee | phones | wave
+ * (المحرك في mountAssistantHome أسفل الملف، والتنسيق في assistant-and-quote.css)
+ * ========================================================================== */
+function buildFullBodySvg(personaId, u) {
+  const isMai = personaId !== "rawi";
+  const sleeve = isMai ? "#E88B7D" : "url(#fb-shirt-" + u + ")";
+  const skin = isMai ? "#F2C4A7" : "#C98F66";
+
+  const bookOpen = `
+    <g class="av-book-open">
+      <path d="M38 118 Q54 109 70 118 Q86 109 102 118 L102 144 Q86 135 70 144 Q54 135 38 144 Z" fill="url(#fb-book-${u})" stroke="#FFFFFF" stroke-width="1.6" />
+      <path d="M43 120 Q56 113 70 120 Q84 113 97 120 L97 139 Q84 132 70 139 Q56 132 43 139 Z" fill="#FFFDF8" />
+      <line x1="70" y1="120" x2="70" y2="139" stroke="rgba(165,29,36,0.35)" stroke-width="1.4" />
+      <path d="M48 124 Q57 120 65 123 M48 129 Q57 125 65 128 M48 134 Q57 130 65 133" fill="none" stroke="rgba(60,40,40,0.4)" stroke-width="1.5" stroke-linecap="round" />
+      <path d="M75 123 Q83 120 92 124 M75 128 Q83 125 92 129 M75 133 Q83 130 92 134" fill="none" stroke="rgba(60,40,40,0.4)" stroke-width="1.5" stroke-linecap="round" />
+      <path class="av-page-turn" d="M70 120 Q78 115 88 119 L88 137 Q78 133 70 139 Z" fill="#FFF6EC" opacity="0.85" />
+      <path d="M68 141 L70 149 L72 141 Z" fill="#F59E0B" />
+    </g>`;
+
+  const cup = `
+    <g class="av-cup">
+      <path class="av-steam av-steam-1" d="M-4 -26 C-7 -32 -1 -35 -4 -41" fill="none" stroke="rgba(165,29,36,0.5)" stroke-width="2.2" stroke-linecap="round" />
+      <path class="av-steam av-steam-2" d="M4 -26 C1 -32 7 -35 4 -41" fill="none" stroke="rgba(165,29,36,0.38)" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M-11 -20 L11 -20 L9 -4 Q0 0 -9 -4 Z" fill="#FFFFFF" stroke="rgba(165,29,36,0.4)" stroke-width="1.4" />
+      <path d="M-10.4 -14 L10.4 -14 L9.7 -8 L-9.7 -8 Z" fill="url(#fb-book-${u})" />
+      <ellipse cx="0" cy="-20" rx="11" ry="2.8" fill="#6B3A2A" />
+      <path d="M11 -17 Q19 -15 16.5 -9 Q14.5 -5 9.5 -6" fill="none" stroke="rgba(165,29,36,0.6)" stroke-width="2.2" stroke-linecap="round" />
+    </g>`;
+
+  const headphones = `
+    <g class="av-headphones">
+      <path d="M43 46 C43 5 97 5 97 46" fill="none" stroke="#2B2323" stroke-width="6" stroke-linecap="round" />
+      <path d="M43 46 C43 5 97 5 97 46" fill="none" stroke="rgba(198,40,40,0.55)" stroke-width="2" stroke-linecap="round" />
+      <rect x="33" y="40" width="15" height="27" rx="7.5" fill="#2B2323" />
+      <rect x="92" y="40" width="15" height="27" rx="7.5" fill="#2B2323" />
+      <rect x="36.5" y="45" width="8" height="17" rx="4" fill="url(#fb-book-${u})" />
+      <rect x="95.5" y="45" width="8" height="17" rx="4" fill="url(#fb-book-${u})" />
+      <path d="M99 66 Q96 76 84 78" fill="none" stroke="#2B2323" stroke-width="2.6" stroke-linecap="round" />
+      <circle cx="83" cy="78" r="3" fill="#2B2323" />
+    </g>
+    <g class="av-notes" aria-hidden="true">
+      <g class="av-note av-note-1"><ellipse cx="112" cy="34" rx="4.4" ry="3.4" fill="#C62828" transform="rotate(-18 112 34)" /><path d="M116 33 L116 18 Q121 20 122 25" fill="none" stroke="#C62828" stroke-width="2.2" stroke-linecap="round" /></g>
+      <g class="av-note av-note-2"><ellipse cx="26" cy="26" rx="3.8" ry="3" fill="#D97706" transform="rotate(-18 26 26)" /><path d="M29.5 25 L29.5 12 Q34 14 35 18" fill="none" stroke="#D97706" stroke-width="2" stroke-linecap="round" /></g>
+    </g>`;
+
+  const waveSparkles = `
+    <g class="av-wave-sparkles" aria-hidden="true">
+      <path d="M108 26 L110 31.5 L115.5 33.5 L110 35.5 L108 41 L106 35.5 L100.5 33.5 L106 31.5 Z" fill="#C62828" />
+      <path d="M30 40 L31.5 44.5 L36 46 L31.5 47.5 L30 52 L28.5 47.5 L24 46 L28.5 44.5 Z" fill="#D97706" />
+      <circle cx="118" cy="52" r="2.6" fill="#D97706" />
+    </g>`;
+
+  const thinkDots = `
+    <g class="av-think-dots">
+      <circle class="av-think-dot-1" cx="20" cy="40" r="3.2" fill="#C62828" />
+      <circle class="av-think-dot-2" cx="28" cy="29" r="4.2" fill="#C62828" />
+      <circle class="av-think-dot-3" cx="40" cy="21" r="5" fill="#FFFFFF" stroke="#C62828" stroke-width="1.6" />
+    </g>`;
+
+  const defs = `
+    <defs>
+      <radialGradient id="fb-glow-${u}" cx="50%" cy="42%" r="58%">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.85" />
+        <stop offset="70%" stop-color="#FAF1EF" stop-opacity="0.38" />
+        <stop offset="100%" stop-color="#F2DDD9" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="fb-book-${u}" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#C62828" /><stop offset="100%" stop-color="#8E161C" />
+      </linearGradient>
+      <linearGradient id="fb-shirt-${u}" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#333338" /><stop offset="55%" stop-color="#1B1B1F" /><stop offset="100%" stop-color="#0E0E11" />
+      </linearGradient>
+      <linearGradient id="fb-trouser-${u}" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#3A3A42" /><stop offset="100%" stop-color="#232329" />
+      </linearGradient>
+      <clipPath id="fb-head-clip-${u}"><circle cx="70" cy="44" r="27" /></clipPath>
+    </defs>
+    <ellipse class="av-fb-glow" cx="70" cy="92" rx="62" ry="86" fill="url(#fb-glow-${u})" />
+    <ellipse class="av-fb-shadow" cx="70" cy="209" rx="34" ry="5.5" fill="rgba(45,16,16,0.20)" />`;
+
+  if (isMai) {
+    /* مي: صورتها الكاملة الشفافة + طبقات الوضعيات فوقها */
+    return `
+    <svg class="sa-avatar-svg sa-fb-svg" viewBox="0 0 140 216" role="img" aria-label="المساعدة مي">
+      ${defs}
+      <g class="av-fb-figure av-mai-figure">
+        <image class="av-mai-body" href="${MAI_IMAGE_DATA_URI}" x="39" y="4" width="62" height="205" preserveAspectRatio="xMidYMid meet" />
+        <g class="av-pose av-pose-book"><g transform="translate(7 -13) scale(0.9)">${bookOpen}</g></g>
+        <g class="av-pose av-pose-coffee"><g class="av-mai-cup" transform="translate(103 78)">${cup}</g></g>
+        <g class="av-pose av-pose-phones">${headphones}</g>
+        <g class="av-pose av-pose-wave">${waveSparkles}</g>
+      </g>
+      ${thinkDots}
+    </svg>`;
+  }
+
+  /* راوي: جسم SVG بقميص أسود + رأس الصورة الحقيقية */
+  const armStroke = (d) => `<path d="${d}" fill="none" stroke="${sleeve}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" />`;
+  const hand = (cx, cy) => `<ellipse cx="${cx}" cy="${cy}" rx="6" ry="7" fill="${skin}" stroke="rgba(90,50,30,0.35)" stroke-width="0.8" />`;
+
+  return `
+    <svg class="sa-avatar-svg sa-fb-svg" viewBox="0 0 140 216" role="img" aria-label="المساعد راوي">
+      ${defs}
+
+      <!-- ساقا المشي (خطوات متعاكسة) -->
+      <g class="av-legs-walk" aria-hidden="true">
+        <g class="av-walk-leg av-walk-leg-left">
+          <path d="M52 146 L64 146 L63 198 Q58 201 53 198 Z" fill="url(#fb-trouser-${u})" />
+          <path d="M50 198 Q58 194 66 198 L68 205 Q58 208 49 205 Z" fill="#141416" />
+        </g>
+        <g class="av-walk-leg av-walk-leg-right">
+          <path d="M76 146 L88 146 L87 198 Q82 201 77 198 Z" fill="url(#fb-trouser-${u})" />
+          <path d="M74 198 Q82 194 90 198 L92 205 Q82 208 73 205 Z" fill="#141416" />
+        </g>
+      </g>
+
+      <g class="av-fb-figure av-rawi-figure">
+        <g class="av-breathe">
+          <!-- الجذع: قميص أسود أنيق -->
+          <path d="M43 84 C41 110 43 132 45 150 L95 150 C97 132 99 110 97 84 C89 75 51 75 43 84 Z" fill="url(#fb-shirt-${u})" />
+          <path d="M57 76 L70 92 L83 76 L76 72 L70 80 L64 72 Z" fill="#0B0B0D" />
+          <path d="M57 76 L70 92 L64 72 Z M83 76 L70 92 L76 72 Z" fill="#26262C" />
+          <line x1="70" y1="92" x2="70" y2="148" stroke="rgba(255,255,255,0.20)" stroke-width="1.6" />
+          <circle cx="70" cy="102" r="1.9" fill="#4A4A52" /><circle cx="70" cy="118" r="1.9" fill="#4A4A52" /><circle cx="70" cy="134" r="1.9" fill="#4A4A52" />
+          <rect x="80" y="104" width="13" height="15" rx="2" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.3" />
+          <rect x="44" y="146" width="52" height="8" rx="3" fill="#17171B" />
+          <rect x="64" y="147.5" width="12" height="5" rx="1.6" fill="none" stroke="#C9A227" stroke-width="1.4" />
+        </g>
+
+        <!-- ساقا الجلوس: فخذان على الحافة وساقان متدليتان تتأرجحان -->
+        <g class="av-legs-sit" aria-hidden="true">
+          <path d="M45 148 L69 148 L67 166 C58 171 47 168 44 161 Z" fill="url(#fb-trouser-${u})" />
+          <path d="M71 148 L95 148 L96 161 C93 168 82 171 73 166 Z" fill="url(#fb-trouser-${u})" />
+          <g class="av-leg av-leg-left">
+            <path d="M50 164 L62 164 L61 196 Q56 199 51 196 Z" fill="url(#fb-trouser-${u})" />
+            <path d="M48 196 Q56 192 64 196 L66 203 Q56 206 47 203 Z" fill="#141416" />
+          </g>
+          <g class="av-leg av-leg-right">
+            <path d="M78 164 L90 164 L89 196 Q84 199 79 196 Z" fill="url(#fb-trouser-${u})" />
+            <path d="M76 196 Q84 192 92 196 L94 203 Q84 206 75 203 Z" fill="#141416" />
+          </g>
+        </g>
+
+        <!-- ذراعا المشي تتأرجحان عكس الساقين -->
+        <g class="av-pose av-pose-walk" aria-hidden="true">
+          <g class="av-walk-arm av-walk-arm-left">${armStroke("M46 88 L38 114 L40 132")}${hand(40, 136)}</g>
+          <g class="av-walk-arm av-walk-arm-right">${armStroke("M94 88 L102 114 L100 132")}${hand(100, 136)}</g>
+        </g>
+
+        <!-- القراءة: كتاب مفتوح بكلتا اليدين -->
+        <g class="av-pose av-pose-book">
+          ${armStroke("M46 88 L35 114 L43 128")}
+          ${armStroke("M94 88 L105 114 L97 128")}
+          ${bookOpen}
+          ${hand(41, 130)}${hand(99, 130)}
+        </g>
+
+        <!-- القهوة والقراءة: كتاب على الركبتين وفنجان يُرفع للفم -->
+        <g class="av-pose av-pose-coffee">
+          ${armStroke("M46 88 L36 118 L50 138")}
+          <g transform="rotate(-4 70 144)">
+            <rect x="47" y="136" width="46" height="15" rx="3" fill="url(#fb-book-${u})" stroke="#FFFFFF" stroke-width="1.4" />
+            <rect x="51" y="139.5" width="38" height="8" rx="2" fill="#FFFDF8" />
+          </g>
+          ${hand(50, 140)}
+          <g class="av-sip-arm">
+            ${armStroke("M94 88 L110 110 L104 98")}
+            ${hand(104, 96)}
+            <g transform="translate(104 94)">${cup}</g>
+          </g>
+        </g>
+
+        <!-- السماعة: يد على السماعة ويد متكئة على حافة الشريط -->
+        <g class="av-pose av-pose-phones">
+          ${armStroke("M46 88 L35 120 L37 146")}
+          <ellipse cx="37" cy="150" rx="8" ry="4.6" fill="${skin}" />
+          ${armStroke("M94 88 L111 106 L102 60")}
+          ${hand(101, 56)}
+        </g>
+
+        <!-- التلويح: يد مرفوعة تلوّح ويد متكئة -->
+        <g class="av-pose av-pose-wave">
+          ${armStroke("M46 88 L35 120 L37 146")}
+          <ellipse cx="37" cy="150" rx="8" ry="4.6" fill="${skin}" />
+          <g class="av-wave-arm">
+            ${armStroke("M94 88 L109 70 L113 50")}
+            <path d="M106 52 C104 44 107 37 111 36 C114 35 116 38 115 42 C117 38 120 39 119 44 C121 42 123 44 121 49 C119 55 114 58 110 57 Z" fill="${skin}" stroke="rgba(90,50,30,0.35)" stroke-width="0.9" />
+          </g>
+          ${waveSparkles}
+        </g>
+
+        <!-- الرأس: صورة راوي الحقيقية مقصوصة دائرياً على الجسم -->
+        <g class="av-fb-head">
+          <rect x="61" y="62" width="18" height="20" rx="7" fill="${skin}" />
+          <circle class="av-halo" cx="70" cy="44" r="30.5" fill="none" stroke="var(--brand-500, #C62828)" stroke-width="1.8" stroke-dasharray="5 5" />
+          <g clip-path="url(#fb-head-clip-${u})">
+            <image href="${RAWI_PHOTO_DATA_URI}" x="5" y="10" width="130" height="129" preserveAspectRatio="none" />
+            <rect x="43" y="67" width="54" height="7" fill="#101013" />
+          </g>
+          <circle cx="70" cy="44" r="27" fill="none" stroke="#FFFFFF" stroke-width="2.6" />
+          <g class="av-pose av-pose-phones-head">${headphones}<ellipse cx="101" cy="56" rx="6" ry="7" fill="${skin}" /></g>
+        </g>
+      </g>
+      ${thinkDots}
+    </svg>`;
+}
+
 /**
  * بناء حاوية الأفاتار بالحجم والحالة المحددين مع معرّف فريد للـ gradients
  */
@@ -757,10 +1140,12 @@ export function buildAvatarHtml(personaId = "mai", { size = "md", state = "idle"
   const safeState = ["idle", "welcome", "thinking", "typing"].includes(state) ? state : "idle";
   const isDock = variant === "dock";
   const u = ++svgUidSeed;
-  const inner = safePersona === "rawi" ? buildRawiPhotoHtml() : buildMaiSvg(u, { dock: isDock });
+  const inner = isDock
+    ? buildFullBodySvg(safePersona, u)
+    : (safePersona === "rawi" ? buildRawiPhotoHtml() : buildMaiPhotoHtml());
 
   return `
-    <span class="sa-avatar-frame size-${escapeHtml(size)}${safePersona === "rawi" ? " sa-avatar-photo" : ""}${isDock ? " sa-avatar-perch" : ""}" data-sa-avatar data-persona="${safePersona}" data-state="${safeState}">
+    <span class="sa-avatar-frame size-${escapeHtml(size)}${isDock ? " sa-avatar-fullbody sa-avatar-perch" : " sa-avatar-photo"}${safePersona === "mai" && !isDock ? " sa-avatar-mai-photo" : ""}" data-sa-avatar data-persona="${safePersona}" data-state="${safeState}"${isDock ? ' data-life="read"' : ""}>
       ${inner}
     </span>
   `;
@@ -795,4 +1180,232 @@ export function buildPersonaSwitchHtml(activePersona = "mai") {
       </button>
     </div>
   `;
+}
+
+/* ============================================================================
+ * منزل المساعد الحي فوق الشريط السفلي العائم (overlay ثابت لا يدفع المحتوى):
+ * دورة حياة متسلسلة: مشي ذهاباً وإياباً فوق الشريط كجسر ← جلوس متكئ يقرأ
+ * ← قهوة يشربها ويقرأ ← سماعة رأس، ثم تعود الدورة. يرافق المستخدم عند
+ * التنقل الداخلي (يمشي/يلوّح + فقاعة كلام صغيرة تؤكد الوجهة) ويبقى ظاهراً.
+ * الإلغاء/الهدوء/الإخفاء من إعدادات الحساب فقط (getAssistantPrefs)،
+ * وprefers-reduced-motion أو الهدوء = جالس ساكن يقرأ بلا مشي.
+ * ========================================================================== */
+const HOME_PHASES = ["walk", "read", "coffee", "phones"];
+const HOME_PHASE_MS = { read: 7000, coffee: 7500, phones: 7000 };
+const HOME_SEAT_Y = { mai: 124 / 216, rawi: 148 / 216 };   // خط الجلوس (الورك) داخل الإطار
+const HOME_FEET_Y = { mai: 209 / 216, rawi: 206 / 216 };   // خط القدمين عند المشي
+
+export function mountAssistantHome({ onOpen } = {}) {
+  if (typeof document === "undefined") return null;
+  document.getElementById("sa-assistant-home")?.remove();
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "sa-assistant-home";
+  btn.className = "sa-home-btn";
+  btn.innerHTML = `
+    <span class="sa-home-bubble" role="status" aria-live="polite"></span>
+    <span class="sa-home-figure"></span>
+    <span class="sa-home-dot" aria-hidden="true"></span>`;
+  document.body.appendChild(btn);
+  const bubbleEl = btn.querySelector(".sa-home-bubble");
+  const figureEl = btn.querySelector(".sa-home-figure");
+
+  const reduceMq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let persona = getSavedPersona();
+  let prefs = getAssistantPrefs();
+  let frameEl = null;
+  let raf = 0;
+  let destroyed = false;
+  let phase = "read";
+  let phaseStartedAt = performance.now();
+  let walkPath = [];
+  let escort = null;            // { targetX, waveUntil, label }
+  let x = null;                 // مركز الشخصية أفقياً (px من يسار الشاشة)
+  let y = null;                 // أعلى الإطار (px)
+  let facing = 1;
+  let bubbleTimer = 0;
+  let lastDockSig = "";
+
+  const lively = () => prefs.visible && prefs.home && prefs.motion === "lively" && !reduceMq?.matches;
+  const shown = () => prefs.visible && prefs.home;
+
+  function paintFigure() {
+    figureEl.innerHTML = buildAvatarHtml(persona, { size: "sm", variant: "dock" });
+    frameEl = figureEl.querySelector("[data-sa-avatar]");
+    frameEl?.setAttribute("data-life", phase);
+    btn.setAttribute("aria-label", `المساعدة مع ${getPersonaMeta(persona).name} — اضغط لفتح المحادثة`);
+    btn.title = `المساعدة مع ${getPersonaMeta(persona).name}`;
+  }
+
+  function dockGeometry() {
+    const dock = document.getElementById("store-dock");
+    if (!dock) return null;
+    const rect = dock.getBoundingClientRect();
+    if (rect.width < 80 || rect.height < 24 || rect.bottom < 0 || rect.top > window.innerHeight) return null;
+    const cs = getComputedStyle(dock);
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return null;
+    const slot = dock.querySelector(".dock-assistant-btn");
+    const slotRect = slot?.getBoundingClientRect();
+    const seatX = slotRect && slotRect.width ? slotRect.left + slotRect.width / 2 : rect.left + rect.width / 2;
+    return {
+      top: rect.top,
+      seatX,
+      minX: rect.left + 38,
+      maxX: rect.right - 38
+    };
+  }
+
+  function place(geo, walking, bob = 0) {
+    const h = btn.offsetHeight || 112;
+    const w = btn.offsetWidth || 73;
+    const targetY = walking
+      ? geo.top - HOME_FEET_Y[persona] * h + 2
+      : geo.top - HOME_SEAT_Y[persona] * h + 7;
+    if (y === null || !lively()) y = targetY;
+    else y += (targetY - y) * 0.12;               // انتقال ناعم وقوفاً/جلوساً بلا قفز
+    if (x === null) x = geo.seatX;
+    x = Math.max(geo.minX - 6, Math.min(geo.maxX + 6, x));
+    btn.style.transform = `translate3d(${Math.round(x - w / 2)}px, ${Math.round(y - bob)}px, 0)`;
+    btn.classList.toggle("is-facing-left", facing < 0);
+    // إبقاء فقاعة الكلام داخل الشاشة مهما كان موضع الشخصية
+    const bubbleHalf = Math.min(96, (bubbleEl.offsetWidth || 0) / 2);
+    const shift = Math.max(8 + bubbleHalf - x, Math.min(0, window.innerWidth - 8 - bubbleHalf - x));
+    bubbleEl.style.transform = `translateX(calc(-50% + ${Math.round(shift)}px))`;
+  }
+
+  function setPhase(next, now) {
+    phase = next;
+    phaseStartedAt = now;
+    frameEl?.setAttribute("data-life", next);
+    if (next === "walk") {
+      const geo = dockGeometry();
+      if (geo) {
+        const far = Math.abs(geo.maxX - (x ?? geo.seatX)) > Math.abs((x ?? geo.seatX) - geo.minX) ? geo.maxX : geo.minX;
+        walkPath = [far, far === geo.maxX ? geo.minX : geo.maxX, geo.seatX];
+      }
+    }
+  }
+
+  function moveToward(targetX, dtMs, speed = 82) {
+    const dx = targetX - x;
+    const step = (speed * dtMs) / 1000;
+    if (Math.abs(dx) <= Math.max(step, 1.5)) { x = targetX; return true; }
+    facing = dx > 0 ? 1 : -1;
+    x += Math.sign(dx) * step;
+    return false;
+  }
+
+  function tick(now) {
+    if (destroyed) return;
+    raf = requestAnimationFrame(tick);
+    if (!shown() || document.hidden) { btn.classList.add("is-hidden"); return; }
+    const geo = dockGeometry();
+    if (!geo) { btn.classList.add("is-hidden"); return; }
+    btn.classList.remove("is-hidden");
+    if (x === null) x = geo.seatX;
+
+    const chatOpen = Boolean(document.getElementById("sa-widget-panel"));
+    if (!lively() || chatOpen) {
+      // هدوء/تقليل حركة/المحادثة مفتوحة: جالس ساكن يقرأ عند مقعده فوق الشريط
+      if (phase !== "read") setPhase("read", now);
+      escort = null;
+      x += (geo.seatX - x) * 0.14;
+      if (Math.abs(geo.seatX - x) < 0.6) x = geo.seatX;
+      place(geo, false);
+      return;
+    }
+
+    const dt = Math.min(64, now - (tick.last || now));
+    tick.last = now;
+    let walking = false;
+    let bob = 0;
+
+    if (escort) {
+      if (now < escort.waveUntil) {
+        if (phase !== "wave") { phase = "wave"; frameEl?.setAttribute("data-life", "wave"); }
+      } else if (moveToward(escort.targetX, dt, 105)) {
+        escort = null;
+        setPhase("walk", now);            // يكمل دورته عائداً فوق الشريط
+      } else {
+        walking = true;
+        if (phase !== "walk") { phase = "walk"; frameEl?.setAttribute("data-life", "walk"); }
+      }
+    } else if (phase === "walk") {
+      walking = true;
+      if (!walkPath.length) setPhase("read", now);
+      else if (moveToward(walkPath[0], dt)) walkPath.shift();
+      if (phase === "walk" && !walkPath.length) setPhase("read", now);
+    } else if (now - phaseStartedAt > (HOME_PHASE_MS[phase] || 7000)) {
+      const idx = HOME_PHASES.indexOf(phase);
+      setPhase(HOME_PHASES[(idx + 1) % HOME_PHASES.length], now);
+      walking = phase === "walk";
+    }
+    if (walking) bob = Math.abs(Math.sin(now / 150)) * 2.4;   // خطوات ناعمة بلا رجفة
+    place(geo, walking || phase === "walk", bob);
+  }
+
+  function showBubble(text, ms = 3400) {
+    if (!shown() || !text) return;
+    bubbleEl.textContent = text;
+    btn.classList.add("has-bubble");
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => btn.classList.remove("has-bubble"), ms);
+    const geo = dockGeometry();
+    if (geo) place(geo, phase === "walk");
+  }
+
+  btn.addEventListener("click", () => onOpen?.());
+  const onResize = () => { lastDockSig = ""; const geo = dockGeometry(); if (geo && shown()) place(geo, phase === "walk"); };
+  window.addEventListener("resize", onResize);
+  reduceMq?.addEventListener?.("change", () => { phaseStartedAt = performance.now(); });
+
+  btn.classList.toggle("is-calm", prefs.motion === "calm" || Boolean(reduceMq?.matches));
+  paintFigure();
+  raf = requestAnimationFrame(tick);
+
+  return {
+    sync() { onResize(); },
+    setPersona(next) {
+      const safe = next === "rawi" ? "rawi" : "mai";
+      if (safe === persona) return;
+      persona = safe;
+      y = null;
+      paintFigure();
+    },
+    setPrefs(next) {
+      prefs = { ...prefs, ...next };
+      btn.classList.toggle("is-calm", prefs.motion === "calm" || Boolean(reduceMq?.matches));
+      if (!shown()) btn.classList.add("is-hidden");
+      else btn.classList.remove("is-hidden");
+      if (!lively()) { phase = "read"; frameEl?.setAttribute("data-life", "read"); }
+      phaseStartedAt = performance.now();
+      onResize();
+    },
+    showBubble,
+    /* مرافقة تنقل داخلي: يلوّح/يمشي نحو الوجهة مع فقاعة تؤكدها، ويبقى حاضراً بعد الوصول */
+    accompany({ label = "", targetX = null, arrived = false } = {}) {
+      if (!shown()) return;
+      const geo = dockGeometry();
+      const name = getPersonaMeta(persona).name;
+      if (arrived) {
+        showBubble(label ? `وصلنا إلى ${label}، وأنا معك هنا` : `وصلنا، وأنا معك هنا`, 3600);
+        if (lively() && geo) escort = { targetX: geo.seatX, waveUntil: performance.now() + 1900 };
+        return;
+      }
+      showBubble(label ? `تمام، نروح إلى ${label}` : `تمام، أنا معك`, 3000);
+      if (lively() && geo) {
+        const dest = targetX === null ? geo.seatX : Math.max(geo.minX, Math.min(geo.maxX, targetX));
+        escort = { targetX: dest, waveUntil: 0 };
+      }
+      void name;
+    },
+    destroy() {
+      destroyed = true;
+      cancelAnimationFrame(raf);
+      clearTimeout(bubbleTimer);
+      window.removeEventListener("resize", onResize);
+      btn.remove();
+    }
+  };
 }

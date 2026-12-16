@@ -382,141 +382,129 @@
 }
 
 /* ============================================================================
- * وضعيات «مي» المتبدلة تلقائياً (دورة 13.5 ثانية):
- * قراءة كتاب مفتوح ← قهوة وقراءة ← ترحيب وتلويح ← قراءة...
- * الوضعية الساكنة الافتراضية (وبلا حركة) هي القراءة.
+ * الجسم الكامل الحي (منزل المساعد): وضعيات تُقاد بـ data-life على الإطار
+ * walk مشي بخطوات | read جلوس متكئ يقرأ | coffee قهوة وقراءة |
+ * phones سماعة رأس | wave تلويح. تبديل ناعم بالشفافية فقط — بلا اهتزاز
+ * وبلا أي قفزة تخطيط (الأبعاد ثابتة والشخصية overlay فوق الشريط).
  * ========================================================================== */
-.sa-avatar-svg .av-pose-book {
+.sa-avatar-fullbody {
+  width: 73px;
+  height: 112px;
+  border-radius: 0;
+}
+.sa-fb-svg { overflow: visible; }
+.sa-fb-svg .av-pose,
+.sa-fb-svg .av-legs-sit,
+.sa-fb-svg .av-legs-walk {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+/* الافتراضي والساكن: جالس يقرأ */
+.sa-avatar-fullbody[data-life="read"] .av-pose-book,
+.sa-avatar-fullbody[data-persona="mai"][data-life="coffee"] .av-pose-book,
+.sa-avatar-fullbody[data-life="coffee"] .av-pose-coffee,
+.sa-avatar-fullbody[data-life="phones"] .av-pose-phones,
+.sa-avatar-fullbody[data-life="phones"] .av-pose-phones-head,
+.sa-avatar-fullbody[data-life="wave"] .av-pose-wave,
+.sa-avatar-fullbody[data-life="walk"] .av-pose-walk,
+.sa-avatar-fullbody:not([data-life="walk"]) .av-legs-sit,
+.sa-avatar-fullbody[data-life="walk"] .av-legs-walk {
   opacity: 1;
-  transform-origin: 70px 118px;
-  animation: avPoseBook 13.5s ease-in-out infinite;
 }
-.sa-avatar-svg .av-pose-coffee {
-  opacity: 0;
-  transform-origin: 110px 116px;
-  animation: avPoseCoffee 13.5s ease-in-out infinite;
+/* مي: ميلان اتكاء عند الجلوس، وميلان خطوات عند المشي */
+.sa-fb-svg .av-mai-figure { transform-origin: 70px 124px; transition: transform 0.5s ease; }
+.sa-avatar-fullbody:not([data-life="walk"]) .av-mai-figure { transform: rotate(-2.4deg); }
+.sa-avatar-fullbody[data-life="read"] .av-mai-figure { transform: rotate(-1.2deg) translateY(1px); }
+.sa-avatar-fullbody[data-life="walk"] .av-mai-figure { animation: avMaiStep 0.72s ease-in-out infinite alternate; }
+@keyframes avMaiStep {
+  0%   { transform: rotate(-2.8deg) translateY(0); }
+  100% { transform: rotate(2.8deg) translateY(-1.6px); }
 }
-.sa-avatar-svg .av-wave-hand {
-  animation: avPoseWave 13.5s ease-in-out infinite;
+/* راوي: تنفس واتكاء خفيف، رأس يميل للكتاب */
+.sa-fb-svg .av-rawi-figure { transform-origin: 70px 148px; transition: transform 0.5s ease; }
+.sa-avatar-fullbody[data-life="read"] .av-rawi-figure { transform: rotate(1.4deg); }
+.sa-avatar-fullbody[data-life="coffee"] .av-rawi-figure,
+.sa-avatar-fullbody[data-life="phones"] .av-rawi-figure,
+.sa-avatar-fullbody[data-life="wave"] .av-rawi-figure { transform: rotate(-1.8deg); }
+.sa-fb-svg .av-breathe { transform-origin: 70px 148px; }
+.sa-fb-svg .av-fb-head { transform-origin: 70px 70px; transition: transform 0.5s ease; }
+.sa-avatar-fullbody[data-life="read"] .av-fb-head { transform: rotate(2deg) translateY(2px); }
+.sa-avatar-fullbody[data-life="phones"] .av-fb-head { animation: avPhonesBob 1.15s ease-in-out infinite alternate; }
+.sa-avatar-fullbody[data-life="phones"] .av-mai-figure { animation: avPhonesBob 1.15s ease-in-out infinite alternate; }
+@keyframes avPhonesBob {
+  0%   { transform: rotate(-1.6deg) translateY(0); }
+  100% { transform: rotate(1.6deg) translateY(-1.4px); }
 }
-.sa-avatar-svg .av-pose-head {
-  transform-origin: 70px 84px;
-  animation: avPoseHead 13.5s ease-in-out infinite;
+.sa-fb-svg .av-halo { transform-origin: 70px 44px; }
+/* ساقا راوي المتدليتان تتأرجحان بهدوء عند الجلوس */
+.sa-fb-svg .av-leg { animation: avLegSwing 2.7s ease-in-out infinite alternate; }
+.sa-fb-svg .av-leg-left  { transform-origin: 56px 166px; }
+.sa-fb-svg .av-leg-right { transform-origin: 84px 166px; animation-delay: -1.35s; }
+@keyframes avLegSwing {
+  0%   { transform: rotate(-4.5deg); }
+  100% { transform: rotate(4.5deg); }
 }
-.sa-avatar-svg .av-eyes-pupils {
-  animation: avPoseEyes 13.5s ease-in-out infinite;
+/* خطوات راوي: ساقان وذراعان متعاكسة بسلاسة */
+.sa-fb-svg .av-walk-leg { animation: avWalkSwing 0.72s ease-in-out infinite alternate; }
+.sa-fb-svg .av-walk-leg-left  { transform-origin: 58px 148px; }
+.sa-fb-svg .av-walk-leg-right { transform-origin: 82px 148px; animation-delay: -0.72s; }
+.sa-fb-svg .av-walk-arm { animation: avWalkArmSwing 0.72s ease-in-out infinite alternate; }
+.sa-fb-svg .av-walk-arm-left  { transform-origin: 46px 88px; animation-delay: -0.72s; }
+.sa-fb-svg .av-walk-arm-right { transform-origin: 94px 88px; }
+@keyframes avWalkSwing {
+  0%   { transform: rotate(-15deg); }
+  100% { transform: rotate(15deg); }
 }
-.sa-avatar-svg .av-mouth-calm  { animation: avPoseCalm 13.5s ease-in-out infinite; }
-.sa-avatar-svg .av-mouth-smile { animation: avPoseSmile 13.5s ease-in-out infinite; }
-.sa-avatar-svg .av-steam {
-  opacity: 0;
-  animation: avSteamRise 2.3s ease-in-out infinite;
+@keyframes avWalkArmSwing {
+  0%   { transform: rotate(11deg); }
+  100% { transform: rotate(-11deg); }
 }
-.sa-avatar-svg .av-steam-2 { animation-delay: 0.7s; }
-
-/* الكتاب: ظاهر في القراءة والقهوة، يختفي في الترحيب */
-@keyframes avPoseBook {
-  0%, 60%   { opacity: 1; transform: translateY(0); }
-  68%, 90%  { opacity: 0; transform: translateY(7px); }
-  98%, 100% { opacity: 1; transform: translateY(0); }
+/* قلب الصفحة وبخار القهوة ورفع الفنجان للفم */
+.sa-fb-svg .av-page-turn { transform-origin: 70px 130px; animation: avPageTurn 4.4s ease-in-out infinite; }
+@keyframes avPageTurn {
+  0%, 62%, 100% { opacity: 0; transform: scaleX(0.25); }
+  76%, 88%      { opacity: 0.9; transform: scaleX(1); }
 }
-/* القهوة: تظهر في الثلث الثاني فقط */
-@keyframes avPoseCoffee {
-  0%, 26%   { opacity: 0; transform: translateY(7px) rotate(4deg); }
-  34%, 60%  { opacity: 1; transform: translateY(0) rotate(0deg); }
-  68%, 100% { opacity: 0; transform: translateY(7px) rotate(4deg); }
-}
-/* التلويح: الثلث الأخير، مع تذبذب اليد */
-@keyframes avPoseWave {
-  0%, 60%   { opacity: 0; transform: translate(0, 8px) rotate(12deg); }
-  68%       { opacity: 1; transform: translate(0, 0) rotate(-13deg); }
-  74%       { opacity: 1; transform: translate(0, -1px) rotate(11deg); }
-  80%       { opacity: 1; transform: translate(0, 0) rotate(-11deg); }
-  86%       { opacity: 1; transform: translate(0, -1px) rotate(9deg); }
-  90%       { opacity: 1; transform: translate(0, 0) rotate(0deg); }
-  97%, 100% { opacity: 0; transform: translate(0, 8px) rotate(12deg); }
-}
-/* الرأس: ينحني للكتاب، يعتدل مع القهوة، يرتفع مرحّباً */
-@keyframes avPoseHead {
-  0%, 26%   { transform: rotate(1.5deg) translateY(2.2px); }
-  34%, 60%  { transform: rotate(-1deg) translateY(1px); }
-  68%, 90%  { transform: rotate(-2deg) translateY(-1.2px); }
-  98%, 100% { transform: rotate(1.5deg) translateY(2.2px); }
-}
-/* العيون: على صفحات الكتاب، ثم على الزائر عند الترحيب */
-@keyframes avPoseEyes {
-  0%, 60%   { transform: translateY(1.7px); }
-  68%, 90%  { transform: translateY(0); }
-  98%, 100% { transform: translateY(1.7px); }
-}
-@keyframes avPoseCalm {
-  0%, 60%   { opacity: 1; }
-  68%, 90%  { opacity: 0; }
-  98%, 100% { opacity: 1; }
-}
-@keyframes avPoseSmile {
-  0%, 60%   { opacity: 0; }
-  68%, 90%  { opacity: 1; }
-  98%, 100% { opacity: 0; }
-}
+.sa-fb-svg .av-steam { opacity: 0; animation: avSteamRise 2.3s ease-in-out infinite; }
+.sa-fb-svg .av-steam-2 { animation-delay: 0.7s; }
 @keyframes avSteamRise {
   0%   { opacity: 0; transform: translateY(3px); }
   35%  { opacity: 0.85; }
   100% { opacity: 0; transform: translateY(-4px); }
 }
+.sa-fb-svg .av-sip-arm { transform-origin: 94px 88px; animation: avSip 4.6s ease-in-out infinite; }
+@keyframes avSip {
+  0%, 52%, 100% { transform: translate(0, 0) rotate(0deg); }
+  68%, 84%      { transform: translate(-13px, -21px) rotate(-16deg); }
+}
+.sa-fb-svg .av-mai-cup { animation: avMaiSip 4.6s ease-in-out infinite; }
+@keyframes avMaiSip {
+  0%, 52%, 100% { transform: translate(103px, 78px) rotate(0deg); }
+  68%, 84%      { transform: translate(84px, 62px) rotate(-14deg); }
+}
+/* يد راوي تلوّح، ونغمات السماعة تطفو بنعومة */
+.sa-fb-svg .av-wave-arm { transform-origin: 94px 88px; animation: avWaveArm 0.9s ease-in-out infinite alternate; }
+@keyframes avWaveArm {
+  0%   { transform: rotate(-9deg); }
+  100% { transform: rotate(10deg); }
+}
+.sa-fb-svg .av-note { animation: avNoteFloat 2.4s ease-in-out infinite; }
+.sa-fb-svg .av-note-2 { animation-delay: 1.1s; }
+@keyframes avNoteFloat {
+  0%, 100% { opacity: 0.35; transform: translateY(2px); }
+  50%      { opacity: 1; transform: translateY(-3px); }
+}
+.sa-fb-svg .av-fb-shadow { opacity: 0.38; transition: opacity 0.45s ease; }
+.sa-avatar-fullbody[data-life="walk"] .av-fb-shadow { opacity: 0.55; }
 
-/* حالات المحادثة تتغلب على دورة الوضعيات */
-.sa-avatar-frame[data-state="welcome"] .av-pose-book,
-.sa-avatar-frame[data-state="welcome"] .av-pose-coffee,
-.dock-assistant-btn:hover .av-pose-book,
-.dock-assistant-btn:hover .av-pose-coffee,
-.sa-launcher-btn:hover .av-pose-book,
-.sa-launcher-btn:hover .av-pose-coffee {
-  animation: none;
-  opacity: 0;
-}
-.sa-avatar-frame[data-state="welcome"] .av-pose-head,
-.sa-avatar-frame[data-state="welcome"] .av-eyes-pupils,
-.sa-avatar-frame[data-state="welcome"] .av-mouth-calm,
-.sa-avatar-frame[data-state="welcome"] .av-mouth-smile,
-.dock-assistant-btn:hover .av-mouth-calm,
-.dock-assistant-btn:hover .av-mouth-smile,
-.sa-launcher-btn:hover .av-mouth-calm,
-.sa-launcher-btn:hover .av-mouth-smile,
-.sa-launcher-btn:hover .av-wave-hand {
-  animation: none;
-}
-.sa-avatar-frame[data-state="thinking"] .av-pose-book,
-.sa-avatar-frame[data-state="typing"] .av-pose-book {
-  animation: none;
-  opacity: 1;
-}
-.sa-avatar-frame[data-state="thinking"] .av-pose-coffee,
-.sa-avatar-frame[data-state="typing"] .av-pose-coffee,
-.sa-avatar-frame[data-state="thinking"] .av-wave-hand,
-.sa-avatar-frame[data-state="typing"] .av-wave-hand,
-.sa-avatar-frame[data-state="thinking"] .av-mouth-calm,
-.sa-avatar-frame[data-state="thinking"] .av-mouth-smile,
-.sa-avatar-frame[data-state="typing"] .av-mouth-calm,
-.sa-avatar-frame[data-state="typing"] .av-mouth-smile,
-.sa-avatar-frame[data-state="thinking"] .av-pose-head,
-.sa-avatar-frame[data-state="typing"] .av-pose-head,
-.sa-avatar-frame[data-state="thinking"] .av-eyes-pupils,
-.sa-avatar-frame[data-state="typing"] .av-eyes-pupils {
-  animation: none;
-}
+/* تمرير المؤشر فوق الشخصية: تلويح ترحيبي (ما عدا الهدوء/تقليل الحركة) */
+.sa-home-btn:not(.is-calm):hover .sa-avatar-fullbody .av-pose-book,
+.sa-home-btn:not(.is-calm):hover .sa-avatar-fullbody .av-pose-coffee,
+.sa-home-btn:not(.is-calm):hover .sa-avatar-fullbody .av-pose-phones,
+.sa-home-btn:not(.is-calm):hover .sa-avatar-fullbody .av-pose-phones-head { opacity: 0; }
+.sa-home-btn:not(.is-calm):hover .sa-avatar-fullbody .av-pose-wave { opacity: 1; }
 
-/* ساقا الجلوس فوق الدوك تتأرجحان بهدوء */
-.sa-avatar-svg .av-leg {
-  transform-origin: 70px 142px;
-  animation: avLegSwing 2.6s ease-in-out infinite alternate;
-}
-.sa-avatar-svg .av-leg-left  { transform-origin: 55px 142px; }
-.sa-avatar-svg .av-leg-right { transform-origin: 84px 142px; animation-delay: -1.3s; }
-@keyframes avLegSwing {
-  0%   { transform: rotate(-4deg); }
-  100% { transform: rotate(4deg); }
-}
 
 /* ============================================================================
  * أفاتار «راوي»: صورة حقيقية مضمّنة، دائرية بوجه واضح وكبير
@@ -558,9 +546,8 @@
   animation: avPhotoWelcome 0.9s ease-in-out 2;
 }
 @keyframes avPhotoWelcome {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  30%      { transform: translateY(-3px) rotate(-2deg); }
-  65%      { transform: translateY(-1px) rotate(2deg); }
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-2.5px); }
 }
 /* نقاط التفكير/الكتابة فوق صورة راوي */
 .sa-avatar-photo .sa-photo-think {
@@ -588,6 +575,12 @@
 }
 .sa-avatar-photo .sa-photo-think span:nth-child(2) { animation-delay: 0.16s; }
 .sa-avatar-photo .sa-photo-think span:nth-child(3) { animation-delay: 0.32s; }
+
+.sa-avatar-mai-photo .sa-photo-img {
+  object-position: 50% 0%;
+  transform: scale(1.3);
+  transform-origin: 50% 4%;
+}
 
 /* بطاقة صفحة المساعد المقفلة لغير المسجل */
 .sa-locked-card {
@@ -704,6 +697,7 @@
 /* نافذة المحادثة العائمة */
 .sa-panel {
   width: min(392px, calc(100vw - 28px));
+  height: min(600px, calc(100vh - 130px));
   max-height: min(600px, calc(100vh - 130px));
   border-radius: 28px;
   background: rgba(255, 255, 255, 0.93);
@@ -716,13 +710,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transform-origin: bottom left;
-  animation: saPanelRise 0.28s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
-}
-
-@keyframes saPanelRise {
-  from { opacity: 0; transform: translateY(14px) scale(0.95); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  /* بلا أنيميشن دخول: البطاقة تُعاد رسمها مع كل حالة، وأي حركة دخول
+     متكررة تُقرأ اهتزازاً — تظهر ثابتة بأبعاد ثابتة فوراً */
 }
 
 .sa-panel-header {
@@ -930,8 +919,8 @@
 .sa-typing-dots span:nth-child(3) { animation-delay: 0.32s; }
 
 @keyframes saTypingBounce {
-  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
-  40%           { transform: translateY(-4px); opacity: 1; }
+  0%, 80%, 100% { opacity: 0.35; }
+  40%           { opacity: 1; }
 }
 
 /* شريط الاقتراحات السريعة وإدخال الرسالة */
@@ -1187,6 +1176,17 @@
   .sa-avatar-svg .av-mouth-smile,
   .sa-avatar-svg .av-steam,
   .sa-avatar-svg .av-leg,
+  .sa-fb-svg .av-mai-figure,
+  .sa-fb-svg .av-rawi-figure,
+  .sa-fb-svg .av-fb-head,
+  .sa-fb-svg .av-walk-leg,
+  .sa-fb-svg .av-walk-arm,
+  .sa-fb-svg .av-sip-arm,
+  .sa-fb-svg .av-mai-cup,
+  .sa-fb-svg .av-wave-arm,
+  .sa-fb-svg .av-note,
+  .sa-fb-svg .av-page-turn,
+  .sa-home-btn .sa-avatar-svg,
   .sa-avatar-photo .sa-photo-ring,
   .sa-avatar-photo .sa-photo-clip,
   .sa-avatar-photo .sa-photo-think span,
@@ -1204,8 +1204,23 @@
   .sa-avatar-svg .av-mouth-smile { opacity: 0 !important; }
   .sa-avatar-frame[data-state="welcome"] .av-mouth-calm { opacity: 0 !important; }
   .sa-avatar-frame[data-state="welcome"] .av-mouth-smile { opacity: 1 !important; }
-  .sa-avatar-perch { transform: translateX(-50%) !important; }
+  /* منزل المساعد بلا حركة: جالس ساكن يقرأ فوق الشريط */
+  .sa-avatar-fullbody .av-pose-book { opacity: 1 !important; }
+  .sa-avatar-fullbody .av-pose-coffee,
+  .sa-avatar-fullbody .av-pose-phones,
+  .sa-avatar-fullbody .av-pose-phones-head,
+  .sa-avatar-fullbody .av-pose-wave,
+  .sa-avatar-fullbody .av-pose-walk,
+  .sa-avatar-fullbody .av-legs-walk { opacity: 0 !important; }
+  .sa-avatar-fullbody .av-legs-sit { opacity: 1 !important; }
+  .sa-fb-svg .av-mai-figure,
+  .sa-fb-svg .av-rawi-figure,
+  .sa-fb-svg .av-fb-head { transform: none !important; }
+  .sa-home-btn:hover .sa-avatar-fullbody .av-pose-wave { opacity: 0 !important; }
+  .sa-home-btn:hover .sa-avatar-fullbody .av-pose-book { opacity: 1 !important; }
 
+  .sa-home-bubble { transition: none !important; }
+  .sa-home-btn .sa-avatar-svg { transition: none !important; }
   .quote-ribbon-content {
     transform: none !important;
     transition: opacity 0.15s ease !important;
@@ -1278,10 +1293,12 @@
 .hero-quote-author::before { content: "— "; opacity: 0.7; }
 
 /* ============================================================================
- * 4. المساعدة جالسة فوق الشريط السفلي العائم (المورفينغ دوك) — لا فقاعة منفصلة.
- *    «مي» تجلس على حافة الدوك بساقين متدليتين أمامه، و«راوي» صورته الدائرية
- *    تستقر على الحافة نفسها؛ الضغط عليهما يفتح نافذة المحادثة فوق الدوك
- *    (لأصحاب الحسابات المسجلة فقط — البوابة في app.js وassistant-view.js).
+ * 4. منزل المساعد فوق الشريط السفلي العائم + أيقونته داخل الشريط:
+ * الجسم الحي overlay ثابت الموضع (لا يدفع المحتوى ولا يغيّر أي تخطيط)
+ * يمشي فوق الشريط كجسر ويجلس متكئاً على حافته، والأيقونة داخل الشريط
+ * ثابتة دائماً — كلاهما قابل للضغط لفتح المحادثة. إلغاء المنزل يخفي
+ * الجسم فقط وتبقى الأيقونة؛ إخفاء المساعد كلياً من إعدادات الحساب
+ * يخفيهما معاً. لا اهتزاز ولا رجفة ولا قفزات في أي حركة هنا.
  * ========================================================================== */
 .store-dock,
 .dock-items-wrap {
@@ -1293,27 +1310,28 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   min-width: 54px;
   min-height: 48px;
-  padding: 20px 7px 4px;
+  padding: 4px 7px;
   gap: 2px;
 }
-/* الشخصية فوق الدوك: قاعدتها على حافته العلوية متكئة/جالسة عليه */
-.dock-assistant-btn .sa-avatar-perch {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% - 16px);
-  width: 56px;
-  height: 56px;
-  z-index: 6;
-  transform: translateX(-50%);
-  animation: saPerchBob 4.6s ease-in-out infinite alternate;
-  filter: drop-shadow(0 8px 14px rgba(45, 16, 16, 0.20));
+.dock-assistant-btn .dock-assistant-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--brand-500, #C62828), var(--brand-600, #A51D24));
+  color: #fff;
+  box-shadow: 0 5px 14px var(--brand-glow, rgba(198, 40, 40, 0.30));
+  flex-shrink: 0;
 }
-@keyframes saPerchBob {
-  0%   { transform: translateX(-50%) translateY(0); }
-  100% { transform: translateX(-50%) translateY(-2.5px); }
+.dock-assistant-btn .dock-assistant-icon svg,
+.dock-assistant-btn .dock-assistant-icon i {
+  width: 16px;
+  height: 16px;
 }
 .dock-assistant-btn .dock-assistant-name {
   font-weight: 800;
@@ -1324,29 +1342,177 @@
 .dock-assistant-btn::after {
   content: "";
   position: absolute;
-  top: -38px;
-  inset-inline-end: 2px;
-  width: 10px;
-  height: 10px;
+  top: 3px;
+  inset-inline-end: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--success-bright, #16A34A);
   border: 2px solid #fff;
   box-shadow: 0 2px 6px rgba(21, 128, 61, 0.35);
   z-index: 7;
 }
+
+/* الجسم الحي: زر overlay بأبعاد ثابتة، موضعه يُقاد بـ transform فقط */
+.sa-home-btn {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 73px;
+  height: 112px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 74;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+.sa-home-btn.is-hidden { display: none; }
+.sa-home-btn:focus-visible {
+  outline: 2.5px solid var(--brand-500, #C62828);
+  outline-offset: 3px;
+  border-radius: 22px;
+}
+.sa-home-figure {
+  display: block;
+  width: 73px;
+  height: 112px;
+  filter: drop-shadow(0 9px 15px rgba(45, 16, 16, 0.22));
+  pointer-events: none;
+}
+.sa-home-btn .sa-avatar-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: transform 0.32s ease;
+}
+.sa-home-btn.is-facing-left .sa-avatar-svg { transform: scaleX(-1); }
+.sa-home-dot {
+  position: absolute;
+  top: 16px;
+  inset-inline-end: 9px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--success-bright, #16A34A);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.35);
+  pointer-events: none;
+}
+/* فقاعة كلام المرافقة فوق الشخصية */
+.sa-home-bubble {
+  position: absolute;
+  bottom: calc(100% - 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 188px;
+  padding: 7px 12px;
+  border-radius: 16px;
+  border-bottom-left-radius: 5px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--brand-border, rgba(198, 40, 40, 0.24));
+  box-shadow: 0 10px 26px rgba(45, 16, 16, 0.16);
+  color: var(--ink-900, #1C1616);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.55;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+  pointer-events: none;
+  z-index: 3;
+}
+.sa-home-btn.has-bubble .sa-home-bubble {
+  opacity: 1;
+  visibility: visible;
+}
 .sa-widget-root {
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(104px + var(--safe-bottom, 0px));
+  bottom: calc(114px + var(--safe-bottom, 0px));
   align-items: center;
 }
 @media (max-width: 560px) {
   .dock-assistant-btn .dock-assistant-name { display: none; }
-  .dock-icon-btn.dock-assistant-btn { min-width: 48px; min-height: 46px; padding: 18px 5px 4px; }
-  .dock-assistant-btn .sa-avatar-perch { width: 50px; height: 50px; bottom: calc(100% - 14px); }
-  .dock-assistant-btn::after { top: -32px; }
+  .dock-icon-btn.dock-assistant-btn { min-width: 48px; min-height: 46px; padding: 4px 5px; }
+  .sa-home-btn, .sa-home-figure { width: 64px; height: 99px; }
+  .sa-avatar-fullbody { width: 64px; height: 99px; }
+  .sa-home-bubble { max-width: 158px; font-size: 0.74rem; }
 }
-.dock-assistant-btn .sa-avatar-svg { width: 100%; height: 100%; overflow: visible; }
-.dock-assistant-btn:hover .av-mouth-calm { opacity: 0; }
-.dock-assistant-btn:hover .av-mouth-smile { opacity: 1; }
-.dock-assistant-btn:hover .av-wave-hand { opacity: 1; animation: avWelcomeWave 0.9s ease-in-out 2; }
+
+/* ============================================================================
+ * بطاقة إعدادات المساعد في الحساب (المكان الوحيد للتحكم بالمساعد)
+ * ========================================================================== */
+.sa-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
+}
+.sa-setting-row .sa-setting-text { min-width: 0; }
+.sa-setting-row strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--ink-900, #1C1616);
+}
+.sa-setting-row small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.79rem;
+  line-height: 1.6;
+  color: var(--text-muted, #8B7E7E);
+}
+.sa-setting-row.is-disabled { opacity: 0.45; }
+.sa-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 30px;
+  margin: 0;
+  cursor: pointer;
+}
+.sa-switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.sa-switch .sa-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(34, 24, 24, 0.16);
+  transition: background 0.25s ease;
+  pointer-events: none;
+}
+.sa-switch .sa-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 7px rgba(45, 16, 16, 0.25);
+  transition: transform 0.25s ease;
+}
+.sa-switch input:checked + .sa-switch-track {
+  background: linear-gradient(135deg, var(--brand-500, #C62828), var(--brand-600, #A51D24));
+}
+.sa-switch input:checked + .sa-switch-track::after { transform: translateX(-22px); }
+[dir="ltr"] .sa-switch input:checked + .sa-switch-track::after { transform: translateX(22px); }
+.sa-switch input:focus-visible + .sa-switch-track {
+  outline: 2.5px solid var(--brand-500, #C62828);
+  outline-offset: 2px;
+}
+.sa-switch input:disabled { cursor: not-allowed; }

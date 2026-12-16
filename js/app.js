@@ -42,7 +42,14 @@ import * as AccountHub from "./modules/account-hub.js";
 import * as ContractsView from "./modules/contracts-view.js";
 import * as AssistantView from "./modules/assistant-view.js";
 import { mountAssistantWidget, cleanupWidget, toggleAssistantWidget } from "./modules/assistant-view.js";
-import { buildAvatarHtml, getSavedPersona, getPersonaMeta } from "./modules/assistant-avatars.js";
+import {
+  getSavedPersona,
+  savePersona,
+  getPersonaMeta,
+  getAssistantPrefs,
+  saveAssistantPrefs,
+  mountAssistantHome
+} from "./modules/assistant-avatars.js";
 import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITERARY_QUOTES } from "./modules/quote-bar.js";
 
 // 1. إقلاع فوري من التخزين المحلي بصفر انتظار
@@ -130,6 +137,8 @@ const els = {
  * النحيف تحت البنر. لا شريط تحت البنر في الرئيسية.
  * ========================================================================== */
 let assistantMaiOn = true;
+let assistantPrefs = getAssistantPrefs(); // تفضيلات المستخدم من إعدادات حسابه فقط
+let assistantHome = null;                // منزل المساعد الحي فوق الشريط (overlay)
 let assistantQuotesOn = true;
 let assistantBooted = false;
 let assistantWidgetMounted = false;
@@ -148,25 +157,82 @@ function promptAssistantLogin() {
 }
 
 function maiEnabled() { return assistantBooted ? assistantMaiOn : feature("assistant.mai"); }
+/* إظهار المساعد كلياً: مفتاح الدار + تفضيل المستخدم في حسابه (إخفاؤه يخفي الجسم والأيقونة معاً) */
+function assistantVisible() { return maiEnabled() && assistantPrefs.visible; }
 function quotesEnabled() { return assistantBooted ? assistantQuotesOn : feature("assistant.quotes"); }
 
+/* فتح المحادثة من أيقونة الشريط أو من جسم المساعد الحي — بوابة المسجلين ثابتة */
+function openAssistant() {
+  if (!assistantVisible()) return;
+  if (!isRegisteredUser()) {
+    promptAssistantLogin();
+    return;
+  }
+  if (!assistantWidgetMounted) {
+    mountAssistantWidget(assistantCtx());
+    assistantWidgetMounted = true;
+  }
+  toggleAssistantWidget(assistantCtx());
+}
+
+const ASSISTANT_ROUTE_LABELS = {
+  home: "الرئيسية", catalog: "المكتبة", authors: "المؤلفون", offers: "العروض",
+  events: "الفعاليات", distribution: "نقاط التوزيع", subscriptions: "باقات الاشتراك",
+  account: "حسابك", "account/cart": "سلة المشتريات", "account/orders": "طلباتك",
+  assistant: "صفحة المساعد"
+};
+function assistantRouteLabel(route) {
+  const clean = String(route || "home").replace(/^#?\/?/, "").split("?")[0];
+  if (ASSISTANT_ROUTE_LABELS[clean]) return ASSISTANT_ROUTE_LABELS[clean];
+  if (clean.startsWith("book/")) return "صفحة الكتاب";
+  if (clean.startsWith("author/")) return "صفحة المؤلف";
+  if (clean.startsWith("account/")) return "حسابك";
+  return "وجهتك";
+}
+
+/* مرافقة التنقل الداخلي من المحادثة: فقاعة تؤكد الوجهة وحركة مرافقة،
+   ثم تنقّل فعلي دون رجوع لنافذة المحادثة، وبقاء المساعد ظاهراً بعد الوصول */
+let assistantNavTimer = null;
+function accompanyNavigate(route) {
+  const label = assistantRouteLabel(route);
+  const livelyHome = assistantHome && assistantPrefs.visible && assistantPrefs.home && assistantPrefs.motion === "lively";
+  if (!livelyHome) {
+    navigate(route);
+    assistantHome?.accompany({ label, arrived: true });
+    return;
+  }
+  assistantHome.accompany({ label });
+  clearTimeout(assistantNavTimer);
+  assistantNavTimer = setTimeout(() => {
+    navigate(route);
+    assistantHome?.accompany({ label, arrived: true });
+  }, 620);
+}
+
 function assistantCtx() {
-  return { navigate, promptLogin };
+  return { navigate: accompanyNavigate, promptLogin };
 }
 
 function applyAssistantVisibility() {
   if (!assistantBooted) return;
-  if (assistantMaiOn && !assistantWidgetMounted) {
-    mountAssistantWidget(assistantCtx());
-    assistantWidgetMounted = true;
-  } else if (!assistantMaiOn) {
+  if (assistantVisible()) {
+    if (!assistantWidgetMounted) {
+      mountAssistantWidget(assistantCtx());
+      assistantWidgetMounted = true;
+    }
+    if (!assistantHome) assistantHome = mountAssistantHome({ onOpen: openAssistant });
+    assistantHome?.setPersona(getSavedPersona());
+    assistantHome?.setPrefs(assistantPrefs);
+  } else {
     if (assistantWidgetMounted) {
       cleanupWidget();
       AssistantView.cleanup();
       assistantWidgetMounted = false;
     }
+    assistantHome?.setPrefs(assistantPrefs);
     if (parseCurrentRoute().page === "assistant") navigate("home");
   }
+  assistantHome?.sync();
 }
 
 function syncQuotePlacement(page, force = false) {
@@ -236,6 +302,20 @@ async function pollAssistantFeatures() {
       assistantQuotesOn = nextQuotes;
       syncQuotePlacement(parseCurrentRoute().page, true);
     }
+  } catch (_) {}
+}
+
+/* تفضيلات المساعد المحفوظة في حساب المستخدم تتغلب على المحلية عند تسجيل الدخول */
+async function loadRemoteAssistantPrefs(uid) {
+  try {
+    const snap = await getDoc(doc(db, "users", uid));
+    const remote = snap.exists() ? snap.data()?.assistantPrefs : null;
+    if (!remote || typeof remote !== "object") return;
+    if (remote.persona === "mai" || remote.persona === "rawi") savePersona(remote.persona);
+    assistantPrefs = saveAssistantPrefs(remote);
+    applyAssistantVisibility();
+    assistantHome?.setPersona(getSavedPersona());
+    if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
   } catch (_) {}
 }
 
@@ -485,32 +565,37 @@ let lastDockRender = null;
 
 function renderDockWithAssistant(items, opts = {}) {
   lastDockRender = { items, opts };
-  const withAssistant = maiEnabled()
+  const withAssistant = assistantVisible()
     ? [...items, {
         id: "assistant",
         label: `المساعدة مع ${getPersonaMeta(getSavedPersona()).name}`,
         className: "dock-assistant-btn",
-        avatarHtml: `${buildAvatarHtml(getSavedPersona(), { size: "sm", variant: "dock" })}<span class="dock-assistant-name">${getPersonaMeta(getSavedPersona()).name}</span>`,
+        avatarHtml: `<span class="dock-assistant-icon" aria-hidden="true"><i data-lucide="messages-square"></i></span><span class="dock-assistant-name">${getPersonaMeta(getSavedPersona()).name}</span>`,
         noActive: true,
-        onClick: () => {
-          // غير المسجل: يُوجَّه لتسجيل الدخول ولا تُفتح المحادثة أبداً
-          if (!isRegisteredUser()) {
-            promptAssistantLogin();
-            return;
-          }
-          if (!assistantWidgetMounted) {
-            mountAssistantWidget(assistantCtx());
-            assistantWidgetMounted = true;
-          }
-          toggleAssistantWidget(assistantCtx());
-        }
+        onClick: openAssistant
       }]
     : items;
   renderMorphingDock(withAssistant, opts);
 }
 
 window.addEventListener("safaqat:assistant-persona", () => {
+  assistantHome?.setPersona(getSavedPersona());
   if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
+  assistantHome?.sync();
+});
+
+/* تفضيلات المساعد من إعدادات الحساب فقط: تُطبَّق فوراً على الجسم والأيقونة والمحادثة */
+window.addEventListener("safaqat:assistant-prefs", (e) => {
+  assistantPrefs = saveAssistantPrefs(e?.detail || {});
+  applyAssistantVisibility();
+  if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
+  assistantHome?.sync();
+});
+
+/* مرافقة تنقّل الشريط السفلي: يمشي المساعد نحو القسم المختار مع فقاعة تأكيد */
+window.addEventListener("safaqat:dock-nav", (e) => {
+  const { label, centerX } = e?.detail || {};
+  if (label) assistantHome?.accompany({ label, targetX: centerX });
 });
 
 function restoreMainDock() {
@@ -849,13 +934,13 @@ async function renderRoute() {
       { id: "subs", icon: "crown", label: "الاشتراكات", onClick: () => navigate("subscriptions") }
     ]);
     await AccountHub.render(els.storeView, { ...ctx, initialTab: id || params.get("tab") || null });
-  } else if (page === "assistant" && maiEnabled() && authResolved && !isRegisteredUser()) {
+  } else if (page === "assistant" && assistantVisible() && authResolved && !isRegisteredUser()) {
     // ?p=assistant لغير المسجل: الرئيسية + توجيه لتسجيل الدخول، بلا محادثة
     currentRouteKey = "home";
     restoreMainDock();
     await HomeView.render(els.storeView, ctx);
     if (myToken === routeRenderSeq) promptAssistantLogin();
-  } else if (page === "assistant" && maiEnabled()) {
+  } else if (page === "assistant" && assistantVisible()) {
     // قبل حسم الجلسة يعرض AssistantView بطاقة مقفلة فقط، ثم يعيد onAuthStateChanged الرسم
     currentRouteKey = "home";
     setContextualDock([
@@ -973,6 +1058,7 @@ async function bootstrap() {
 
     await syncUserSession(user);
     syncHeaderAccountUI();
+    if (nextUid) loadRemoteAssistantPrefs(nextUid);
 
     // عند تسجيل الخروج تُغلق محادثة المساعد فوراً (للمسجلين فقط)
     if (!nextUid && assistantWidgetMounted) {
