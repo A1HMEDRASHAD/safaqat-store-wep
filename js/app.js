@@ -20,7 +20,7 @@ import {
   ensureDistributors,
   feature,
   refreshFeatures
-} from "./core/store.js";
+} from "./core/store.js?v=20261216crown5";
 import {
   refreshIcons,
   escapeHtml,
@@ -40,7 +40,7 @@ import * as BookDetail from "./modules/book-detail.js";
 import * as AuthorsView from "./modules/authors-view.js";
 import * as OffersEvents from "./modules/offers-events.js";
 import * as SubscriptionsView from "./modules/subscriptions-view.js";
-import * as AccountHub from "./modules/account-hub.js";
+import * as AccountHub from "./modules/account-hub.js?v=20261216crown5";
 import * as ContractsView from "./modules/contracts-view.js";
 import { mountAssistantWidget, cleanupWidget, toggleAssistantWidget, isAssistantWidgetOpen } from "./modules/assistant-view.js";
 import {
@@ -119,6 +119,7 @@ const els = {
   headerUserAvatar: document.getElementById("header-user-avatar"),
   headerUserIcon: document.getElementById("header-user-icon"),
   headerVipRing: document.getElementById("header-vip-ring"),
+  headerVipCrown: document.getElementById("header-vip-crown"),
   headerCartBadge: document.getElementById("header-cart-badge"),
   pwaNudgeWrap: document.getElementById("pwa-nudge-wrap"),
   pwaNudgeText: document.getElementById("pwa-nudge-text"),
@@ -296,6 +297,7 @@ async function loadRemoteAssistantPrefs(uid) {
     const remoteAt=Number(remote.personaUpdatedAt||remote.updatedAt||0);
     if ((remote.persona === "mai" || remote.persona === "rawi") && remoteAt >= getPersonaUpdatedAt()) { savePersona(remote.persona, remoteAt||Date.now()); window.dispatchEvent(new CustomEvent("safaqat:assistant-persona",{detail:{persona:remote.persona}})); }
     assistantPrefs = saveAssistantPrefs(remote);
+    syncBridgeSession();
     applyAssistantVisibility();
     if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
   } catch (_) {}
@@ -649,6 +651,7 @@ function syncHeaderAccountUI() {
   }
 
   els.headerVipRing?.classList.toggle("hidden", !isVipSubscriber());
+  els.headerVipCrown?.classList.toggle("hidden", !isVipSubscriber());
 
   const showNudge = count > 0 && !nudgeDismissed && currentRouteKey !== "account";
   els.cartNudgeWrap.classList.toggle("hidden", !showNudge);

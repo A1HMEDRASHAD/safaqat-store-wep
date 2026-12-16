@@ -840,3 +840,7 @@
     height: 20px;
   }
 }
+
+/* تاج المشترك: عنصر صريح فوق الصورة */
+.vip-crown{position:absolute;top:-13px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;line-height:0;filter:drop-shadow(0 2px 3px rgba(146,64,14,.55))}
+#btn-account-hub{overflow:visible}
