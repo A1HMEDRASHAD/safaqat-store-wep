@@ -292,7 +292,7 @@ export function build3DBookHtml(book, { compact = false, showHint = true } = {})
     `;
 
   return `
-    <div class="book-3d-stage" data-3d-stage>
+    <div class="book-3d-stage" data-3d-stage data-physics data-physics-depth="16" data-physics-drift="7" data-physics-tilt="5">
       <div class="book-3d-aura" aria-hidden="true"></div>
       <div class="book-3d-orbit" aria-hidden="true"></div>
       <div class="book-3d-float">
@@ -403,7 +403,7 @@ export function build3DAppCubeHtml(iconUrl, appName = "ص") {
     : `<span>${escapeHtml(appName.slice(0, 2))}</span>`;
 
   return `
-    <div class="app-3d-stage">
+    <div class="app-3d-stage" data-physics data-physics-depth="14" data-physics-drift="6" data-physics-tilt="5">
       <div class="book-3d-aura" style="width:185px;height:185px;" aria-hidden="true"></div>
       <div class="book-3d-float">
         <div class="app-3d-cube" data-3d-app-cube>

@@ -237,11 +237,22 @@ export function setBooksViewMode(mode) {
   notifyStore();
 }
 
+const VIP_CACHE_KEY = "safaqat_vip_cache_v1";
 export function isVipSubscriber() {
   const s = Store.subscription;
-  if (!s || s.status !== "active") return false;
-  if (!s.expiresAt) return true;
-  return Date.parse(s.expiresAt) > Date.now();
+  if (s) {
+    const ok = s.status === "active" && (!s.expiresAt || Date.parse(s.expiresAt) > Date.now());
+    try {
+      if (ok && Store.user?.uid) localStorage.setItem(VIP_CACHE_KEY, JSON.stringify({ uid: Store.user.uid, exp: s.expiresAt || null }));
+      else localStorage.removeItem(VIP_CACHE_KEY);
+    } catch (_) {}
+    return ok;
+  }
+  /* أثناء تحميل الاشتراك: آخر حالة مؤكدة لنفس الحساب حتى لا تومض الهالة بين التبويبات */
+  try {
+    const c = JSON.parse(localStorage.getItem(VIP_CACHE_KEY) || "null");
+    return Boolean(c && Store.user?.uid && c.uid === Store.user.uid && (!c.exp || Date.parse(c.exp) > Date.now()));
+  } catch (_) { return false; }
 }
 
 /** مفتاح ميزة من GET /features (R2 الجسر/الكنترول) مع توافق رجعي (انظر features.js). */
@@ -642,30 +653,45 @@ export function applyDynamicBranding() {
  * جلسة المستخدم، السلة السحابية، المفضلة، وتنبيهات التوفر (محمية من التكرار)
  * ========================================================================== */
 
+let bridgeHadUser = false;
+export async function syncBridgeSession() {
+  const u = Store.user;
+  if (!u?.getIdToken) return;
+  try {
+    const token = await u.getIdToken();
+    await fetch("https://api.safaqatkitabiya.com/session/bridge", {
+      method: "POST", credentials: "include", cache: "no-store",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        persona: localStorage.getItem("safaqat_assistant_persona_v1") === "rawi" ? "rawi" : "mai",
+        personaUpdatedAt: Number(localStorage.getItem("safaqat_assistant_persona_v1_at") || 0),
+        visible: (() => { try { return JSON.parse(localStorage.getItem("safaqat_assistant_prefs_v1") || "{}").visible !== false; } catch (_) { return true; } })()
+      })
+    });
+  } catch (_) {}
+}
 export async function syncUserSession(firebaseUser) {
   const mySeq = ++sessionSyncSeq;
-
+  const wasUser = bridgeHadUser;
+  bridgeHadUser = Boolean(firebaseUser);
   Store.user = firebaseUser || null;
   Store.userProfile = null;
   Store.subscription = null;
   Store.linkedAuthor = null;
-
-  // جلسة موحّدة لصفحة التطبيق: الجسر يضع كوكي HttpOnly على النطاق الأم
-  // بعد التحقق من توكن Firebase، فتعرف app. جلسة المتجر لمي دون كشف التوكن.
   if (firebaseUser?.getIdToken) {
-    const bridgeSession=()=>firebaseUser.getIdToken().then((token) => fetch("https://api.safaqatkitabiya.com/session/bridge", {
-      method: "POST", credentials: "include", cache:"no-store",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ persona: localStorage.getItem("safaqat_assistant_persona_v1") === "rawi" ? "rawi" : "mai",
-        visible: (() => { try { return JSON.parse(localStorage.getItem("safaqat_assistant_prefs_v1") || "{}").visible !== false; } catch (_) { return true; } })() })
-    })).catch(() => {});
-    bridgeSession();
-    clearInterval(window.__safaqatSessionTimer);window.__safaqatSessionTimer=setInterval(bridgeSession,45*60*1000);
-    if(!window.__safaqatSessionFocus){window.__safaqatSessionFocus=()=>{if(!document.hidden&&Store.user?.getIdToken)Store.user.getIdToken().then(token=>fetch("https://api.safaqatkitabiya.com/session/bridge",{method:"POST",credentials:"include",cache:"no-store",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({persona:localStorage.getItem("safaqat_assistant_persona_v1")==="rawi"?"rawi":"mai"})})).catch(()=>{})};document.addEventListener("visibilitychange",window.__safaqatSessionFocus);window.addEventListener("focus",window.__safaqatSessionFocus);}
-  } else if (!firebaseUser) {
+    syncBridgeSession();
+    clearInterval(window.__safaqatSessionTimer);
+    window.__safaqatSessionTimer = setInterval(syncBridgeSession, 45 * 60 * 1000);
+    if (!window.__safaqatSessionFocus) {
+      window.__safaqatSessionFocus = () => { if (!document.hidden) syncBridgeSession(); };
+      document.addEventListener("visibilitychange", window.__safaqatSessionFocus);
+      window.addEventListener("focus", window.__safaqatSessionFocus);
+    }
+  } else if (wasUser) {
+    /* حذف الجلسة عند خروج فعلي فقط، لا عند إقلاع زائر في تبويب آخر */
+    try { localStorage.removeItem(VIP_CACHE_KEY); } catch (_) {}
     fetch("https://api.safaqatkitabiya.com/session/bridge", { method: "DELETE", credentials: "include" }).catch(() => {});
   }
-
   if (!firebaseUser) {
     Store.favorites = new Set();
     Store.followedAuthors = new Set();

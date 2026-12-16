@@ -410,7 +410,7 @@ function renderCartTab() {
         <i data-lucide="shopping-bag" class="icon-float"></i>
         <h3>سلتك فارغة حالياً</h3>
         <p style="margin:6px 0 16px;">تصفح أحدث الروايات والكتب والباكجات وأضف ما يعجبك هنا.</p>
-        <button type="button" class="btn btn-primary" id="btn-empty-go-cat">
+        <button type="button" class="btn btn-library" id="btn-empty-go-cat">
           <i data-lucide="book-open"></i>
           <span>لفّ في المكتبة</span>
         </button>

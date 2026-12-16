@@ -323,7 +323,7 @@ export function buildSubscriptionShowcaseHtml({
         ` : ""}
       </div>
 
-      <div class="sub-showcase-card">
+      <div class="sub-showcase-card" data-physics data-physics-depth="10" data-physics-drift="5" data-physics-tilt="4">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <strong style="font-size:0.96rem;color:#fff;display:inline-flex;align-items:center;gap:6px;">
             <i data-lucide="sparkles" class="icon-sparkle" style="width:15px;height:15px;color:#FDE68A;"></i>
@@ -409,7 +409,7 @@ export async function render(container, ctx) {
               </p>
               <div id="hero-quote-root"></div>
               <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary" data-go="catalog">
+                <button type="button" class="btn btn-library" data-go="catalog">
                   <i data-lucide="book-open"></i>
                   <span>لفّ في المكتبة</span>
                 </button>

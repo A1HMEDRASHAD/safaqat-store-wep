@@ -866,3 +866,20 @@ transition: opacity 0.34s ease;
 .cart-identity{overflow:visible!important}
 .account-profile-card{overflow:visible!important}
 .sa-bubble{overflow-wrap:anywhere}
+
+/* إصلاح جذري: قناع الحلقة كان يقص التاج (الماسك يشمل ::after) — حلقة بلا ماسك */
+.vip-ring{-webkit-mask:none!important;mask:none!important;background:transparent!important;border:3px solid #F5C542;box-shadow:0 0 0 1px rgba(138,90,0,.55),0 0 14px rgba(250,204,21,.85),0 0 28px rgba(245,158,11,.45),inset 0 0 10px rgba(250,204,21,.35)}
+.vip-ring::before{inset:-6px;border:1px solid rgba(253,224,71,.65)}
+.vip-ring::after{content:"";position:absolute;top:-17px;left:50%;width:30px;height:22px;transform:translateX(-50%) rotate(-8deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M2 16 L4 5 L9 10 L12 3 L15 10 L20 5 L22 16 Z' fill='%23f5c542' stroke='%238a5a00' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='8' r='1.6' fill='%23c62828'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(138,90,0,.6));z-index:6;animation:none}
+#btn-account-hub{overflow:visible!important}
+.site-banner,.banner-inner,.banner-actions{overflow:visible!important}
+/* زر لف في المكتبة: بطاقة شفافة وأيقونة/نص أحمر واضح */
+.btn-library{background:transparent!important;color:var(--brand-600,#A51D24)!important;border:1.5px solid var(--brand-border,rgba(198,40,40,.35))!important;box-shadow:none!important;backdrop-filter:blur(8px)}
+.btn-library i,.btn-library svg{color:var(--brand-600,#A51D24)!important;stroke:currentColor}
+.btn-library:hover{background:rgba(198,40,40,.07)!important;transform:translateY(-1px)}
+/* فيزياء وسحب أفقي */
+[data-physics]{will-change:transform;transform-style:preserve-3d}
+.drag-scroll{cursor:grab;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.drag-scroll.dragging-scroll{cursor:grabbing;scroll-snap-type:none}
+.drag-scroll.dragging-scroll *{pointer-events:none}
+@media(prefers-reduced-motion:reduce){[data-physics]{transform:none!important}}

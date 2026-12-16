@@ -12,6 +12,7 @@ import {
   hydrateFromCache,
   loadInitialCoreData,
   syncUserSession,
+  syncBridgeSession,
   getCartTotalCount,
   isVipSubscriber,
   ensureAllAuthors,
@@ -51,10 +52,12 @@ import {
   saveAssistantPrefs,
   buildAvatarHtml
 } from "./modules/assistant-avatars.js";
+import { initPhysics } from "./core/physics.js";
 import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITERARY_QUOTES } from "./modules/quote-bar.js";
 
 // 1. إقلاع فوري من التخزين المحلي بصفر انتظار
 hydrateFromCache();
+initPhysics();
 
 // 2. تسجيل Service Worker لتطبيق الويب PWA وتفعيله بسلاسة
 if ("serviceWorker" in navigator) {
@@ -580,6 +583,7 @@ function renderDockWithAssistant(items, opts = {}) {
 
 window.addEventListener("safaqat:assistant-persona", () => {
   if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
+  syncBridgeSession();
 });
 window.addEventListener("storage",(e)=>{
  if(e.key==="safaqat_assistant_persona_v1"&&(e.newValue==="mai"||e.newValue==="rawi")){window.dispatchEvent(new CustomEvent("safaqat:assistant-persona",{detail:{persona:e.newValue}}));}
@@ -1054,7 +1058,6 @@ async function bootstrap() {
     authResolved = true;
 
     await syncUserSession(user);
-    bridgeSession(user);
     syncHeaderAccountUI();
     if (nextUid) loadRemoteAssistantPrefs(nextUid);
 
@@ -1071,25 +1074,5 @@ async function bootstrap() {
     }
   });
 }
-
-/* جلسة موحدة: كوكي HttpOnly على النطاق الأم حتى تعرف صفحة app جلسة المتجر */
-let bridgeSessionTimer = null;
-async function bridgeSession(user) {
-  try {
-    if (!user) {
-      await fetch("https://api.safaqatkitabiya.com/session/bridge", { method: "DELETE", credentials: "include" }).catch(() => {});
-      return;
-    }
-    const token = await user.getIdToken();
-    await fetch("https://api.safaqatkitabiya.com/session/bridge", {
-      method: "POST", credentials: "include",
-      headers: { Authorization: `Bearer ${token}` }
-    });
-  } catch (_) {}
-}
-setInterval(() => { if (auth?.currentUser) bridgeSession(auth.currentUser); }, 45 * 60 * 1000);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && auth?.currentUser) bridgeSession(auth.currentUser);
-});
 
 bootstrap();
