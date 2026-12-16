@@ -244,13 +244,52 @@ export function isVipSubscriber() {
   return Date.parse(s.expiresAt) > Date.now();
 }
 
-/** مفتاح ميزة من settings/features مع توافق رجعي (انظر features.js). */
+/** مفتاح ميزة من GET /features (R2 الجسر/الكنترول) مع توافق رجعي (انظر features.js). */
 export function feature(key) {
   return isFeatureOn(Store.features, key, Store.settings);
 }
 
 function applyFeatureChrome() {
   document.body?.classList.toggle("glass-v2", feature("design.glass_v2"));
+}
+
+const FEATURES_URL = "https://api.safaqatkitabiya.com/features";
+
+/**
+ * قراءة كل المفاتيح العامة من جسر الدار (R2) — مصدر الكنترول الوحيد،
+ * لا Firestore. عند النجاح تُستبدل الخريطة كاملة فتنعكس الإخفاءات فوراً؛
+ * عند التعذّر تبقى آخر خريطة معروفة (كاش الإقلاع) ولا تُمسح.
+ * يعيد { ok, changed, changedKeys }.
+ */
+export async function refreshFeatures({ timeoutMs = 4000 } = {}) {
+  let data = null;
+  try {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(FEATURES_URL, { cache: "no-store", signal: ctrl?.signal });
+      if (!res.ok) return { ok: false, changed: false, changedKeys: [] };
+      data = await res.json();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch (_) {
+    return { ok: false, changed: false, changedKeys: [] };
+  }
+  if (!data || typeof data !== "object" || !data.flags || typeof data.flags !== "object") {
+    return { ok: false, changed: false, changedKeys: [] };
+  }
+  const next = normalizeFeatures(data);
+  const prev = Store.features || {};
+  const changedKeys = [...new Set([...Object.keys(prev), ...Object.keys(next)])]
+    .filter((k) => prev[k] !== next[k]);
+  Store.features = next;
+  applyFeatureChrome();
+  if (changedKeys.length) {
+    saveBootCache();
+    notifyStore();
+  }
+  return { ok: true, changed: changedKeys.length > 0, changedKeys };
 }
 
 export function isAuthorVerified(authorIdOrEmail) {
@@ -316,12 +355,13 @@ function rebuildVerifiedEmails() {
  */
 export async function loadInitialCoreData() {
   return runOncePerKey("initial_core", async () => {
-    const [pubSnap, lblSnap, brdSnap, runSnap, featSnap, catSnap, tagSnap, booksSnap, authSnap, autoCpSnap, pkgSnap] = await Promise.all([
+    const [pubSnap, lblSnap, brdSnap, runSnap, , catSnap, tagSnap, booksSnap, authSnap, autoCpSnap, pkgSnap] = await Promise.all([
       getDoc(doc(db, "settings", "public")).catch(() => null),
       getDoc(doc(db, "settings", "labels")).catch(() => null),
       getDoc(doc(db, "settings", "branding")).catch(() => null),
       getDoc(doc(db, "settings", "runtime")).catch(() => null),
-      getDoc(doc(db, "settings", "features")).catch(() => null),
+      /* الميزات من R2 الجسر عند الإقلاع مباشرة، بالتوازي مع بقية البيانات */
+      refreshFeatures(),
       getDocs(collection(db, "categories")).catch(() => ({ docs: [] })),
       getDoc(doc(db, "settings", "tags_index")).catch(() => null),
       getDocs(query(collection(db, "books"), orderBy("createdAt", "desc"), limit(BOOKS_PAGE_SIZE))).catch(() =>
@@ -339,7 +379,6 @@ export async function loadInitialCoreData() {
       Store.branding.logoUrl = pubSnap.data().logoUrl;
     }
     if (runSnap?.exists()) Store.runtime = deepMerge(Store.runtime, runSnap.data());
-    Store.features = featSnap?.exists() ? normalizeFeatures(featSnap.data()) : {};
     applyFeatureChrome();
 
     Store.categories = catSnap.docs

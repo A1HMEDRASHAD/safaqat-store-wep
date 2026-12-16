@@ -1,6 +1,6 @@
 /* ============================================================================
  * css/assistant-and-quote.css
- * مكوّن شريط الاقتباس تحت البنر + المساعدة «مي» (وضعيات متبدلة، جالسة فوق الدوك) وبديلها «راوي» (صورة حقيقية دائرية)
+ * شريط الاقتباس + أفاتار المساعد كتجربة Muse: صورة الشخصية في الشريط السفلي، وتكبر داخل المحادثة بوضعيات حية — بلا أجسام فوق الشريط وبلا نجمة
  * عربي RTL • زجاجي منحني أحمر وأبيض • أيقونات Lucide فقط • بدون إيموجي
  * ========================================================================== */
 
@@ -57,14 +57,10 @@
   min-width: 0;
   flex: 1;
   text-align: center;
-  transition: opacity 0.34s var(--spring, cubic-bezier(0.22, 1, 0.36, 1)),
-              transform 0.34s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
+transition: opacity 0.34s ease;
 }
 
-.quote-ribbon-content.is-fading {
-  opacity: 0;
-  transform: translateY(-4px);
-}
+.quote-ribbon-content.is-fading { opacity: 0; }
 
 .quote-ribbon-line {
   display: flex;
@@ -163,9 +159,21 @@
   height: 13px;
 }
 
+
 /* ============================================================================
- * 2. أفاتار «مي» الحي بـ SVG بوضعياته المتبدلة + أفاتار «راوي» الصورة الدائرية
+ * 2. صورة الشخصية أيقونةَ الشريط السفلي (بدل النجمة نهائياً)
+ * أبعاد ثابتة تماماً: لا يتغير عرض الشريط ولا يهتز عند تبديل الشخصية.
  * ========================================================================== */
+.dock-icon-btn.dock-assistant-btn {
+  position: relative;
+  width: 54px;
+  min-width: 54px;
+  max-width: 54px;
+  height: 46px;
+  padding: 3px;
+  flex: 0 0 54px;
+  overflow: visible;
+}
 .sa-avatar-frame {
   position: relative;
   display: inline-flex;
@@ -175,412 +183,60 @@
   flex-shrink: 0;
   user-select: none;
 }
-
 .sa-avatar-frame.size-sm { width: 46px; height: 46px; }
 .sa-avatar-frame.size-md { width: 62px; height: 62px; }
 .sa-avatar-frame.size-lg { width: 128px; height: 128px; }
-
-.sa-avatar-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-  overflow: visible;
-}
-
-/* حلقة الهالة النابضة حسب الحالة */
-.sa-avatar-svg .av-halo {
-  transform-origin: 70px 70px;
-  opacity: 0.45;
-  transition: opacity 0.3s ease;
-  animation: avHaloBreath 4.2s ease-in-out infinite alternate;
-}
-
-/* التنفس الخفيف للجذع والكتفين */
-.sa-avatar-svg .av-breathe {
-  transform-origin: 70px 118px;
-  animation: avBreathe 4.6s ease-in-out infinite alternate;
-}
-
-/* حركة الرأس والشعر/الحجاب الهادئة */
-.sa-avatar-svg .av-head {
-  transform-origin: 70px 84px;
-  animation: avHeadSway 6.2s ease-in-out infinite alternate;
-  transition: transform 0.35s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
-}
-
-.sa-avatar-svg .av-sway-accent {
-  transform-origin: 70px 44px;
-  animation: avAccentSway 5.4s ease-in-out infinite alternate;
-}
-
-/* رمش طبيعي متقطع غير مزعج */
-.sa-avatar-svg .av-blink {
-  transform-origin: 70px 64px;
-  animation: avNaturalBlink 5.6s ease-in-out infinite;
-}
-
-/* لمعان هادئ على عدسات النظّارة */
-.sa-avatar-svg .av-lens-glint {
-  opacity: 0.45;
-  animation: avLensGlint 7s ease-in-out infinite;
-}
-
-/* الكتاب الصغير */
-.sa-avatar-svg .av-book {
-  transform-origin: 42px 112px;
-  animation: avBookFloat 4.8s ease-in-out infinite alternate;
-}
-
-/* يد التلويح الترحيبي (تظهر وتلوّح عند الترحيب أو التمرير) */
-.sa-avatar-svg .av-wave-hand {
-  transform-origin: 104px 104px;
-  opacity: 0;
-  transform: translate(0, 8px) rotate(12deg);
-  transition: opacity 0.28s ease, transform 0.35s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
-}
-
-/* تعبيرات الفم حسب الحالة */
-.sa-avatar-svg .av-mouth-calm  { opacity: 1; transition: opacity 0.2s ease; }
-.sa-avatar-svg .av-mouth-smile { opacity: 0; transition: opacity 0.2s ease; }
-.sa-avatar-svg .av-mouth-think { opacity: 0; transition: opacity 0.2s ease; }
-
-/* مؤشرات التفكير والكتابة المدمجة في الـ SVG */
-.sa-avatar-svg .av-think-dots,
-.sa-avatar-svg .av-type-sparks {
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-
-/* --- حالة الترحيب (welcome) أو التمرير على الفقاعة --- */
-.sa-avatar-frame[data-state="welcome"] .av-mouth-calm,
-.sa-launcher-btn:hover .av-mouth-calm {
-  opacity: 0;
-}
-
-.sa-avatar-frame[data-state="welcome"] .av-mouth-smile,
-.sa-launcher-btn:hover .av-mouth-smile {
-  opacity: 1;
-}
-
-.sa-avatar-frame[data-state="welcome"] .av-wave-hand,
-.sa-launcher-btn:hover .av-wave-hand {
-  opacity: 1;
-  animation: avWelcomeWave 0.9s ease-in-out 2;
-}
-
-.sa-avatar-frame[data-state="welcome"] .av-halo {
-  opacity: 0.85;
-}
-
-/* --- حالة التفكير (thinking) --- */
-.sa-avatar-frame[data-state="thinking"] .av-head {
-  animation: avHeadThink 2.2s ease-in-out infinite alternate;
-}
-
-.sa-avatar-frame[data-state="thinking"] .av-eyes-pupils {
-  transform: translate(1.8px, -1.6px);
-  transition: transform 0.3s ease;
-}
-
-.sa-avatar-frame[data-state="thinking"] .av-mouth-calm  { opacity: 0; }
-.sa-avatar-frame[data-state="thinking"] .av-mouth-think { opacity: 1; }
-
-.sa-avatar-frame[data-state="thinking"] .av-think-dots {
-  opacity: 1;
-}
-
-.sa-avatar-frame[data-state="thinking"] .av-think-dot-1 { animation: avDotPulse 1.2s ease-in-out infinite 0s; }
-.sa-avatar-frame[data-state="thinking"] .av-think-dot-2 { animation: avDotPulse 1.2s ease-in-out infinite 0.2s; }
-.sa-avatar-frame[data-state="thinking"] .av-think-dot-3 { animation: avDotPulse 1.2s ease-in-out infinite 0.4s; }
-
-/* --- حالة الكتابة (typing) --- */
-.sa-avatar-frame[data-state="typing"] .av-head {
-  animation: avHeadType 1.15s ease-in-out infinite alternate;
-}
-
-.sa-avatar-frame[data-state="typing"] .av-eyes-pupils {
-  transform: translate(0, 1.4px);
-  transition: transform 0.25s ease;
-}
-
-.sa-avatar-frame[data-state="typing"] .av-book {
-  animation: avBookType 0.8s ease-in-out infinite alternate;
-}
-
-.sa-avatar-frame[data-state="typing"] .av-type-sparks {
-  opacity: 1;
-  animation: avSparkPulse 1.1s ease-in-out infinite alternate;
-}
-
-/* حركات SVG الأساسية */
-@keyframes avHaloBreath {
-  0%   { transform: scale(0.97); opacity: 0.36; }
-  100% { transform: scale(1.03); opacity: 0.68; }
-}
-
-@keyframes avBreathe {
-  0%   { transform: translateY(0px) scaleY(1); }
-  100% { transform: translateY(-1.4px) scaleY(1.015); }
-}
-
-@keyframes avHeadSway {
-  0%   { transform: rotate(-1.6deg) translateY(0px); }
-  100% { transform: rotate(1.6deg) translateY(-1px); }
-}
-
-@keyframes avAccentSway {
-  0%   { transform: rotate(-1deg); }
-  100% { transform: rotate(1.2deg); }
-}
-
-@keyframes avNaturalBlink {
-  0%, 44%, 48%, 94%, 100% { transform: scaleY(1); }
-  46%, 96%                { transform: scaleY(0.08); }
-}
-
-@keyframes avLensGlint {
-  0%, 72%, 100% { opacity: 0.35; }
-  84%           { opacity: 0.78; }
-}
-
-@keyframes avBookFloat {
-  0%   { transform: translateY(0px) rotate(-2deg); }
-  100% { transform: translateY(-1.8px) rotate(1deg); }
-}
-
-@keyframes avWelcomeWave {
-  0%   { transform: translate(0, 0) rotate(0deg); }
-  25%  { transform: translate(0, -1px) rotate(-14deg); }
-  55%  { transform: translate(0, -1px) rotate(12deg); }
-  80%  { transform: translate(0, -1px) rotate(-10deg); }
-  100% { transform: translate(0, 0) rotate(0deg); }
-}
-
-@keyframes avHeadThink {
-  0%   { transform: rotate(3.5deg) translateY(-1px); }
-  100% { transform: rotate(6deg) translateY(-2px); }
-}
-
-@keyframes avHeadType {
-  0%   { transform: rotate(-1deg) translateY(0.5px); }
-  100% { transform: rotate(1deg) translateY(2px); }
-}
-
-@keyframes avBookType {
-  0%   { transform: translateY(0px) rotate(-2deg); }
-  100% { transform: translateY(-2.5px) rotate(2deg); }
-}
-
-@keyframes avDotPulse {
-  0%, 100% { opacity: 0.35; transform: translateY(0px); }
-  50%      { opacity: 1; transform: translateY(-2.5px); }
-}
-
-@keyframes avSparkPulse {
-  0%   { opacity: 0.45; transform: scale(0.92); }
-  100% { opacity: 1; transform: scale(1.08); }
-}
-
-/* ============================================================================
- * الجسم الكامل الحي (منزل المساعد): وضعيات تُقاد بمتغيرات CSS يضبطها محرك
- * الفيزياء كل إطار (--pose-* للوضعيات، --step-sin/--swing لخطوات متزامنة مع
- * السرعة، --fig-tilt/--head-tilt للميلان ونظرة الحافة) وdata-life للحالة.
- * walk مشي | read جلوس يقرأ | coffee قهوة | phones سماعة | wave تلويح |
- * balance خوف الحافة بذراعي توازن. تبديل ناعم بالشفافية — بلا اهتزاز إطلاقاً.
- * ========================================================================== */
-.sa-avatar-fullbody {
-  width: 112px;
-  height: 156px;
-  border-radius: 0;
-}
-.sa-fb-svg { overflow: visible; }
-.sa-fb-svg .av-pose,
-.sa-fb-svg .av-legs-sit,
-.sa-fb-svg .av-legs-walk,
-.sa-fb-svg .av-mai-shoes {
-  pointer-events: none;
-}
-.sa-fb-svg .av-pose-book { opacity: var(--pose-book, 1); }
-.sa-fb-svg .av-pose-coffee { opacity: var(--pose-coffee, 0); }
-.sa-fb-svg .av-pose-phones,
-.sa-fb-svg .av-pose-phones-head { opacity: var(--pose-phones, 0); }
-.sa-fb-svg .av-pose-wave { opacity: var(--pose-wave, 0); }
-.sa-fb-svg .av-pose-walk { opacity: var(--pose-walk, 0); }
-.sa-fb-svg .av-pose-balance { opacity: var(--pose-balance, 0); }
-.sa-fb-svg .av-legs-sit { opacity: var(--legs-sit, 1); }
-.sa-fb-svg .av-legs-walk { opacity: var(--legs-walk, 0); }
-.sa-fb-svg .av-mai-shoes { opacity: var(--shoes, 0); }
-/* ميلان الجسم يقوده المحرك (اتكاء جلوس / ارتداد خوف) حول خط الورك */
-.sa-fb-svg .av-mai-figure,
-.sa-fb-svg .av-rawi-figure {
-  transform-origin: 70px 150px;
-  transform: rotate(var(--fig-tilt, 0deg));
-}
-/* خطوات مي: مقدّمتا الحذاء تتناوبان التقدم والارتفاع مع طور المشي */
-.sa-fb-svg .av-mai-shoe-left {
-  transform: translate(calc(var(--step-sin, 0) * 7px), calc(max(0, var(--step-cos, 0)) * -3.4px));
-}
-.sa-fb-svg .av-mai-shoe-right {
-  transform: translate(calc(var(--step-sin, 0) * -7px), calc(max(0, calc(var(--step-cos, 0) * -1)) * -3.4px));
-}
-/* رأس راوي: ميلان للكتاب، نظرة لأسفل عند الحافة، ارتداد عند الخوف */
-.sa-fb-svg .av-fb-head {
-  transform-origin: 70px 70px;
-  transform: rotate(var(--head-tilt, 0deg)) translateY(var(--head-down, 0px));
-}
-.sa-avatar-fullbody[data-life="phones"] .av-fb-head { animation: avPhonesBob 1.15s ease-in-out infinite alternate; }
-.sa-avatar-fullbody[data-life="phones"] .av-mai-figure { animation: avPhonesBob 1.15s ease-in-out infinite alternate; }
-@keyframes avPhonesBob {
-  0%   { transform: rotate(-1.6deg) translateY(0); }
-  100% { transform: rotate(1.6deg) translateY(-1.4px); }
-}
-.sa-fb-svg .av-halo { transform-origin: 70px 44px; }
-/* تنفس طبيعي هادئ وتمايل خفيف (تصميم Gemini) على جسدي الصورتين */
-.sa-fb-svg .av-mai-body,
-.sa-fb-svg .av-rawi-body,
-.sa-fb-svg .av-breathe {
-  transform-box: fill-box;
-  transform-origin: 50% 88%;
-  animation: safBreathe 4.2s ease-in-out infinite;
-}
-@keyframes safBreathe {
-  0%, 100% { transform: scaleY(1) scaleX(1) translateY(0px); }
-  50% { transform: scaleY(1.022) scaleX(0.992) translateY(-2.5px); }
-}
-.sa-fb-svg .av-fb-glow {
-  transform-box: fill-box;
-  transform-origin: 50% 15%;
-  animation: safSwaySoft 5.4s ease-in-out infinite;
-}
-@keyframes safSwaySoft {
-  0%, 100% { transform: rotate(0deg); }
-  35% { transform: rotate(1.6deg); }
-  70% { transform: rotate(-1.4deg); }
-}
-/* ساقا راوي المتدليتان تتأرجحان بهدوء عند الجلوس على الحافة */
-.sa-fb-svg .av-leg { animation: avLegSwing 2.7s ease-in-out infinite alternate; }
-.sa-fb-svg .av-leg-left  { transform-origin: 56px 166px; }
-.sa-fb-svg .av-leg-right { transform-origin: 84px 166px; animation-delay: -1.35s; }
-@keyframes avLegSwing {
-  0%   { transform: rotate(-4.5deg); }
-  100% { transform: rotate(4.5deg); }
-}
-/* خطوات راوي: ساقان وذراعان متعاكسة، سعتها وطورها من سرعة المشي الفعلية */
-.sa-fb-svg .av-walk-leg-left {
-  transform-origin: 58px 148px;
-  transform: rotate(calc(var(--step-sin, 0) * var(--swing, 14deg)));
-}
-.sa-fb-svg .av-walk-leg-right {
-  transform-origin: 82px 148px;
-  transform: rotate(calc(var(--step-sin, 0) * var(--swing, 14deg) * -1));
-}
-.sa-fb-svg .av-walk-arm-left {
-  transform-origin: 46px 88px;
-  transform: rotate(calc(var(--step-sin, 0) * var(--swing, 14deg) * -0.72));
-}
-.sa-fb-svg .av-walk-arm-right {
-  transform-origin: 94px 88px;
-  transform: rotate(calc(var(--step-sin, 0) * var(--swing, 14deg) * 0.72));
-}
-/* ذراعا التوازن عند خوف الحافة تتمايلان ببطء بحثاً عن الاتزان */
-.sa-fb-svg .av-balance-arm { animation: avBalanceSway 0.85s ease-in-out infinite alternate; }
-.sa-fb-svg .av-balance-arm-left { transform-origin: 46px 88px; }
-.sa-fb-svg .av-balance-arm-right { transform-origin: 94px 88px; animation-delay: -0.42s; }
-@keyframes avBalanceSway {
-  0%   { transform: rotate(-4deg); }
-  100% { transform: rotate(4deg); }
-}
-/* قلب الصفحة وبخار القهوة ورفع الفنجان للفم */
-.sa-fb-svg .av-page-turn { transform-origin: 70px 130px; animation: avPageTurn 4.4s ease-in-out infinite; }
-@keyframes avPageTurn {
-  0%, 62%, 100% { opacity: 0; transform: scaleX(0.25); }
-  76%, 88%      { opacity: 0.9; transform: scaleX(1); }
-}
-.sa-fb-svg .av-steam { opacity: 0; animation: avSteamRise 2.3s ease-in-out infinite; }
-.sa-fb-svg .av-steam-2 { animation-delay: 0.7s; }
-@keyframes avSteamRise {
-  0%   { opacity: 0; transform: translateY(3px); }
-  35%  { opacity: 0.85; }
-  100% { opacity: 0; transform: translateY(-4px); }
-}
-.sa-fb-svg .av-sip-arm { transform-origin: 94px 88px; animation: avSip 4.6s ease-in-out infinite; }
-@keyframes avSip {
-  0%, 52%, 100% { transform: translate(0, 0) rotate(0deg); }
-  68%, 84%      { transform: translate(-13px, -21px) rotate(-16deg); }
-}
-.sa-fb-svg .av-mai-cup { animation: avMaiSip 4.6s ease-in-out infinite; }
-@keyframes avMaiSip {
-  0%, 52%, 100% { transform: translate(103px, 78px) rotate(0deg); }
-  68%, 84%      { transform: translate(84px, 62px) rotate(-14deg); }
-}
-/* يد راوي تلوّح، ونغمات السماعة تطفو بنعومة */
-.sa-fb-svg .av-wave-arm { transform-origin: 94px 88px; animation: avWaveArm 0.9s ease-in-out infinite alternate; }
-@keyframes avWaveArm {
-  0%   { transform: rotate(-9deg); }
-  100% { transform: rotate(10deg); }
-}
-.sa-fb-svg .av-note { animation: avNoteFloat 2.4s ease-in-out infinite; }
-.sa-fb-svg .av-note-2 { animation-delay: 1.1s; }
-@keyframes avNoteFloat {
-  0%, 100% { opacity: 0.35; transform: translateY(2px); }
-  50%      { opacity: 1; transform: translateY(-3px); }
-}
-
-/* تمرير المؤشر فوق جسم جالس: تلويح ترحيبي (ما عدا الهدوء/تقليل الحركة) */
-.sa-home-layer:not(.is-calm) .sa-home-actor:hover .sa-avatar-fullbody[data-life="read"] .av-pose-book,
-.sa-home-layer:not(.is-calm) .sa-home-actor:hover .sa-avatar-fullbody[data-life="coffee"] .av-pose-book,
-.sa-home-layer:not(.is-calm) .sa-home-actor:hover .sa-avatar-fullbody[data-life="coffee"] .av-pose-coffee,
-.sa-home-layer:not(.is-calm) .sa-home-actor:hover .sa-avatar-fullbody[data-life="phones"] .av-pose-phones,
-.sa-home-layer:not(.is-calm) .sa-home-actor:hover .sa-avatar-fullbody[data-life="phones"] .av-pose-phones-head { opacity: 0; }
-.sa-home-layer:not(.is-calm) .sa-home-actor:hover .sa-avatar-fullbody[data-life="read"] .av-pose-wave,
-.sa-home-layer:not(.is-calm) .sa-home-actor:hover .sa-avatar-fullbody[data-life="coffee"] .av-pose-wave,
-.sa-home-layer:not(.is-calm) .sa-home-actor:hover .sa-avatar-fullbody[data-life="phones"] .av-pose-wave { opacity: 1; }
-
-
-/* ============================================================================
- * أفاتار «راوي»: صورة حقيقية مضمّنة، دائرية بوجه واضح وكبير
- * ========================================================================== */
+.sa-avatar-dock { width: 40px; height: 40px; }
 .sa-avatar-photo .sa-photo-clip {
   position: absolute;
   inset: 0;
   border-radius: 50%;
   overflow: hidden;
   border: 2px solid #fff;
-  box-shadow: 0 6px 18px rgba(45, 16, 16, 0.20), 0 0 0 1.5px rgba(198, 40, 40, 0.28);
+  box-shadow: 0 4px 14px rgba(45, 16, 16, 0.22), 0 0 0 1.5px rgba(198, 40, 40, 0.35);
   background: #fff;
+  contain: layout paint;
 }
 .sa-avatar-photo .sa-photo-img {
   width: 100%;
   height: 100%;
   display: block;
   object-fit: cover;
-  /* الوجه في أعلى الصورة: تركيز القصّ عليه وتكبيره ليبقى واضحاً حتى في الدوك */
-  object-position: 50% 0%;
-  transform: scale(1.35);
-  transform-origin: 50% 3%;
   user-select: none;
   -webkit-user-drag: none;
-}
-.sa-avatar-photo .sa-photo-ring {
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px dashed rgba(198, 40, 40, 0.45);
-  animation: avPhotoRing 14s linear infinite;
   pointer-events: none;
 }
-@keyframes avPhotoRing {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
+/* قصّ الوجه من الصورتين المعطاتين فقط، بموضع ثابت بلا أي حركة */
+.sa-avatar-photo .sa-photo-img {
+  position: absolute;
+  max-width: none;
 }
-.sa-avatar-photo[data-state="welcome"] .sa-photo-clip {
-  animation: avPhotoWelcome 0.9s ease-in-out 2;
+.sa-avatar-photo[data-persona="mai"] .sa-photo-clip { background: #fff; }
+.sa-avatar-photo[data-persona="mai"] .sa-photo-img {
+  width: 250%;
+  height: 250%;
+  left: -75%;
+  top: 4%;
 }
-@keyframes avPhotoWelcome {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-2.5px); }
+.sa-avatar-photo[data-persona="rawi"] .sa-photo-clip { background: #B10304; }
+.sa-avatar-photo[data-persona="rawi"] .sa-photo-img {
+  width: 220%;
+  height: 330%;
+  left: -60%;
+  top: 10%;
 }
-/* نقاط التفكير/الكتابة فوق صورة راوي */
+.sa-dock-presence {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--success-bright, #16A34A);
+  border: 2px solid #fff;
+  z-index: 2;
+  pointer-events: none;
+}
 .sa-avatar-photo .sa-photo-think {
   position: absolute;
   top: -6px;
@@ -594,208 +250,194 @@
   box-shadow: 0 4px 12px rgba(45, 16, 16, 0.14);
 }
 .sa-avatar-photo[data-state="thinking"] .sa-photo-think,
-.sa-avatar-photo[data-state="typing"] .sa-photo-think {
-  display: inline-flex;
-}
+.sa-avatar-photo[data-state="typing"] .sa-photo-think { display: inline-flex; }
 .sa-avatar-photo .sa-photo-think span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
+  width: 5px; height: 5px; border-radius: 50%;
   background: var(--brand-500, #C62828);
   animation: saTypingBounce 1.1s ease-in-out infinite;
 }
 .sa-avatar-photo .sa-photo-think span:nth-child(2) { animation-delay: 0.16s; }
 .sa-avatar-photo .sa-photo-think span:nth-child(3) { animation-delay: 0.32s; }
-
-.sa-avatar-mai-photo .sa-photo-img {
-  object-position: 50% 0%;
-  transform: scale(1.3);
-  transform-origin: 50% 4%;
-}
-
-/* بطاقة صفحة المساعد المقفلة لغير المسجل */
-.sa-locked-card {
-  border-radius: 28px;
-  padding: 34px 22px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 14px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(254, 242, 242, 0.86));
-}
-
-/* أفاتارات مفتاح اختيار الشخصية في إعدادات الحساب */
-.sa-persona-opt .sa-avatar-frame.size-sm {
-  width: 38px;
-  height: 38px;
-}
-.sa-persona-opt {
-  padding: 7px 10px;
-  font-size: 0.9rem;
-}
-.sa-persona-opt.active .sa-avatar-photo .sa-photo-clip {
-  box-shadow: 0 4px 12px rgba(45, 16, 16, 0.25), 0 0 0 2px rgba(255, 255, 255, 0.85);
-}
+.sa-persona-opt .sa-avatar-frame.size-sm { width: 38px; height: 38px; }
 
 /* ============================================================================
- * 3. فقاعة المساعدة العائمة ونافذة المحادثة الزجاجية المنحنية
+ * 3. محادثة واحدة داخل الموقع ومسرح الأفاتار الحي داخلها
+ * المسرح واللوحة بأبعاد ثابتة؛ الوضعيات والإطار يتبدلان بـ transform
+ * وopacity فقط داخل المسرح، فلا يدفع شيءٌ المحتوى ولا يقفز التخطيط.
+ * نصف الجسم العلوي غالباً، والجسم الكامل نادراً (data-framing).
  * ========================================================================== */
 .sa-widget-root {
   position: fixed;
-  left: 22px;
-  bottom: calc(24px + var(--safe-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(86px + var(--safe-bottom, 0px));
   z-index: 75;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
   pointer-events: none;
 }
-
-.sa-widget-root > * {
-  pointer-events: auto;
-}
-
-/* زر الفقاعة العائمة */
-.sa-launcher-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px 6px 16px;
-  border-radius: var(--radius-pill, 999px);
-  border: 1.5px solid var(--brand-border, rgba(198, 40, 40, 0.24));
-  background: rgba(255, 255, 255, 0.90);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  box-shadow:
-    0 14px 36px rgba(45, 16, 16, 0.16),
-    0 4px 14px var(--brand-soft, rgba(198, 40, 40, 0.12)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  color: var(--ink-900, #1C1616);
-  cursor: pointer;
-  transition: transform 0.25s var(--spring, cubic-bezier(0.22, 1, 0.36, 1)),
-              box-shadow 0.25s var(--spring, cubic-bezier(0.22, 1, 0.36, 1)),
-              border-color 0.2s ease;
-}
-
-.sa-launcher-btn:hover {
-  transform: translateY(-3px);
-  border-color: var(--brand-500, #C62828);
-  box-shadow:
-    0 20px 44px rgba(45, 16, 16, 0.20),
-    0 6px 20px var(--brand-glow, rgba(198, 40, 40, 0.26));
-}
-
-.sa-launcher-btn:active {
-  transform: scale(0.95);
-}
-
-.sa-launcher-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: right;
-  line-height: 1.25;
-}
-
-.sa-launcher-text strong {
-  font-family: var(--font-display, 'Tajawal', sans-serif);
-  font-size: 0.92rem;
-  font-weight: 800;
-  color: var(--ink-900, #1C1616);
-}
-
-.sa-launcher-text small {
-  font-size: 0.72rem;
-  color: var(--brand-600, #A51D24);
-  font-weight: 600;
-}
-
-.sa-launcher-status-dot {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--success-bright, #16A34A);
-  border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.35);
-}
-
-/* نافذة المحادثة العائمة */
+.sa-widget-root > * { pointer-events: auto; }
 .sa-panel {
-  width: min(392px, calc(100vw - 28px));
-  height: min(600px, calc(100vh - 130px));
-  max-height: min(600px, calc(100vh - 130px));
+  width: min(400px, calc(100vw - 24px));
+  height: min(640px, calc(100vh - 112px));
+  height: min(640px, calc(100dvh - 112px));
   border-radius: 28px;
-  background: rgba(255, 255, 255, 0.93);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(26px) saturate(190%);
   -webkit-backdrop-filter: blur(26px) saturate(190%);
   border: 1px solid var(--brand-border, rgba(198, 40, 40, 0.22));
-  box-shadow:
-    0 26px 64px rgba(38, 14, 14, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  box-shadow: 0 26px 64px rgba(38, 14, 14, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.96);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  /* بلا أنيميشن دخول: البطاقة تُعاد رسمها مع كل حالة، وأي حركة دخول
-     متكررة تُقرأ اهتزازاً — تظهر ثابتة بأبعاد ثابتة فوراً */
+  contain: layout paint;
+  /* بلا أنيميشن دخول: تظهر ثابتة بأبعادها النهائية فوراً */
 }
-
 .sa-panel-header {
-  padding: 14px 16px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(254, 242, 242, 0.88));
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.97), rgba(254, 242, 242, 0.9));
   border-bottom: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
+}
+.sa-stage-slot { flex: 0 0 auto; width: 124px; height: 158px; }
+.sa-chat-stage {
+  position: relative;
+  display: block;
+  width: 124px;
+  height: 158px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--brand-border, rgba(198, 40, 40, 0.22));
+  box-shadow: 0 10px 26px rgba(45, 16, 16, 0.16);
+  contain: layout paint;
+  user-select: none;
+}
+.sa-chat-stage[data-persona="rawi"] { background: #B10304; }
+.sa-chat-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  transition: transform 0.9s ease;
+  will-change: transform;
+}
+/* نصف الجسم العلوي غالباً */
+.sa-chat-stage[data-persona="mai"][data-framing="upper"] .sa-chat-img {
+  object-position: 50% 0%;
+  transform: scale(1.9);
+  transform-origin: 50% 0%;
+}
+.sa-chat-stage[data-persona="rawi"][data-framing="upper"] .sa-chat-img {
+  object-position: 50% 0%;
+  transform: scale(1.62);
+  transform-origin: 50% 0%;
+}
+/* الجسم الكامل نادراً: تصغير داخل نفس المسرح الثابت */
+.sa-chat-stage[data-persona="mai"][data-framing="full"] .sa-chat-img {
+  object-position: 50% 50%;
+  transform: scale(1);
+  transform-origin: 50% 50%;
+}
+.sa-chat-stage[data-persona="rawi"][data-framing="full"] .sa-chat-img {
+  object-fit: contain;
+  object-position: 50% 50%;
+  transform: scale(1);
+  transform-origin: 50% 50%;
+}
+.sa-life-props {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.sa-life-props .sa-prop {
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+.sa-chat-stage[data-life="read"] .sa-prop-book,
+.sa-chat-stage[data-life="coffee"] .sa-prop-coffee,
+.sa-chat-stage[data-life="phones"] .sa-prop-phones,
+.sa-chat-stage[data-life="wave"] .sa-prop-wave { opacity: 1; }
+/* السماعة بمقياس رأس كل شخصية في إطار نصف الجسم العلوي */
+.sa-chat-stage[data-persona="mai"] .sa-prop-phones { transform: scale(0.86); transform-origin: 50% 24%; }
+.sa-chat-stage[data-persona="rawi"] .sa-prop-phones { transform: scale(0.6); transform-origin: 50% 16%; }
+.sa-life-props .sa-cup { transform: translate(112px, 138px); }
+.sa-chat-stage[data-life="coffee"] .sa-cup { animation: saCupSip 4.4s ease-in-out infinite; }
+@keyframes saCupSip {
+  0%, 55%, 100% { transform: translate(112px, 138px) rotate(0deg); }
+  72%, 86% { transform: translate(98px, 118px) rotate(-10deg); }
+}
+.sa-life-props .sa-steam { opacity: 0; animation: saSteamRise 2.3s ease-in-out infinite; }
+.sa-life-props .sa-steam-2 { animation-delay: 0.7s; }
+@keyframes saSteamRise {
+  0% { opacity: 0; transform: translateY(3px); }
+  35% { opacity: 0.85; }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+.sa-life-props .sa-page-turn { transform-origin: 70px 154px; animation: saPageTurn 4.4s ease-in-out infinite; }
+@keyframes saPageTurn {
+  0%, 62%, 100% { opacity: 0; transform: scaleX(0.25); }
+  76%, 88% { opacity: 0.9; transform: scaleX(1); }
+}
+.sa-life-props .sa-note { animation: saNoteFloat 2.4s ease-in-out infinite; }
+.sa-life-props .sa-note-2 { animation-delay: 1.1s; }
+@keyframes saNoteFloat {
+  0%, 100% { opacity: 0.35; transform: translateY(2px); }
+  50% { opacity: 1; transform: translateY(-3px); }
+}
+.sa-chat-presence {
+  position: absolute;
+  bottom: 8px;
+  inset-inline-end: 8px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--success-bright, #16A34A);
+  border: 2.5px solid #fff;
+  box-shadow: 0 2px 8px rgba(21, 128, 61, 0.4);
+  z-index: 2;
+}
+.sa-persona-meta {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  justify-content: center;
+  gap: 3px;
 }
-
-.sa-panel-head-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.sa-persona-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.sa-persona-meta h3 {
-  font-size: 1rem;
-  line-height: 1.25;
-  color: var(--ink-900, #1C1616);
-}
-
+.sa-persona-meta h3 { font-size: 1.35rem; line-height: 1.2; color: var(--ink-900, #1C1616); }
+.sa-persona-role { font-size: 0.82rem; font-weight: 600; color: var(--text-secondary, #5D5151); line-height: 1.5; }
 .sa-state-caption {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.75rem;
-  font-weight: 600;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
   color: var(--brand-600, #A51D24);
+  min-height: 20px;
 }
-
-.sa-state-caption i,
-.sa-state-caption svg {
-  width: 12px;
-  height: 12px;
+.sa-state-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  background: var(--success-bright, #16A34A);
 }
-
 .sa-panel-head-actions {
+  flex: 0 0 auto;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 6px;
 }
+.sa-panel-head-actions .icon-only-btn { width: 38px; height: 38px; flex-shrink: 0; }
 
-/* مفتاح التبديل بين «مي» و«راوي» — يظهر في إعدادات الحساب الشخصية فقط */
+/* مفتاح التبديل بين «مي» و«راوي» — في إعدادات الحساب الشخصية فقط */
 .sa-persona-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -805,61 +447,46 @@
   background: rgba(34, 24, 24, 0.055);
   border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
 }
-
 .sa-persona-opt {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: var(--radius-pill, 999px);
   border: none;
   background: transparent;
   color: var(--text-secondary, #5D5151);
-  font-size: 0.79rem;
+  font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
-
-.sa-persona-opt i,
-.sa-persona-opt svg {
-  width: 14px;
-  height: 14px;
-}
-
 .sa-persona-opt.active {
   background: linear-gradient(135deg, var(--brand-500, #C62828), var(--brand-600, #A51D24));
   color: #fff;
   box-shadow: 0 5px 14px var(--brand-glow, rgba(198, 40, 40, 0.28));
 }
+.sa-persona-opt.active .sa-photo-clip {
+  box-shadow: 0 4px 12px rgba(45, 16, 16, 0.25), 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
 
-/* منطقة المحادثة والرسائل */
+/* منطقة الرسائل: ارتفاع مرن داخل لوحة ثابتة، وتمرير داخلي فقط */
 .sa-messages {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 11px;
   background: rgba(250, 247, 245, 0.56);
 }
-
-.sa-msg-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 88%;
-}
-
-.sa-msg-row.assistant {
-  align-self: flex-start;
-}
-
-.sa-msg-row.user {
-  align-self: flex-end;
-}
-
+.sa-msg-row { display: flex; flex-direction: column; gap: 6px; max-width: 88%; }
+.sa-msg-row.assistant { align-self: flex-start; }
+.sa-msg-row.user { align-self: flex-end; }
 .sa-bubble {
   padding: 10px 14px;
   border-radius: 18px;
@@ -868,7 +495,6 @@
   white-space: pre-line;
   word-break: break-word;
 }
-
 .sa-msg-row.assistant .sa-bubble {
   background: #fff;
   color: var(--ink-900, #1C1616);
@@ -876,138 +502,87 @@
   border-top-right-radius: 6px;
   box-shadow: 0 4px 14px rgba(45, 16, 16, 0.045);
 }
-
 .sa-msg-row.user .sa-bubble {
   background: linear-gradient(135deg, var(--brand-500, #C62828), var(--brand-600, #A51D24));
   color: #fff;
   border-top-left-radius: 6px;
   box-shadow: 0 6px 16px var(--brand-glow, rgba(198, 40, 40, 0.24));
 }
-
-.sa-msg-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
+.sa-msg-links { display: flex; flex-wrap: wrap; gap: 6px; }
 .sa-msg-link-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  display: inline-flex; align-items: center; gap: 5px;
   padding: 6px 11px;
   border-radius: var(--radius-pill, 999px);
   border: 1px solid var(--brand-border, rgba(198, 40, 40, 0.24));
   background: rgba(255, 255, 255, 0.92);
   color: var(--brand-600, #A51D24);
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  font-size: 0.78rem; font-weight: 700; cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
 }
-
-.sa-msg-link-chip:hover {
-  background: var(--brand-500, #C62828);
-  color: #fff;
-  transform: translateY(-1px);
-}
-
-.sa-msg-link-chip i,
-.sa-msg-link-chip svg {
-  width: 13px;
-  height: 13px;
-}
-
-/* مؤشر التفكير / الكتابة داخل المحادثة */
+.sa-msg-link-chip:hover { background: var(--brand-500, #C62828); color: #fff; }
+.sa-msg-link-chip i, .sa-msg-link-chip svg { width: 13px; height: 13px; }
 .sa-typing-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+  display: inline-flex; align-items: center; gap: 7px;
   padding: 9px 14px;
-  border-radius: 18px;
-  border-top-right-radius: 6px;
+  border-radius: 18px; border-top-right-radius: 6px;
   background: #fff;
   border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
   color: var(--text-secondary, #5D5151);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.8rem; font-weight: 600;
   width: fit-content;
 }
-
-.sa-typing-dots {
-  display: inline-flex;
-  gap: 3px;
-}
-
+.sa-typing-dots { display: inline-flex; gap: 3px; }
 .sa-typing-dots span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  width: 6px; height: 6px; border-radius: 50%;
   background: var(--brand-500, #C62828);
   animation: saTypingBounce 1.1s ease-in-out infinite;
 }
-
 .sa-typing-dots span:nth-child(2) { animation-delay: 0.16s; }
 .sa-typing-dots span:nth-child(3) { animation-delay: 0.32s; }
-
-@keyframes saTypingBounce {
-  0%, 80%, 100% { opacity: 0.35; }
-  40%           { opacity: 1; }
-}
-
-/* شريط الاقتراحات السريعة وإدخال الرسالة */
+@keyframes saTypingBounce { 0%, 80%, 100% { opacity: 0.35; } 40% { opacity: 1; } }
 .sa-quick-chips {
-  padding: 8px 14px 4px;
+  flex: 0 0 auto;
+  height: 46px;
+  padding: 7px 14px;
   display: flex;
   align-items: center;
   gap: 6px;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
   background: rgba(255, 255, 255, 0.86);
   border-top: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
 }
-
 .sa-quick-chips::-webkit-scrollbar { display: none; }
-
 .sa-quick-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  display: inline-flex; align-items: center; gap: 5px;
   padding: 6px 11px;
   border-radius: var(--radius-pill, 999px);
   border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.09));
   background: var(--bg-paper, #FAF7F5);
   color: var(--ink-800, #2C2222);
-  font-size: 0.77rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
+  font-size: 0.77rem; font-weight: 600; white-space: nowrap; cursor: pointer;
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
-
 .sa-quick-chip:hover {
   background: var(--brand-soft, rgba(198, 40, 40, 0.10));
   border-color: var(--brand-border, rgba(198, 40, 40, 0.24));
   color: var(--brand-600, #A51D24);
 }
-
-.sa-quick-chip i,
-.sa-quick-chip svg {
-  width: 13px;
-  height: 13px;
-  color: var(--brand-500, #C62828);
-}
-
+.sa-quick-chip i, .sa-quick-chip svg { width: 13px; height: 13px; color: var(--brand-500, #C62828); }
 .sa-input-form {
+  flex: 0 0 auto;
+  height: 64px;
   padding: 10px 14px 12px;
   display: flex;
   align-items: center;
   gap: 8px;
   background: #fff;
 }
-
 .sa-input-field {
   flex: 1;
   min-width: 0;
+  height: 42px;
   padding: 10px 14px;
   border-radius: var(--radius-pill, 999px);
   border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.10));
@@ -1015,261 +590,43 @@
   color: var(--ink-900, #1C1616);
   font-size: 0.88rem;
 }
-
 .sa-input-field:focus {
   outline: none;
   border-color: var(--brand-500, #C62828);
   background: #fff;
   box-shadow: 0 0 0 3px var(--brand-soft, rgba(198, 40, 40, 0.10));
 }
-
 .sa-send-btn {
-  width: 40px;
-  height: 40px;
+  width: 42px; height: 42px;
   border-radius: 50%;
   border: none;
   background: linear-gradient(135deg, var(--brand-500, #C62828), var(--brand-600, #A51D24));
   color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0;
   box-shadow: 0 6px 16px var(--brand-glow, rgba(198, 40, 40, 0.26));
-  transition: transform 0.18s ease, opacity 0.18s ease;
+  transition: opacity 0.18s ease;
 }
-
-.sa-send-btn:hover:not(:disabled) { transform: scale(1.06); }
-.sa-send-btn:active:not(:disabled) { transform: scale(0.92); }
 .sa-send-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.sa-send-btn i,
-.sa-send-btn svg { width: 17px; height: 17px; }
+.sa-send-btn i, .sa-send-btn svg { width: 17px; height: 17px; }
 
-/* ============================================================================
- * 4. نسخة الصفحة الكاملة للمساعدة (Desktop Split + Mobile Stacked)
- * ========================================================================== */
-.sa-page-grid {
-  display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 20px;
-  align-items: start;
+@media (max-width: 560px) {
+  .dock-icon-btn.dock-assistant-btn {
+    width: 50px; min-width: 50px; max-width: 50px; flex-basis: 50px; height: 44px;
+  }
+  .sa-avatar-dock { width: 38px; height: 38px; }
+  .sa-panel { height: min(620px, calc(100vh - 104px)); height: min(620px, calc(100dvh - 104px)); }
+  .sa-panel-header { padding: 12px; gap: 10px; }
+  .sa-stage-slot, .sa-chat-stage { width: 104px; height: 140px; }
+  .sa-persona-meta h3 { font-size: 1.2rem; }
 }
-
-.sa-page-sidebar {
-  padding: 24px 20px;
-  border-radius: 28px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 14px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.90), rgba(254, 242, 242, 0.84));
-}
-
-.sa-page-bio {
-  font-size: 0.86rem;
-  color: var(--text-secondary, #5D5151);
-  line-height: 1.72;
-}
-
-.sa-page-capabilities {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: right;
-  padding-top: 10px;
-  border-top: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
-}
-
-.sa-cap-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.82rem;
-  color: var(--ink-800, #2C2222);
-  padding: 7px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid var(--glass-border, rgba(34, 24, 24, 0.07));
-}
-
-.sa-cap-item i,
-.sa-cap-item svg {
-  width: 15px;
-  height: 15px;
-  color: var(--brand-500, #C62828);
-  flex-shrink: 0;
-}
-
-.sa-page-chat-card {
-  border-radius: 28px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  min-height: 540px;
-  max-height: 74vh;
-}
-
-.sa-page-chat-bar {
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--glass-border, rgba(34, 24, 24, 0.08));
-  background: rgba(255, 255, 255, 0.88);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* ============================================================================
- * 5. التجاوب مع الشاشات الصغيرة واحترام prefers-reduced-motion
- * ========================================================================== */
-@media (max-width: 860px) {
-  .sa-page-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .sa-page-sidebar {
-    padding: 18px 16px;
-  }
-
-  .sa-avatar-frame.size-lg {
-    width: 96px;
-    height: 96px;
-  }
-
-  .sa-page-chat-card {
-    min-height: 440px;
-    max-height: none;
-  }
-}
-
-@media (max-width: 720px) {
-  .quote-ribbon-inner {
-    padding: 6px 12px;
-    gap: 8px;
-    justify-content: space-between;
-  }
-
-  .quote-ribbon-content {
-    text-align: center;
-    justify-content: center;
-  }
-
-  .quote-ribbon-text {
-    font-size: 0.78rem;
-  }
-
-  .quote-ribbon-author {
-    font-size: 0.72rem;
-  }
-
-  /* إبعاد الفقاعة العائمة عن الشريط السفلي .store-dock بمساحة مريحة وآمنة */
-  .sa-widget-root {
-    left: 14px;
-    bottom: calc(82px + var(--safe-bottom, 0px));
-  }
-
-  .sa-launcher-btn {
-    padding: 5px;
-    border-radius: 50%;
-  }
-
-  .sa-launcher-text {
-    display: none;
-  }
-
-  .sa-panel {
-    width: calc(100vw - 24px);
-    max-height: min(68vh, 520px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sa-avatar-svg .av-halo,
-  .sa-avatar-svg .av-breathe,
-  .sa-avatar-svg .av-head,
-  .sa-avatar-svg .av-sway-accent,
-  .sa-avatar-svg .av-blink,
-  .sa-avatar-svg .av-lens-glint,
-  .sa-avatar-svg .av-book,
-  .sa-avatar-svg .av-wave-hand,
-  .sa-avatar-svg .av-think-dot-1,
-  .sa-avatar-svg .av-think-dot-2,
-  .sa-avatar-svg .av-think-dot-3,
-  .sa-avatar-svg .av-type-sparks,
-  .sa-avatar-svg .av-pose-book,
-  .sa-avatar-svg .av-pose-coffee,
-  .sa-avatar-svg .av-pose-head,
-  .sa-avatar-svg .av-eyes-pupils,
-  .sa-avatar-svg .av-mouth-calm,
-  .sa-avatar-svg .av-mouth-smile,
-  .sa-avatar-svg .av-steam,
-  .sa-avatar-svg .av-leg,
-  .sa-fb-svg .av-mai-figure,
-  .sa-fb-svg .av-rawi-figure,
-  .sa-fb-svg .av-fb-head,
-  .sa-fb-svg .av-walk-leg,
-  .sa-fb-svg .av-walk-arm,
-  .sa-fb-svg .av-sip-arm,
-  .sa-fb-svg .av-mai-cup,
-  .sa-fb-svg .av-wave-arm,
-  .sa-fb-svg .av-balance-arm,
-  .sa-fb-svg .av-note,
-  .sa-fb-svg .av-page-turn,
-  .dock-assistant-btn.is-home-inside .dock-assistant-icon,
-  .saf-ai-star-icon,
-  .sa-home-aura,
-  .sa-fb-svg .av-mai-body,
-  .sa-fb-svg .av-breathe,
-  .sa-fb-svg .av-fb-glow,
-  .sa-home-actor .sa-avatar-svg,
-  .sa-avatar-photo .sa-photo-ring,
-  .sa-avatar-photo .sa-photo-clip,
-  .sa-avatar-photo .sa-photo-think span,
-  .sa-avatar-perch,
-  .sa-typing-dots span {
+  .sa-chat-img, .sa-life-props .sa-prop { transition: none !important; }
+  .sa-life-props .sa-cup, .sa-life-props .sa-steam, .sa-life-props .sa-page-turn,
+  .sa-life-props .sa-note, .sa-typing-dots span, .sa-photo-think span {
     animation: none !important;
   }
-
-  /* بلا حركة: وضعية قراءة ساكنة (كتاب ظاهر، بلا قهوة ولا تلويح) */
-  .sa-avatar-svg .av-pose-book { opacity: 1 !important; transform: none !important; }
-  .sa-avatar-svg .av-pose-coffee { opacity: 0 !important; }
-  .sa-avatar-svg .av-wave-hand { opacity: 0 !important; }
-  .sa-avatar-frame[data-state="welcome"] .av-wave-hand { opacity: 1 !important; transform: none !important; }
-  .sa-avatar-svg .av-mouth-calm { opacity: 1 !important; }
-  .sa-avatar-svg .av-mouth-smile { opacity: 0 !important; }
-  .sa-avatar-frame[data-state="welcome"] .av-mouth-calm { opacity: 0 !important; }
-  .sa-avatar-frame[data-state="welcome"] .av-mouth-smile { opacity: 1 !important; }
-  /* منزل المساعد بلا حركة: جالس ساكن يقرأ فوق الشريط */
-  .sa-avatar-fullbody .av-pose-book { opacity: 1 !important; }
-  .sa-avatar-fullbody .av-pose-coffee,
-  .sa-avatar-fullbody .av-pose-phones,
-  .sa-avatar-fullbody .av-pose-phones-head,
-  .sa-avatar-fullbody .av-pose-wave,
-  .sa-avatar-fullbody .av-pose-walk,
-  .sa-avatar-fullbody .av-pose-balance,
-  .sa-avatar-fullbody .av-mai-shoes,
-  .sa-avatar-fullbody .av-legs-walk { opacity: 0 !important; }
-  .sa-avatar-fullbody .av-legs-sit { opacity: 1 !important; }
-  .sa-fb-svg .av-mai-figure,
-  .sa-fb-svg .av-rawi-figure,
-  .sa-fb-svg .av-fb-head,
-  .sa-fb-svg .av-walk-leg-left,
-  .sa-fb-svg .av-walk-leg-right,
-  .sa-fb-svg .av-walk-arm-left,
-  .sa-fb-svg .av-walk-arm-right { transform: none !important; }
-  .sa-home-figure { transform: none !important; opacity: 1 !important; }
-  .sa-home-actor:hover .sa-avatar-fullbody .av-pose-wave { opacity: 0 !important; }
-  .sa-home-actor:hover .sa-avatar-fullbody .av-pose-book { opacity: 1 !important; }
-
-  .sa-home-bubble { transition: none !important; }
-  .sa-home-actor .sa-avatar-svg { transition: none !important; }
-  .quote-ribbon-content {
-    transform: none !important;
-    transition: opacity 0.15s ease !important;
-  }
+  .quote-ribbon-content, .hero-quote-content { transform: none !important; transition: opacity 0.15s ease !important; }
 }
 
 /* ============================================================================
@@ -1299,7 +656,7 @@
   font-size: 0.95rem;
   line-height: 1.7;
   color: var(--text-muted, #8B7E7E);
-  transition: opacity 0.34s var(--spring, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: opacity 0.34s ease;
 }
 .hero-quote-content.is-fading { opacity: 0; }
 .hero-quote-mark {
@@ -1336,265 +693,6 @@
   color: var(--brand-600, #A51D24);
 }
 .hero-quote-author::before { content: "— "; opacity: 0.7; }
-
-/* ============================================================================
- * 4. منزل المساعد فوق الشريط السفلي العائم + أيقونته داخل الشريط:
- * طبقة overlay ثابتة لا تدفع المحتوى؛ جسما مي وراوي (أو أحدهما) أكبر
- * وبمظهر ثلاثي الأبعاد: منظور وطبقات (ظل أرضي/جسم/فقاعة) ودوران rotateY
- * عند تغيير الاتجاه وجلوس/قيام ناعم. أيقونة الشريط رمز ذكاء اصطناعي
- * (sparkles) تنبض وهما بالداخل. إلغاء المنزل يخفي الجسمين وتبقى الأيقونة؛
- * إخفاء المساعد كلياً من إعدادات الحساب يخفيهما معاً. بلا اهتزاز إطلاقاً.
- * ========================================================================== */
-.store-dock,
-.dock-items-wrap {
-  overflow: visible;
-}
-.dock-icon-btn.dock-assistant-btn {
-  position: relative;
-  overflow: visible;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 54px;
-  min-height: 48px;
-  padding: 4px 7px;
-  gap: 2px;
-}
-/* نجمة الذكاء الاصطناعي المتوهجة (تصميم Gemini كما هو، بمقياس الشريط) */
-.dock-assistant-btn .dock-assistant-icon {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #e11d48 0%, #c81e32 52%, #881322 100%);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  box-shadow:
-    0 12px 28px -6px rgba(200, 30, 50, 0.55),
-    inset 0 1px 1px rgba(255, 255, 255, 0.65);
-  flex-shrink: 0;
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
-}
-.dock-assistant-btn:hover .dock-assistant-icon {
-  transform: translateY(-3px) scale(1.05);
-  box-shadow:
-    0 18px 34px -6px rgba(200, 30, 50, 0.68),
-    0 0 24px rgba(225, 29, 72, 0.42),
-    inset 0 1px 1px rgba(255, 255, 255, 0.8);
-}
-.dock-assistant-btn:active .dock-assistant-icon { transform: scale(0.96); }
-.dock-assistant-btn .dock-assistant-icon svg,
-.dock-assistant-btn .dock-assistant-icon i {
-  width: 19px;
-  height: 19px;
-}
-.saf-ai-star-icon { animation: starSparkleIdle 3.2s ease-in-out infinite; }
-@keyframes starSparkleIdle {
-  0%, 100% { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 4px rgba(255,255,255,0.65)); }
-  50% { transform: scale(1.14) rotate(12deg); filter: drop-shadow(0 0 10px rgba(255,230,235,0.95)); }
-}
-.dock-assistant-btn.is-home-inside .saf-ai-star-icon {
-  animation: starSparkleActive 1.6s linear infinite;
-}
-@keyframes starSparkleActive {
-  0% { transform: scale(1) rotate(0deg); }
-  50% { transform: scale(1.22) rotate(180deg); }
-  100% { transform: scale(1) rotate(360deg); }
-}
-/* الجسمان داخل أيقونة الشريط: رمز الذكاء الاصطناعي ينبض بهدوء ويلمع */
-.dock-assistant-btn.is-home-inside .dock-assistant-icon {
-  animation: saIconHomePulse 1.6s ease-in-out infinite;
-  box-shadow: 0 5px 18px var(--brand-glow, rgba(198, 40, 40, 0.45)),
-    0 0 0 4px rgba(198, 40, 40, 0.16);
-}
-@keyframes saIconHomePulse {
-  0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.13); }
-}
-.dock-assistant-btn .dock-assistant-name {
-  font-weight: 800;
-  font-size: 0.72rem;
-  line-height: 1.2;
-  color: var(--brand-600, #A51D24);
-}
-.dock-assistant-btn::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  inset-inline-end: 8px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--success-bright, #16A34A);
-  border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.35);
-  z-index: 7;
-}
-
-/* طبقة المنزل: تغطي الشاشة دون حجب اللمس، والأجسام وحدها قابلة للضغط */
-.sa-home-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 74;
-  pointer-events: none;
-}
-.sa-home-layer.is-hidden { display: none; }
-
-/* الجسم الحي: زر overlay بأبعاد ثابتة، موضعه يُقاد بـ transform فقط */
-.sa-home-actor {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 112px;
-  height: 156px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  pointer-events: auto;
-  /* منظور منصة Gemini ثلاثية الأبعاد كما هو */
-  perspective: 1100px;
-  transform-style: preserve-3d;
-  -webkit-tap-highlight-color: transparent;
-  will-change: transform;
-}
-.sa-home-actor:focus-visible {
-  outline: 2.5px solid var(--brand-500, #C62828);
-  outline-offset: 3px;
-  border-radius: 22px;
-}
-/* هالة إضاءة خلفية ثلاثية الأبعاد (تصميم Gemini كما هو): طبقة عمق خلفية
-   تنزاح عكس الدوران parallax وتتحول حدودها ببطء */
-.sa-home-aura-pos {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  transform: translate3d(var(--parallax, 0px), 0, -28px);
-}
-.sa-home-aura {
-  position: absolute;
-  inset: 12% 14%;
-  border-radius: 46% 54% 48% 52% / 52% 45% 55% 48%;
-  background: radial-gradient(circle at 50% 40%, rgba(200, 30, 50, 0.22), rgba(255, 255, 255, 0.04) 68%, transparent 80%);
-  filter: blur(12px);
-  pointer-events: none;
-  animation: auraMorph 7s ease-in-out infinite alternate;
-}
-@keyframes auraMorph {
-  0% { border-radius: 46% 54% 48% 52% / 52% 45% 55% 48%; transform: scale(0.96); }
-  100% { border-radius: 54% 46% 52% 48% / 44% 55% 45% 56%; transform: scale(1.05); }
-}
-/* الطبقة ثلاثية الأبعاد: دوران rotateY للاتجاه، ميلان فيزيائي،
-   وانكماش نحو الأيقونة عند الدخول — كلها متغيرات يقودها المحرك */
-.sa-home-figure {
-  position: relative;
-  display: block;
-  width: 112px;
-  height: 156px;
-  pointer-events: none;
-  transform-style: preserve-3d;
-  transform-origin: 50% 94%;
-  transform:
-    translateY(var(--icon-y, 0px))
-    rotateY(var(--turn, 0deg))
-    rotateZ(var(--lean, 0deg))
-    scale(var(--actor-scale, 1));
-  opacity: var(--actor-opacity, 1);
-}
-/* إضاءة علوية ناعمة تمنح الجسم عمقاً دون تغيير ملامحه */
-.sa-home-figure::after {
-  content: "";
-  position: absolute;
-  inset: 4% 10% 2%;
-  border-radius: 46% 46% 42% 42%;
-  background: radial-gradient(ellipse at 34% 16%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 58%);
-  mix-blend-mode: soft-light;
-  pointer-events: none;
-}
-.sa-home-actor .sa-avatar-svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 10px 16px rgba(45, 16, 16, 0.24));
-}
-/* ظل أرضي على سطح الشريط يقوده المحرك (جلوس/مشي/دخول الأيقونة) */
-.sa-home-shadow {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 80px;
-  height: 22px;
-  border-radius: 999px;
-  background: radial-gradient(ellipse at center, rgba(24, 14, 20, 0.36) 0%, rgba(200, 30, 50, 0.14) 52%, transparent 75%);
-  filter: blur(6px);
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-/* نقطة الحضور على الشخصية المختارة وحدها: هي المُجيبة دائماً */
-.sa-home-dot {
-  position: absolute;
-  top: 18px;
-  inset-inline-end: 12px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--success-bright, #16A34A);
-  border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.35);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.35s ease;
-  transform: translateZ(36px);
-}
-.sa-home-actor.is-selected .sa-home-dot { opacity: 1; }
-/* فقاعة كلام المرافقة فوق الشخصية المختارة (طبقة أمامية) */
-.sa-home-bubble {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: max-content;
-  max-width: 188px;
-  padding: 7px 12px;
-  border-radius: 16px;
-  border-bottom-left-radius: 5px;
-  background: rgba(255, 255, 255, 0.76);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  box-shadow: 0 12px 30px -8px rgba(200, 30, 50, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  color: var(--ink-900, #1C1616);
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1.55;
-  text-align: center;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.3s ease, visibility 0.3s ease;
-  pointer-events: none;
-  z-index: 3;
-}
-.sa-home-layer.has-bubble .sa-home-bubble {
-  opacity: 1;
-  visibility: visible;
-}
-.sa-widget-root {
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(114px + var(--safe-bottom, 0px));
-  align-items: center;
-}
-@media (max-width: 560px) {
-  .dock-assistant-btn .dock-assistant-name { display: none; }
-  .dock-icon-btn.dock-assistant-btn { min-width: 48px; min-height: 46px; padding: 4px 5px; }
-  .sa-home-actor, .sa-home-figure { width: 100px; height: 138px; }
-  .sa-avatar-fullbody { width: 100px; height: 138px; }
-  .sa-home-bubble { max-width: 158px; font-size: 0.74rem; }
-}
 
 /* ============================================================================
  * بطاقة إعدادات المساعد في الحساب (المكان الوحيد للتحكم بالمساعد)
@@ -1668,9 +766,3 @@
   outline-offset: 2px;
 }
 .sa-switch input:disabled { cursor: not-allowed; }
-
-.sa-fb-svg .av-rawi-cup { animation: avRawiSip 4.6s ease-in-out infinite; }
-@keyframes avRawiSip {
-  0%, 52%, 100% { transform: translate(106px, 104px) rotate(0deg); }
-  68%, 84%      { transform: translate(88px, 70px) rotate(-14deg); }
-}

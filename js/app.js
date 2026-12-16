@@ -17,7 +17,8 @@ import {
   ensureAllAuthors,
   ensureBundles,
   ensureDistributors,
-  feature
+  feature,
+  refreshFeatures
 } from "./core/store.js";
 import {
   refreshIcons,
@@ -40,15 +41,14 @@ import * as OffersEvents from "./modules/offers-events.js";
 import * as SubscriptionsView from "./modules/subscriptions-view.js";
 import * as AccountHub from "./modules/account-hub.js";
 import * as ContractsView from "./modules/contracts-view.js";
-import * as AssistantView from "./modules/assistant-view.js";
-import { mountAssistantWidget, cleanupWidget, toggleAssistantWidget } from "./modules/assistant-view.js";
+import { mountAssistantWidget, cleanupWidget, toggleAssistantWidget, isAssistantWidgetOpen } from "./modules/assistant-view.js";
 import {
   getSavedPersona,
   savePersona,
   getPersonaMeta,
   getAssistantPrefs,
   saveAssistantPrefs,
-  mountAssistantHome
+  buildAvatarHtml
 } from "./modules/assistant-avatars.js";
 import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITERARY_QUOTES } from "./modules/quote-bar.js";
 
@@ -131,14 +131,14 @@ const els = {
 
 /* ============================================================================
  * المساعدة مي/راوي + المقولات: تركيب بعد الإقلاع بمفاتيح إيقاف فوري
- * assistant.mai / assistant.quotes (افتراضياً مفعّلان) مع تحقق دوري كل
- * 20 ثانية من جسر الدار فيُخفى/يُظهر كل منهما فوراً دون إعادة تحميل.
+ * assistant.mai / assistant.quotes من GET /features (R2 الجسر، مصدر
+ * الكنترول لكل المفاتيح العامة) مع تحقق دوري كل 20 ثانية فينعكس أي
+ * إخفاء من الكنترول فوراً دون إعادة تحميل.
  * الرئيسية: الاقتباس داخل الهيرو مكان الوصف المخفي؛ بقية الصفحات: الشريط
  * النحيف تحت البنر. لا شريط تحت البنر في الرئيسية.
  * ========================================================================== */
 let assistantMaiOn = true;
 let assistantPrefs = getAssistantPrefs(); // تفضيلات المستخدم من إعدادات حسابه فقط
-let assistantHome = null;                // منزل المساعد الحي فوق الشريط (overlay)
 let assistantQuotesOn = true;
 let assistantBooted = false;
 let assistantWidgetMounted = false;
@@ -157,11 +157,11 @@ function promptAssistantLogin() {
 }
 
 function maiEnabled() { return assistantBooted ? assistantMaiOn : feature("assistant.mai"); }
-/* إظهار المساعد كلياً: مفتاح الدار + تفضيل المستخدم في حسابه (إخفاؤه يخفي الجسم والأيقونة معاً) */
+/* إظهار المساعد كلياً: مفتاح الدار assistant.mai + تفضيل المستخدم في حسابه (إخفاؤه يخفي صورة الشريط والمحادثة معاً) */
 function assistantVisible() { return maiEnabled() && assistantPrefs.visible; }
 function quotesEnabled() { return assistantBooted ? assistantQuotesOn : feature("assistant.quotes"); }
 
-/* فتح المحادثة من أيقونة الشريط أو من جسم المساعد الحي — بوابة المسجلين ثابتة */
+/* فتح المحادثة من صورة الشخصية في الشريط السفلي — بوابة المسجلين ثابتة */
 function openAssistant() {
   if (!assistantVisible()) return;
   if (!isRegisteredUser()) {
@@ -179,7 +179,7 @@ const ASSISTANT_ROUTE_LABELS = {
   home: "الرئيسية", catalog: "المكتبة", authors: "المؤلفون", offers: "العروض",
   events: "الفعاليات", distribution: "نقاط التوزيع", subscriptions: "باقات الاشتراك",
   account: "حسابك", "account/cart": "سلة المشتريات", "account/orders": "طلباتك",
-  assistant: "صفحة المساعد"
+  assistant: "محادثة المساعد"
 };
 function assistantRouteLabel(route) {
   const clean = String(route || "home").replace(/^#?\/?/, "").split("?")[0];
@@ -190,27 +190,9 @@ function assistantRouteLabel(route) {
   return "وجهتك";
 }
 
-/* مرافقة التنقل الداخلي من المحادثة: فقاعة تؤكد الوجهة وحركة مرافقة،
-   ثم تنقّل فعلي دون رجوع لنافذة المحادثة، وبقاء المساعد ظاهراً بعد الوصول */
-let assistantNavTimer = null;
-function accompanyNavigate(route) {
-  const label = assistantRouteLabel(route);
-  const livelyHome = assistantHome && assistantPrefs.visible && assistantPrefs.home && assistantPrefs.motion === "lively";
-  if (!livelyHome) {
-    navigate(route);
-    assistantHome?.accompany({ label, arrived: true });
-    return;
-  }
-  assistantHome.accompany({ label });
-  clearTimeout(assistantNavTimer);
-  assistantNavTimer = setTimeout(() => {
-    navigate(route);
-    assistantHome?.accompany({ label, arrived: true });
-  }, 620);
-}
-
+/* تنقّل داخلي من المحادثة: فوري ومباشر بلا مرافقة وبلا أي حركة فوق الشريط */
 function assistantCtx() {
-  return { navigate: accompanyNavigate, promptLogin };
+  return { navigate, promptLogin };
 }
 
 function applyAssistantVisibility() {
@@ -220,19 +202,10 @@ function applyAssistantVisibility() {
       mountAssistantWidget(assistantCtx());
       assistantWidgetMounted = true;
     }
-    if (!assistantHome) assistantHome = mountAssistantHome({ onOpen: openAssistant });
-    assistantHome?.setPersona(getSavedPersona());
-    assistantHome?.setPrefs(assistantPrefs);
-  } else {
-    if (assistantWidgetMounted) {
-      cleanupWidget();
-      AssistantView.cleanup();
-      assistantWidgetMounted = false;
-    }
-    assistantHome?.setPrefs(assistantPrefs);
-    if (parseCurrentRoute().page === "assistant") navigate("home");
+  } else if (assistantWidgetMounted) {
+    cleanupWidget();
+    assistantWidgetMounted = false;
   }
-  assistantHome?.sync();
 }
 
 function syncQuotePlacement(page, force = false) {
@@ -281,28 +254,32 @@ async function loadVerifiedQuotes() {
     if (!verified.length) return;
     const seen = new Set(LITERARY_QUOTES.map((q) => q.text));
     mergedQuotes = [...LITERARY_QUOTES, ...verified.filter((q) => !seen.has(q.text))];
-    syncQuotePlacement(parseCurrentRoute().page, true);
+    syncQuotePlacement(parseCurrentRoute().page === "assistant" ? "home" : parseCurrentRoute().page, true);
   } catch (_) {}
 }
 
-async function pollAssistantFeatures() {
-  try {
-    const res = await fetch("https://api.safaqatkitabiya.com/features", { cache: "no-store" });
-    if (!res.ok) return;
-    const data = await res.json();
-    const flags = data?.flags || {};
-    const nextMai = typeof flags["assistant.mai"] === "boolean" ? flags["assistant.mai"] : true;
-    const nextQuotes = typeof flags["assistant.quotes"] === "boolean" ? flags["assistant.quotes"] : true;
-    if (nextMai !== assistantMaiOn) {
-      assistantMaiOn = nextMai;
-      applyAssistantVisibility();
-      if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
-    }
-    if (nextQuotes !== assistantQuotesOn) {
-      assistantQuotesOn = nextQuotes;
-      syncQuotePlacement(parseCurrentRoute().page, true);
-    }
-  } catch (_) {}
+async function pollFeatures() {
+  const { ok, changed, changedKeys } = await refreshFeatures();
+  if (!ok || !changed) return;
+  const nextMai = feature("assistant.mai");
+  const nextQuotes = feature("assistant.quotes");
+  if (nextMai !== assistantMaiOn) {
+    assistantMaiOn = nextMai;
+    applyAssistantVisibility();
+  }
+  if (nextQuotes !== assistantQuotesOn) {
+    assistantQuotesOn = nextQuotes;
+    const page = parseCurrentRoute().page;
+    syncQuotePlacement(page === "assistant" ? "home" : page, true);
+  }
+  applySiteChrome();
+  if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
+  /* إخفاءات أقسام الكنترول تنعكس فوراً بإعادة رسم الصفحة، إلا أثناء
+     كتابة/نافذة مفتوحة حتى لا يضيع ما بيد المستخدم */
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+  const modalOpen = document.body.classList.contains("modal-open");
+  const onlyAssistant = changedKeys.every((k) => k === "assistant.mai" || k === "assistant.quotes");
+  if (!onlyAssistant && !typing && !modalOpen) renderRoute();
 }
 
 /* تفضيلات المساعد المحفوظة في حساب المستخدم تتغلب على المحلية عند تسجيل الدخول */
@@ -314,7 +291,6 @@ async function loadRemoteAssistantPrefs(uid) {
     if (remote.persona === "mai" || remote.persona === "rawi") savePersona(remote.persona);
     assistantPrefs = saveAssistantPrefs(remote);
     applyAssistantVisibility();
-    assistantHome?.setPersona(getSavedPersona());
     if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
   } catch (_) {}
 }
@@ -324,11 +300,11 @@ function startAssistantSystems() {
   assistantQuotesOn = feature("assistant.quotes");
   assistantBooted = true;
   applyAssistantVisibility();
-  syncQuotePlacement(parseCurrentRoute().page, true);
+  syncQuotePlacement(parseCurrentRoute().page === "assistant" ? "home" : parseCurrentRoute().page, true);
   loadVerifiedQuotes();
-  pollAssistantFeatures();
+  pollFeatures();
   if (featurePollTimer) clearInterval(featurePollTimer);
-  featurePollTimer = setInterval(pollAssistantFeatures, 20000);
+  featurePollTimer = setInterval(pollFeatures, 20000);
 }
 
 /**
@@ -477,20 +453,42 @@ function applySiteChrome() {
   const siteName = Store.labels.siteName || "دار صفقات كتابية للنشر والتوزيع";
   const currentYear = new Date().getFullYear();
 
-  // الشعار المتكيف في البانر
+  // الشعار: يُحمَّل مسبقاً في index.html بأبعاد ثابتة، وأي شعار مخصص من
+  // الإعدادات لا يحل محله إلا بعد اكتمال تحميله خارج الشاشة — بلا فراغ
+  // وبلا وميض وبلا قفز تخطيط مهما تأخرت الإعدادات أو الشبكة.
   const logoSrc = safeUrl(b.logoUrl) || "./assets/logo.png";
   els.bannerLogoImg.alt = siteName;
   els.bannerLogoFallback.textContent = siteName;
-  els.bannerLogoImg.onerror = () => {
-    els.bannerLogoImg.classList.add("hidden");
-    els.bannerLogoFallback.classList.remove("hidden");
-  };
-  els.bannerLogoImg.onload = () => {
-    els.bannerLogoImg.classList.remove("hidden");
-    els.bannerLogoFallback.classList.add("hidden");
-  };
-  if (els.bannerLogoImg.getAttribute("src") !== logoSrc) {
-    els.bannerLogoImg.src = logoSrc;
+  if (!els.bannerLogoImg.dataset.logoBound) {
+    els.bannerLogoImg.dataset.logoBound = "1";
+    els.bannerLogoImg.addEventListener("error", () => {
+      if (els.bannerLogoImg.dataset.logoReady !== "1") {
+        els.bannerLogoImg.classList.add("hidden");
+        els.bannerLogoFallback.classList.remove("hidden");
+      }
+    });
+    els.bannerLogoImg.addEventListener("load", () => {
+      els.bannerLogoImg.dataset.logoReady = "1";
+      els.bannerLogoImg.classList.remove("hidden");
+      els.bannerLogoFallback.classList.add("hidden");
+    });
+    if (els.bannerLogoImg.complete && els.bannerLogoImg.naturalWidth > 0) {
+      els.bannerLogoImg.dataset.logoReady = "1";
+    }
+  }
+  if (els.bannerLogoImg.getAttribute("src") !== logoSrc && els.bannerLogoImg.dataset.logoPending !== logoSrc) {
+    els.bannerLogoImg.dataset.logoPending = logoSrc;
+    const preload = new Image();
+    preload.fetchPriority = "high";
+    preload.onload = () => {
+      if (els.bannerLogoImg.dataset.logoPending !== logoSrc) return;
+      delete els.bannerLogoImg.dataset.logoPending;
+      els.bannerLogoImg.src = logoSrc;
+    };
+    preload.onerror = () => {
+      if (els.bannerLogoImg.dataset.logoPending === logoSrc) delete els.bannerLogoImg.dataset.logoPending;
+    };
+    preload.src = logoSrc;
   }
 
   // شريط الإعلانات العلوي
@@ -568,10 +566,9 @@ function renderDockWithAssistant(items, opts = {}) {
   const withAssistant = assistantVisible()
     ? [...items, {
         id: "assistant",
-        label: `المساعدة مع ${getPersonaMeta(getSavedPersona()).name}`,
+        label: `محادثة المساعد ${getPersonaMeta(getSavedPersona()).name}`,
         className: "dock-assistant-btn",
-        avatarHtml: `<span class="dock-assistant-icon" aria-hidden="true"><svg class="saf-ai-star-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="currentColor" /><path d="M19 3L19.8 5.2L22 6L19.8 6.8L19 9L18.2 6.8L16 6L18.2 5.2L19 3Z" fill="currentColor" opacity="0.85" /></svg></span><span class="dock-assistant-name">${getPersonaMeta(getSavedPersona()).name}</span>`,
-        noActive: true,
+        avatarHtml: buildAvatarHtml(getSavedPersona(), { variant: "dock" }),        noActive: true,
         onClick: openAssistant
       }]
     : items;
@@ -579,23 +576,14 @@ function renderDockWithAssistant(items, opts = {}) {
 }
 
 window.addEventListener("safaqat:assistant-persona", () => {
-  assistantHome?.setPersona(getSavedPersona());
   if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
-  assistantHome?.sync();
 });
 
-/* تفضيلات المساعد من إعدادات الحساب فقط: تُطبَّق فوراً على الجسم والأيقونة والمحادثة */
+/* تفضيلات المساعد من إعدادات الحساب فقط: تُطبَّق فوراً على صورة الشريط والمحادثة */
 window.addEventListener("safaqat:assistant-prefs", (e) => {
   assistantPrefs = saveAssistantPrefs(e?.detail || {});
   applyAssistantVisibility();
   if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
-  assistantHome?.sync();
-});
-
-/* مرافقة تنقّل الشريط السفلي: يمشي المساعد نحو القسم المختار مع فقاعة تأكيد */
-window.addEventListener("safaqat:dock-nav", (e) => {
-  const { label, centerX } = e?.detail || {};
-  if (label) assistantHome?.accompany({ label, targetX: centerX });
 });
 
 function restoreMainDock() {
@@ -862,7 +850,6 @@ async function renderRoute() {
   const myToken = ++routeRenderSeq;
   AccountHub.cleanup();
   SubscriptionsView.cleanup();
-  AssistantView.cleanup();
 
   const { page, id, params } = parseCurrentRoute();
   const ctx = {
@@ -874,7 +861,7 @@ async function renderRoute() {
     isStale: () => myToken !== routeRenderSeq
   };
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "auto" });
 
   if (page === "catalog") {
     currentRouteKey = "catalog";
@@ -934,27 +921,24 @@ async function renderRoute() {
       { id: "subs", icon: "crown", label: "الاشتراكات", onClick: () => navigate("subscriptions") }
     ]);
     await AccountHub.render(els.storeView, { ...ctx, initialTab: id || params.get("tab") || null });
-  } else if (page === "assistant" && assistantVisible() && authResolved && !isRegisteredUser()) {
-    // ?p=assistant لغير المسجل: الرئيسية + توجيه لتسجيل الدخول، بلا محادثة
+  } else if (page === "assistant") {
+    /* لا صفحة مساعد منفصلة: الرئيسية، والمحادثة تُفتح داخلها للمسجل فقط */
     currentRouteKey = "home";
     restoreMainDock();
     await HomeView.render(els.storeView, ctx);
-    if (myToken === routeRenderSeq) promptAssistantLogin();
-  } else if (page === "assistant" && assistantVisible()) {
-    // قبل حسم الجلسة يعرض AssistantView بطاقة مقفلة فقط، ثم يعيد onAuthStateChanged الرسم
-    currentRouteKey = "home";
-    setContextualDock([
-      { id: "back", icon: "arrow-right", label: "رجوع", onClick: () => navigate("home") },
-      { id: "catalog", icon: "book-open", label: "المكتبة", onClick: () => navigate("catalog") },
-      { id: "account", icon: "user-round", label: "حسابك", showText: true, onClick: () => navigate("account") }
-    ]);
-    await AssistantView.render(els.storeView, ctx);
+    if (myToken === routeRenderSeq && assistantVisible()) {
+      if (isRegisteredUser()) {
+        if (!isAssistantWidgetOpen()) openAssistant();
+      } else if (authResolved) {
+        promptAssistantLogin();
+      }
+    }
   } else {
     currentRouteKey = "home";
     restoreMainDock();
     await HomeView.render(els.storeView, ctx);
   }
-  syncQuotePlacement(page === "assistant" && (!maiEnabled() || (authResolved && !isRegisteredUser())) ? "home" : page);
+  syncQuotePlacement(page === "assistant" ? "home" : page);
 
   if (myToken !== routeRenderSeq) return;
   syncHeaderAccountUI();

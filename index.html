@@ -12,6 +12,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="صفقات كتابية" />
   <link id="seo-canonical" rel="canonical" href="https://safaqatkitabiya.com/" />
+  <!-- الشعار أول ما يُحمَّل: preload بأولوية عالية قبل الخطوط والتنسيقات،
+       حتى لا يظهر متأخراً ولا يقفز التخطيط عند وصوله -->
+  <link rel="preload" as="image" href="./assets/logo.png" fetchpriority="high" />
+  <link rel="preconnect" href="https://api.safaqatkitabiya.com" crossorigin />
 
   <!-- تطبيق الويب PWA والأيقونة المفضلة -->
   <link rel="manifest" href="./manifest.json" />
@@ -99,6 +103,11 @@
             class="banner-logo-img"
             src="./assets/logo.png"
             alt="دار صفقات كتابية للنشر والتوزيع"
+            width="470"
+            height="108"
+            fetchpriority="high"
+            loading="eager"
+            decoding="async"
           />
           <span id="banner-logo-fallback" class="banner-logo-fallback hidden">صفقات كتابية</span>
         </a>

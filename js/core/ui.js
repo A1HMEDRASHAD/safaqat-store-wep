@@ -237,15 +237,6 @@ export function renderMorphingDock(items, { activeId = null, mode = "main" } = {
         btn.classList.add("active");
         moveDockIndicatorTo(btn);
       }
-      // مرافقة المساعد لتنقّل الشريط (عدا زر المساعد نفسه)
-      if (!btn.classList.contains("dock-assistant-btn") && chosen.label) {
-        try {
-          const r = btn.getBoundingClientRect();
-          window.dispatchEvent(new CustomEvent("safaqat:dock-nav", {
-            detail: { label: chosen.label, centerX: r.left + r.width / 2 }
-          }));
-        } catch (_) {}
-      }
       if (typeof chosen.onClick === "function") chosen.onClick(btn);
     });
   });

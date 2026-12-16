@@ -1920,10 +1920,8 @@ function renderSettingsTab() {
             <strong>${escapeHtml(personaMeta.name)}</strong> — ${escapeHtml(personaMeta.role)}.
             المساعد متاح لأصحاب الحسابات المسجلة فقط، وتُحفظ إعداداتك في حسابك وعلى هذا الجهاز وتُطبَّق فوراً.
           </p>
-          ${switchRow("sa-pref-visible", "إظهار المساعد", "إخفاؤه يزيل جسمه الحي وأيقونته من الشريط السفلي معاً، وإعادة إظهاره من هنا.", aPrefs.visible)}
-          ${switchRow("sa-pref-home", "منزل المساعد فوق الشريط", "جسمه الحي يمشي فوق الشريط ويجلس يقرأ ويشرب قهوته ويركب سماعته. إلغاؤه يخفي الجسم فوراً وتبقى أيقونة الشريط لفتح المحادثة.", aPrefs.home, !aPrefs.visible)}
-          ${switchRow("sa-pref-motion", "الحركة الحية", "إيقافها يعني الهدوء: يجلس ساكناً يقرأ فوق الشريط بلا مشي.", aPrefs.motion === "lively", !aPrefs.visible || !aPrefs.home)}
-          ${switchRow("sa-pref-together", "يعيشان معاً", "مي وراوي معاً فوق الشريط: يمشيان ويجلسان على الحافة ويدخلان ويخرجان من أيقونة الشريط. الرد دائماً من الشخصية المختارة فقط، ولا تبديل إلا من هنا.", aPrefs.together, !aPrefs.visible || !aPrefs.home)}
+          ${switchRow("sa-pref-visible", "إظهار المساعد", "صورته في الشريط السفلي تفتح محادثته داخل الموقع. إخفاؤه يزيل الصورة والمحادثة معاً، وإعادة إظهاره من هنا.", aPrefs.visible)}
+          ${switchRow("sa-pref-motion", "الحركة الحية داخل المحادثة", "وضعياته تتبدل داخل المحادثة: قراءة وقهوة وسماعة وتلويح. إيقافها يعني الهدوء: صورة ثابتة بلا تبديل.", aPrefs.motion === "lively", !aPrefs.visible)}
           <div class="sa-setting-row ${!aPrefs.visible ? "is-disabled" : ""}" style="flex-direction:column;align-items:stretch;">
             <div class="sa-setting-text">
               <strong>شخصية المساعد</strong>
@@ -2028,13 +2026,9 @@ function bindSettingsEvents(container, ctx) {
     });
   };
   bindAssistantToggle("#sa-pref-visible", (on) => ({ visible: on }),
-    "المساعد ظاهر الآن فوق الشريط وفي أيقونته.", "تم إخفاء المساعد كلياً. أعد إظهاره من هنا متى شئت.");
-  bindAssistantToggle("#sa-pref-home", (on) => ({ home: on }),
-    "منزل المساعد مفعّل: جسمه الحي فوق الشريط.", "تم إلغاء منزل المساعد وإخفاء جسمه فوراً، وأيقونة الشريط باقية.");
+    "المساعد ظاهر الآن: صورته في الشريط السفلي تفتح محادثته.", "تم إخفاء المساعد كلياً. أعد إظهاره من هنا متى شئت.");
   bindAssistantToggle("#sa-pref-motion", (on) => ({ motion: on ? "lively" : "calm" }),
-    "الحركة الحية مفعّلة.", "وضع الهدوء: مساعدك جالس ساكن يقرأ.");
-  bindAssistantToggle("#sa-pref-together", (on) => ({ together: on }),
-    "يعيشان معاً الآن فوق الشريط، والرد من شخصيتك المختارة فقط.", "عاد مساعدك وحده فوق الشريط.");
+    "الحركة الحية مفعّلة داخل المحادثة.", "وضع الهدوء: صورة مساعدك ثابتة داخل المحادثة.");
   // إعدادات المساعد: اختيار مي/راوي من إعدادات الحساب الشخصية فقط (للمسجلين)
   container.querySelector("#btn-set-assistant-login")?.addEventListener("click", () => {
     ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تختار مساعدك (مي أو راوي) وتتحدث معه.");

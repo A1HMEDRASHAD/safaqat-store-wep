@@ -1,9 +1,10 @@
 /* ============================================================================
  * js/modules/assistant-view.js
  * مكوّن المساعدة «مي» وبديلها «راوي» — لأصحاب الحسابات المسجلة فقط:
- * 1) نافذة محادثة زجاجية فوق الشريط السفلي العائم (mountAssistantWidget)
- * 2) نسخة صفحة كاملة للمساعدة (render + cleanup)
- * اختيار الشخصية من إعدادات الحساب الشخصية فقط (account-hub)، لا من هنا.
+ * نافذة محادثة واحدة داخل الموقع (mountAssistantWidget) تُفتح من صورة
+ * الشخصية في الشريط السفلي، وتكبر الصورة داخل المحادثة نفسها — لا صفحة
+ * منفصلة ولا أجسام فوق الشريط. اختيار الشخصية وكل الإعدادات
+ * من إعدادات الحساب الشخصية فقط (account-hub)، لا من هنا.
  * مترابطة بالكامل مع بيانات Store الفعلية ومزودة بدوال تنظيف دقيقة
  * ========================================================================== */
 
@@ -14,6 +15,7 @@ import {
   getSavedPersona,
   savePersona,
   getPersonaMeta,
+  getAssistantPrefs,
   buildAvatarHtml
 } from "./assistant-avatars.js";
 
@@ -24,10 +26,11 @@ const QUICK_SUGGESTIONS = [
   { label: "سلة المشتريات", prompt: "اعرض لي حالة سلتي", icon: "shopping-bag" }
 ];
 
-/* حالة مشتركة بين الفقاعة العائمة وصفحة المساعدة الكاملة */
 const AssistantState = {
   persona: getSavedPersona(), // "mai" | "rawi"
   visualState: "idle",        // "idle" | "welcome" | "thinking" | "typing"
+  life: "wave",               // وضعية الأفاتار داخل المحادثة: read|coffee|phones|wave
+  framing: "full",            // "upper" نصف الجسم العلوي غالباً | "full" الكامل نادراً
   widgetOpen: false,
   messages: [],
   busy: false,
@@ -42,7 +45,6 @@ const activeTimers = new Set();
 const listeners = new Set();
 
 let widgetController = null;
-let pageController = null;
 
 /* المساعد لأصحاب الحسابات المسجلة فقط — auth.currentUser يغطي لحظة ما قبل مزامنة Store */
 function isRegisteredUser() {
@@ -104,6 +106,71 @@ function setVisualState(nextState, autoReturnMs = 0) {
   }
 }
 
+/* ============================================================================
+ * الأفاتار الحي داخل المحادثة: وضعيات تتبدل بسمة data-life/framing فقط
+ * على مسرح ثابت الأبعاد — بلا إعادة رسم وبلا قفز تخطيط. نصف الجسم
+ * العلوي غالباً، والجسم الكامل لحظة ترحيب عند الفتح ثم نادراً كل دورات.
+ * وضع الهدوء من إعدادات الحساب أو تقليل حركة النظام: صورة ثابتة تقرأ.
+ * ========================================================================== */
+const LIFE_CYCLE = ["read", "coffee", "phones", "wave"];
+let lifeTimer = null;
+let lifeTick = 0;
+
+function lifeMotionAllowed() {
+  return getAssistantPrefs().motion === "lively"
+    && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
+
+function applyLifeToStage() {
+  const stage = document.querySelector(".sa-chat-stage");
+  if (!stage) return;
+  const busyLife = AssistantState.visualState === "thinking" ? "read"
+    : AssistantState.visualState === "typing" ? "phones" : null;
+  stage.dataset.life = busyLife || AssistantState.life;
+  stage.dataset.framing = AssistantState.framing;
+  stage.dataset.state = AssistantState.visualState;
+}
+
+function stopAssistantLife() {
+  if (lifeTimer) { clearInterval(lifeTimer); lifeTimer = null; }
+}
+
+function startAssistantLife({ welcome = false } = {}) {
+  stopAssistantLife();
+  if (!AssistantState.widgetOpen) return;
+  if (!lifeMotionAllowed()) {
+    AssistantState.life = "read";
+    AssistantState.framing = "upper";
+    applyLifeToStage();
+    return;
+  }
+  lifeTick = 0;
+  if (welcome) {
+    AssistantState.life = "wave";
+    AssistantState.framing = "full";
+    applyLifeToStage();
+  }
+  lifeTimer = setInterval(() => {
+    if (!AssistantState.widgetOpen || document.hidden) return;
+    lifeTick += 1;
+    if (lifeTick % 7 === 0) {
+      /* الجسم الكامل نادراً: لحظة واحدة كل سبع وضعيات ثم عودة للعلوي */
+      AssistantState.life = "wave";
+      AssistantState.framing = "full";
+    } else {
+      AssistantState.framing = "upper";
+      AssistantState.life = LIFE_CYCLE[(lifeTick - 1) % LIFE_CYCLE.length];
+    }
+    applyLifeToStage();
+  }, 4400);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("safaqat:assistant-prefs", () => {
+    if (AssistantState.widgetOpen) startAssistantLife();
+  });
+}
+
 function switchPersona(nextPersona, { dispatch = true } = {}) {
   const safe = savePersona(nextPersona);
   if (AssistantState.persona === safe) return;
@@ -135,6 +202,7 @@ function switchPersona(nextPersona, { dispatch = true } = {}) {
   }
 
   setVisualState("welcome", 2600);
+  if (AssistantState.widgetOpen) startAssistantLife({ welcome: true });
   if (dispatch) {
     try { window.dispatchEvent(new CustomEvent("safaqat:assistant-persona", { detail: { persona: safe } })); } catch (_) {}
   }
@@ -534,6 +602,10 @@ async function tryDeterministic(text, ctx) {
 
   // تنقل صريح داخل الموقع
   const navVerb = /(وديني|خذني|افتح|روح|انتقل|وصلني|ادخل|ودي|اروح|نروح)/.test(q);
+  if (navVerb && /(مساعد|مي|راوي)/.test(q) && !/(مكتبه|كتاب|حساب|سله|طلبات|اشتراك|عروض|مؤلف)/.test(q)) {
+    pushAssistant("أنا هنا معك في المحادثة نفسها، تفضّل اسألني عمّا تحتاجه.");
+    return true;
+  }
   if (navVerb) {
     const book = findBookInText(text);
     if (book && /(كتاب|روايه|صفحه)/.test(q) || book && normalizeAr(book.title).length >= 4 && q.includes(normalizeAr(book.title))) {
@@ -554,8 +626,7 @@ async function tryDeterministic(text, ctx) {
       [/(عروض|باكجات|خصومات)/, "offers", "العروض والباكجات"],
       [/(فعاليات|معارض)/, "events", "الفعاليات"],
       [/(توزيع|فروع|نقاط)/, "distribution", "نقاط التوزيع"],
-      [/(رئيسيه|البدايه|الرئيسي)/, "home", "الرئيسية"],
-      [/(مساعده|صفحه كامله)/, "assistant", "صفحة المساعدة"]
+      [/(رئيسيه|البدايه|الرئيسي)/, "home", "الرئيسية"]
     ];
     for (const [re, route] of targets) {
       if (re.test(q)) { await requestAction({ type: "navigate", route }, ctx); return true; }
@@ -733,7 +804,7 @@ async function handleUserMessage(rawText, ctx) {
 
 
 /* ============================================================================
- * مساعد رسم المحادثة المشترك بين الفقاعة العائمة والصفحة الكاملة
+ * رسم رسائل المحادثة الوحيدة داخل الموقع
  * ========================================================================== */
 function renderMessagesHtml() {
   const meta = getPersonaMeta(AssistantState.persona);
@@ -787,30 +858,48 @@ function renderQuickChipsHtml() {
 }
 
 /* ============================================================================
- * 1. فقاعة المساعدة العائمة + النافذة الزجاجية (تُركَّب مرة واحدة في app.js)
+ * نافذة المحادثة الوحيدة داخل الموقع — تُفتح من صورة الشخصية في الشريط
+ * السفلي وتكبر الصورة داخلها. DOM ثابت: يُبنى مرة عند الفتح، وبعدها
+ * تُحدَّث الرسائل والحالة والوضعية فقط، فلا اهتزاز ولا فقدان تركيز/تمرير.
  * ========================================================================== */
 export function cleanupWidget() {
   AssistantState.widgetOpen = false;
+  stopAssistantLife();
   if (widgetController) {
     widgetController.destroy();
     widgetController = null;
   }
 }
 
-/** فتح/إغلاق نافذة المساعدة من زرها داخل الدوك السفلي العائم. */
+/* توافق خلفي: لا صفحة مساعد منفصلة بعد اليوم */
+export function cleanup() {}
+
+/** فتح/إغلاق المحادثة من صورة الشخصية داخل الشريط السفلي. */
 export function toggleAssistantWidget(ctx = {}) {
   if (ctx && (ctx.navigate || ctx.promptLogin)) lastCtx = ctx;
   if (!AssistantState.widgetOpen && !requireRegistered(ctx)) return false;
   AssistantState.widgetOpen = !AssistantState.widgetOpen;
   if (AssistantState.widgetOpen) {
     ensureInitialGreeting();
-    setVisualState("welcome", 2400);
-    trackTimer(() => document.querySelector("#sa-widget-input")?.focus(), 80);
-  } else {
+    AssistantState.visualState = "welcome";
     notifyViews();
+    startAssistantLife({ welcome: true });
+    trackTimer(() => {
+      if (!AssistantState.busy && AssistantState.visualState === "welcome") {
+        AssistantState.visualState = "idle";
+        notifyViews();
+      }
+    }, 2600);
+    trackTimer(() => document.querySelector("#sa-widget-input")?.focus({ preventScroll: true }), 80);
+  } else {
+    stopAssistantLife();
+    notifyViews();
+    trackTimer(() => document.querySelector(".dock-assistant-btn")?.focus({ preventScroll: true }), 40);
   }
   return AssistantState.widgetOpen;
 }
+
+export function isAssistantWidgetOpen() { return AssistantState.widgetOpen; }
 
 export function mountAssistantWidget(ctx = {}) {
   lastCtx = ctx;
@@ -824,127 +913,127 @@ export function mountAssistantWidget(ctx = {}) {
     document.body.appendChild(host);
   }
   host.className = "sa-widget-root";
+  host.innerHTML = "";
 
-  const paintWidget = () => {
-    if (!host.isConnected) return;
+  let renderedPersona = null;
+  let renderedMessagesSig = "";
+
+  const buildPanel = () => {
     const meta = getPersonaMeta(AssistantState.persona);
     const st = meta.states[AssistantState.visualState] || meta.states.idle;
-    const prevInputVal = host.querySelector("#sa-widget-input")?.value || "";
-    const hadFocus = document.activeElement?.id === "sa-widget-input";
-
     host.innerHTML = `
-      ${AssistantState.widgetOpen ? `
-        <section
-          id="sa-widget-panel"
-          class="sa-panel"
-          role="dialog"
-          aria-modal="false"
-          aria-label="نافذة المساعدة — ${escapeHtml(meta.name)}"
-        >
-          <div class="sa-panel-header">
-            <div class="sa-panel-head-top">
-              <div class="sa-persona-meta">
-                ${buildAvatarHtml(AssistantState.persona, { size: "md", state: AssistantState.visualState })}
-                <div>
-                  <h3>${escapeHtml(meta.name)}</h3>
-                  <span class="sa-state-caption">
-                    <i data-lucide="${escapeHtml(st.icon)}"></i>
-                    <span>${escapeHtml(st.label)}</span>
-                  </span>
-                </div>
-              </div>
-
-              <div class="sa-panel-head-actions">
-                <button
-                  type="button"
-                  class="icon-only-btn"
-                  id="sa-btn-expand-page"
-                  aria-label="فتح المساعدة في صفحة كاملة"
-                  title="صفحة كاملة"
-                >
-                  <i data-lucide="maximize-2"></i>
-                </button>
-                <button
-                  type="button"
-                  class="icon-only-btn"
-                  id="sa-btn-close-panel"
-                  aria-label="إغلاق نافذة المساعدة"
-                  title="إغلاق"
-                >
-                  <i data-lucide="x"></i>
-                </button>
-              </div>
-            </div>
-
+      <section id="sa-widget-panel" class="sa-panel" role="dialog" aria-modal="false" aria-label="محادثة المساعد — ${escapeHtml(meta.name)}">
+        <div class="sa-panel-header">
+          <div class="sa-stage-slot">${buildAvatarHtml(AssistantState.persona, { variant: "chat", state: AssistantState.visualState, life: AssistantState.life, framing: AssistantState.framing })}</div>
+          <div class="sa-persona-meta">
+            <h3 id="sa-persona-name">${escapeHtml(meta.name)}</h3>
+            <span class="sa-persona-role" id="sa-persona-role">${escapeHtml(meta.role)}</span>
+            <span class="sa-state-caption"><span class="sa-state-dot" aria-hidden="true"></span><span id="sa-state-label">${escapeHtml(st.label)}</span></span>
           </div>
-
-          <div class="sa-messages" id="sa-widget-messages" aria-live="polite">
-            ${renderMessagesHtml()}
-          </div>
-
-          <div class="sa-quick-chips" aria-label="اختصارات سريعة">
-            ${renderQuickChipsHtml()}
-          </div>
-
-          <form class="sa-input-form" id="sa-widget-form">
-            <input
-              type="text"
-              id="sa-widget-input"
-              class="sa-input-field"
-              placeholder="اسأل ${escapeHtml(meta.name)} عن كتاب أو اشتراك..."
-              autocomplete="off"
-              value="${escapeHtml(prevInputVal)}"
-              aria-label="اكتب سؤالك للمساعد"
-            />
-            <button type="submit" class="sa-send-btn" ${AssistantState.busy ? "disabled" : ""} aria-label="إرسال الرسالة">
-              <i data-lucide="send"></i>
+          <div class="sa-panel-head-actions">
+            <button type="button" class="icon-only-btn" id="sa-btn-reset-chat" aria-label="محادثة جديدة" title="محادثة جديدة">
+              <i data-lucide="rotate-ccw"></i>
             </button>
-          </form>
-        </section>
-      ` : ""}
+            <button type="button" class="icon-only-btn" id="sa-btn-close-panel" aria-label="إغلاق المحادثة" title="إغلاق">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+        </div>
+        <div class="sa-messages" id="sa-widget-messages" aria-live="polite"></div>
+        <div class="sa-quick-chips" aria-label="اختصارات سريعة">${renderQuickChipsHtml()}</div>
+        <form class="sa-input-form" id="sa-widget-form">
+          <input type="text" id="sa-widget-input" class="sa-input-field" placeholder="اسأل ${escapeHtml(meta.name)} عن كتاب أو اشتراك..." autocomplete="off" aria-label="اكتب سؤالك للمساعد" />
+          <button type="submit" class="sa-send-btn" id="sa-send-btn" aria-label="إرسال الرسالة"><i data-lucide="send"></i></button>
+        </form>
+      </section>`;
+    renderedPersona = AssistantState.persona;
+    renderedMessagesSig = "";
 
-    `;
-
-    // ربط أحداث النافذة (الفتح من زر المساعدة داخل الدوك السفلي)
     host.querySelector("#sa-btn-close-panel")?.addEventListener("click", () => {
       AssistantState.widgetOpen = false;
+      stopAssistantLife();
       notifyViews();
-      trackTimer(() => document.querySelector(".dock-assistant-btn")?.focus(), 40);
+      trackTimer(() => document.querySelector(".dock-assistant-btn")?.focus({ preventScroll: true }), 40);
     });
-
-    host.querySelector("#sa-btn-expand-page")?.addEventListener("click", () => {
-      if (!requireRegistered(ctx)) return;
-      AssistantState.widgetOpen = false;
-      notifyViews();
-      ctx.navigate?.("assistant");
+    host.querySelector("#sa-btn-reset-chat")?.addEventListener("click", () => {
+      const m = getPersonaMeta(AssistantState.persona);
+      AssistantState.messages = [{
+        id: `m_${Date.now()}`, role: "assistant", text: m.shortGreeting,
+        links: [
+          { label: "تصفح المكتبة", route: "catalog", icon: "book-open" },
+          { label: "باقات تطبيق ص", route: "subscriptions", icon: "crown" }
+        ]
+      }];
+      setVisualState("welcome", 2200);
+      startAssistantLife({ welcome: true });
     });
-
-    bindAssistantActions(host, ctx);
-
-    const form = host.querySelector("#sa-widget-form");
-    form?.addEventListener("submit", (e) => {
+    host.querySelector("#sa-widget-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
       const inp = host.querySelector("#sa-widget-input");
       const val = inp?.value || "";
       if (inp) inp.value = "";
       handleUserMessage(val, ctx);
     });
-
-    const msgBox = host.querySelector("#sa-widget-messages");
-    if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
-
-    if (hadFocus && AssistantState.widgetOpen) {
-      host.querySelector("#sa-widget-input")?.focus();
-    }
-
+    host.querySelectorAll("[data-sa-prompt]").forEach((btn) => {
+      btn.addEventListener("click", () => handleUserMessage(btn.getAttribute("data-sa-prompt"), ctx));
+    });
     refreshIcons(host);
+  };
+
+  const paintWidget = () => {
+    if (!host.isConnected) return;
+    if (!AssistantState.widgetOpen) {
+      if (host.firstChild) host.innerHTML = "";
+      renderedPersona = null;
+      renderedMessagesSig = "";
+      return;
+    }
+    if (!host.querySelector("#sa-widget-panel")) buildPanel();
+
+    const meta = getPersonaMeta(AssistantState.persona);
+    const st = meta.states[AssistantState.visualState] || meta.states.idle;
+
+    if (renderedPersona !== AssistantState.persona) {
+      const slot = host.querySelector(".sa-stage-slot");
+      if (slot) slot.innerHTML = buildAvatarHtml(AssistantState.persona, { variant: "chat", state: AssistantState.visualState, life: AssistantState.life, framing: AssistantState.framing });
+      const panel = host.querySelector("#sa-widget-panel");
+      panel?.setAttribute("aria-label", `محادثة المساعد — ${meta.name}`);
+      const input = host.querySelector("#sa-widget-input");
+      if (input) input.placeholder = `اسأل ${meta.name} عن كتاب أو اشتراك...`;
+      renderedPersona = AssistantState.persona;
+      renderedMessagesSig = "";
+    }
+    const nameEl = host.querySelector("#sa-persona-name");
+    if (nameEl && nameEl.textContent !== meta.name) nameEl.textContent = meta.name;
+    const roleEl = host.querySelector("#sa-persona-role");
+    if (roleEl && roleEl.textContent !== meta.role) roleEl.textContent = meta.role;
+    const labelEl = host.querySelector("#sa-state-label");
+    if (labelEl && labelEl.textContent !== st.label) labelEl.textContent = st.label;
+    const sendBtn = host.querySelector("#sa-send-btn");
+    if (sendBtn) sendBtn.disabled = AssistantState.busy;
+    applyLifeToStage();
+
+    const sig = `${AssistantState.messages.length}:${AssistantState.messages.at(-1)?.id || ""}:${AssistantState.busy ? st.label : ""}`;
+    if (sig !== renderedMessagesSig) {
+      const msgBox = host.querySelector("#sa-widget-messages");
+      if (msgBox) {
+        const nearBottom = msgBox.scrollHeight - msgBox.scrollTop - msgBox.clientHeight < 90;
+        const prevTop = msgBox.scrollTop;
+        msgBox.innerHTML = renderMessagesHtml();
+        bindAssistantActions(msgBox, ctx);
+        refreshIcons(msgBox);
+        msgBox.scrollTop = nearBottom || renderedMessagesSig === "" ? msgBox.scrollHeight : prevTop;
+      }
+      renderedMessagesSig = sig;
+    }
   };
 
   const onKeyDown = (e) => {
     if (e.key === "Escape" && AssistantState.widgetOpen) {
       AssistantState.widgetOpen = false;
+      stopAssistantLife();
       notifyViews();
-      trackTimer(() => document.querySelector(".dock-assistant-btn")?.focus(), 40);
+      trackTimer(() => document.querySelector(".dock-assistant-btn")?.focus({ preventScroll: true }), 40);
     }
   };
 
@@ -955,195 +1044,17 @@ export function mountAssistantWidget(ctx = {}) {
   widgetController = {
     setVisible(visible) {
       host.classList.toggle("hidden", !visible);
+      if (!visible) stopAssistantLife();
+      else if (AssistantState.widgetOpen) startAssistantLife();
     },
     destroy() {
       document.removeEventListener("keydown", onKeyDown);
       listeners.delete(paintWidget);
+      stopAssistantLife();
       if (listeners.size === 0) clearAllAssistantTimers();
       host.remove();
     }
   };
 
   return widgetController;
-}
-
-/* ============================================================================
- * 2. نسخة الصفحة الكاملة للمساعدة (تعمل كمسار ?p=assistant في app.js)
- * ========================================================================== */
-export function cleanup() {
-  if (pageController) {
-    pageController.destroy();
-    pageController = null;
-  }
-  widgetController?.setVisible(true);
-}
-
-export async function render(container, ctx = {}) {
-  lastCtx = ctx;
-  cleanup();
-
-  // صفحة ?p=assistant لأصحاب الحسابات المسجلة فقط: غير المسجل لا تُفتح له المحادثة
-  if (!isRegisteredUser()) {
-    widgetController?.setVisible(true);
-    const metaLocked = getPersonaMeta(AssistantState.persona);
-    updateSeoMeta({
-      title: `المساعدة مع ${metaLocked.name} | ${Store.labels.siteName}`,
-      description: `المساعد الشخصي في ${Store.labels.siteName} متاح لأصحاب الحسابات المسجلة.`
-    });
-    container.innerHTML = `
-      <section class="glass-card sa-locked-card" aria-label="المساعد لأصحاب الحسابات المسجلة">
-        ${buildAvatarHtml(AssistantState.persona, { size: "lg", state: "welcome" })}
-        <h1 style="font-size:1.3rem;">المساعد لأصحاب الحسابات المسجلة</h1>
-        <p class="text-muted" style="line-height:1.8;max-width:460px;">
-          سجّل دخولك أو أنشئ حسابك عشان تتحدث مع ${escapeHtml(metaLocked.name)}،
-          وترشّح لك الكتب وتتابع طلباتك واشتراكك من حسابك.
-        </p>
-        <button type="button" class="btn btn-primary" id="sa-locked-login">
-          <i data-lucide="log-in"></i>
-          <span>تسجيل الدخول أو إنشاء حساب</span>
-        </button>
-      </section>
-    `;
-    container.querySelector("#sa-locked-login")?.addEventListener("click", () => requireRegistered(ctx));
-    refreshIcons(container);
-    return;
-  }
-
-  ensureInitialGreeting();
-
-  // إخفاء الفقاعة العائمة مؤقتاً أثناء فتح الصفحة الكاملة منعاً للازدواج
-  widgetController?.setVisible(false);
-
-  const metaInit = getPersonaMeta(AssistantState.persona);
-  updateSeoMeta({
-    title: `المساعدة مع ${metaInit.name} | ${Store.labels.siteName}`,
-    description: `تحدث مع ${metaInit.name} للبحث عن الكتب، ترشيح الروايات، ومعرفة تفاصيل الاشتراكات والطلبات في ${Store.labels.siteName}.`
-  });
-
-  const paintPage = () => {
-    if (!container.isConnected) return;
-    const meta = getPersonaMeta(AssistantState.persona);
-    const st = meta.states[AssistantState.visualState] || meta.states.idle;
-    const prevVal = container.querySelector("#sa-page-input")?.value || "";
-    const hadFocus = document.activeElement?.id === "sa-page-input";
-
-    container.innerHTML = `
-      <div class="sa-page-grid">
-        <!-- البطاقة الجانبية للأفاتار الحي (اختيار الشخصية من إعدادات الحساب فقط) -->
-        <aside class="glass-card sa-page-sidebar" aria-label="معلومات المساعد">
-          ${buildAvatarHtml(AssistantState.persona, { size: "lg", state: AssistantState.visualState })}
-
-          <div>
-            <h1 style="font-size:1.35rem;">${escapeHtml(meta.name)}</h1>
-            <small class="text-muted" style="display:block;margin-top:2px;">${escapeHtml(meta.role)}</small>
-            <div style="margin-top:8px;">
-              <span class="badge badge-brand">
-                <i data-lucide="${escapeHtml(st.icon)}"></i>
-                <span>${escapeHtml(st.label)}</span>
-              </span>
-            </div>
-          </div>
-
-          <p class="sa-page-bio">${escapeHtml(meta.bio)}</p>
-
-          <div class="sa-page-capabilities">
-            <div class="sa-cap-item">
-              <i data-lucide="book-open"></i>
-              <span>ترشيح وبحث مباشر في رفوف المتجر</span>
-            </div>
-            <div class="sa-cap-item">
-              <i data-lucide="crown"></i>
-              <span>شرح باقات الاشتراك وتطبيق «${escapeHtml(Store.labels.appName || "ص")}»</span>
-            </div>
-            <div class="sa-cap-item">
-              <i data-lucide="receipt"></i>
-              <span>توجيه سريع للسلة والطلبات والدعم</span>
-            </div>
-          </div>
-        </aside>
-
-        <!-- مساحة المحادثة الكاملة -->
-        <section class="glass-card sa-page-chat-card" aria-label="محادثة المساعدة">
-          <div class="sa-page-chat-bar">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <i data-lucide="message-circle" style="width:19px;height:19px;color:var(--brand-500);"></i>
-              <strong>محادثة المساعدة مع ${escapeHtml(meta.name)}</strong>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="sa-page-reset-chat">
-              <i data-lucide="rotate-ccw"></i>
-              <span>محادثة جديدة</span>
-            </button>
-          </div>
-
-          <div class="sa-messages" id="sa-page-messages" aria-live="polite">
-            ${renderMessagesHtml()}
-          </div>
-
-          <div class="sa-quick-chips" aria-label="اقتراحات سريعة">
-            ${renderQuickChipsHtml()}
-          </div>
-
-          <form class="sa-input-form" id="sa-page-form">
-            <input
-              type="text"
-              id="sa-page-input"
-              class="sa-input-field"
-              placeholder="اكتب اسم كتاب، مؤلف، أو استفسارك لـ ${escapeHtml(meta.name)}..."
-              autocomplete="off"
-              value="${escapeHtml(prevVal)}"
-              aria-label="اكتب رسالتك للمساعد"
-            />
-            <button type="submit" class="sa-send-btn" ${AssistantState.busy ? "disabled" : ""} aria-label="إرسال الرسالة">
-              <i data-lucide="send"></i>
-            </button>
-          </form>
-        </section>
-      </div>
-    `;
-
-    bindAssistantActions(container, ctx);
-
-    container.querySelector("#sa-page-reset-chat")?.addEventListener("click", () => {
-      const m = getPersonaMeta(AssistantState.persona);
-      AssistantState.messages = [
-        {
-          id: `m_${Date.now()}`,
-          role: "assistant",
-          text: m.shortGreeting,
-          links: [
-            { label: "تصفح المكتبة", route: "catalog", icon: "book-open" },
-            { label: "باقات تطبيق ص", route: "subscriptions", icon: "crown" }
-          ]
-        }
-      ];
-      setVisualState("welcome", 2200);
-    });
-
-    container.querySelector("#sa-page-form")?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const inp = container.querySelector("#sa-page-input");
-      const val = inp?.value || "";
-      if (inp) inp.value = "";
-      handleUserMessage(val, ctx);
-    });
-
-    const msgBox = container.querySelector("#sa-page-messages");
-    if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
-
-    if (hadFocus) {
-      container.querySelector("#sa-page-input")?.focus();
-    }
-
-    refreshIcons(container);
-  };
-
-  listeners.add(paintPage);
-  setVisualState("welcome", 2400);
-
-  pageController = {
-    destroy() {
-      listeners.delete(paintPage);
-      if (listeners.size === 0) clearAllAssistantTimers();
-    }
-  };
 }
