@@ -18,6 +18,7 @@ import {
 } from "../core/firebase-client.js";
 import { uploadAuthorMedia, requestInvoiceEmail, createOnlinePaymentSession } from "../core/bridge-client.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
+import { buildOrderWhatsAppText } from "../core/checkout-messages.js";
 import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
 import {
   Store,
@@ -79,7 +80,7 @@ const ORDER_STEPS = [
 ];
 
 const ORDER_STATUS_META = {
-  pending_whatsapp: { label: "بانتظار المراجعة والتجهيز", cls: "badge-warning", icon: "clock", idx: 0 }, // قيمة قديمة محفوظة للتوافق؛ العرض بلا واتساب
+  pending_whatsapp: { label: "بانتظار تأكيد الطلب عبر واتساب", cls: "badge-warning", icon: "message-circle", idx: 0 },
   pending_payment: { label: "بانتظار الدفع الإلكتروني", cls: "badge-warning", icon: "credit-card", idx: 0 },
   confirmed: { label: "تم تأكيد طلبك", cls: "badge-info", icon: "check-circle-2", idx: 1 },
   preparing: { label: "جاري تجهيز وتغليف كتبك", cls: "badge-brand", icon: "package", idx: 2 },
@@ -985,8 +986,22 @@ function openCheckoutModal(container, ctx) {
   };
 }
 
+function buildWhatsAppLink(order) {
+  const digits = normalizeWhatsAppNumber(Store.settings.salesWhatsapp || "");
+  if (!digits) return "";
+  const currency = Store.settings.currency || "ر.س";
+  const text = buildOrderWhatsAppText(order, {
+    siteName: Store.labels.siteName,
+    email: Store.user?.email || "",
+    mapsUrl: safeUrl(order.location?.mapsUrl),
+    money: (n) => formatCurrency(n, currency)
+  });
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
 function openOrderInvoiceModal(order, invoiceEmailResult = null) {
   const code = String(order.orderNumber || order.id.slice(0, 12)).replace(/^#/, "");
+  const waUrl = buildWhatsAppLink(order);
   const currency = Store.settings.currency || "ر.س";
 
   openModal({
@@ -998,12 +1013,20 @@ function openOrderInvoiceModal(order, invoiceEmailResult = null) {
           <i data-lucide="check-circle-2" style="width:28px;height:28px;"></i>
         </div>
         <p style="font-weight:700;font-size:1.05rem;">تم تأكيد طلبك وإصدار فاتورتك بنجاح</p>
-        <p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.8;">${escapeHtml(invoiceEmailOutcomeText(invoiceEmailResult, "طلبك"))}</p>
+        <p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.8;">${escapeHtml(invoiceEmailOutcomeText(invoiceEmailResult, "طلبك", "طلباتي"))}</p>
+        ${waUrl ? `<p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.8;">ولتسريع مراجعة طلبك وتجهيزه، يسعدنا أن تؤكّد الطلب عبر واتساب الدار؛ ستجد بيانات طلبك وفاتورتك جاهزة في الرسالة، ويكفي أن تضغط زر الإرسال.</p>` : ""}
         <div class="tabular-nums" style="font-size:1.4rem;font-weight:800;color:var(--brand-600);margin:12px 0;">
           ${formatCurrency(order.total || 0, currency)}
         </div>
       </div>
 
+
+      ${waUrl ? `
+        <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" id="btn-wa-send-order" class="btn btn-success btn-lg btn-block">
+          <i data-lucide="message-circle"></i>
+          <span>تأكيد الطلب عبر واتساب لتسريع التجهيز</span>
+        </a>
+      ` : ""}
 
       <button type="button" id="btn-ord-pdf-now" class="btn btn-ghost btn-block">
         <i data-lucide="printer"></i>
@@ -1012,6 +1035,14 @@ function openOrderInvoiceModal(order, invoiceEmailResult = null) {
     `
   });
 
+
+  document.getElementById("btn-wa-send-order")?.addEventListener("click", () => {
+    if (!Store.user) return;
+    updateDoc(doc(db, "orders", order.id), {
+      whatsappSentAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }).catch(() => {});
+  });
 
   const pdfBtn = document.getElementById("btn-ord-pdf-now");
   pdfBtn?.addEventListener("click", () => {
@@ -1060,6 +1091,7 @@ function renderOrdersTab() {
           idx: 0
         };
         const code = String(ord.orderNumber || ord.id.slice(0, 12)).replace(/^#/, "");
+        const waUrl = buildWhatsAppLink(ord);
         const mapsUrl = safeUrl(ord.location?.mapsUrl);
         const payLabel = PAYMENT_MODE_LABELS[ord.paymentMode] || "الدفع عند الاستلام";
 
@@ -1194,6 +1226,12 @@ function renderOrdersTab() {
 
             <!-- أزرار التحكم بالطلب -->
             <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--glass-border);">
+              ${ord.status === "pending_whatsapp" && waUrl ? `
+                <a href="${escapeHtml(safeUrl(waUrl))}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                  <i data-lucide="message-circle"></i>
+                  <span>تأكيد الطلب عبر واتساب</span>
+                </a>
+              ` : ""}
               ${ord.status === "pending_payment" && feature("payments.online") ? `
                 <button type="button" class="btn btn-success btn-sm" data-pay-online="${escapeHtml(ord.id)}">
                   <i data-lucide="credit-card"></i>

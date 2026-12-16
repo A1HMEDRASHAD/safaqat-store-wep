@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeInvoiceEmailResult, invoiceEmailOutcomeText } from "../js/core/invoice-email.js";
 import { isFeatureOn } from "../js/core/features.js";
+import { buildOrderWhatsAppText, buildSubscriptionWhatsAppText } from "../js/core/checkout-messages.js";
 
 test("invoice email feature defaults on", () => {
   assert.equal(isFeatureOn({}, "orders.invoice_email"), true);
@@ -11,7 +12,7 @@ test("invoice email feature defaults on", () => {
 test("sent is only claimed when bridge says sent", () => {
   const r = normalizeInvoiceEmailResult({ ok: true, status: "sent" }, true, 200);
   assert.equal(r.sent, true);
-  assert.match(invoiceEmailOutcomeText(r, "طلبك"), /أُرسلت فاتورتك الرسمية إلى بريدك المسجل/);
+  assert.match(invoiceEmailOutcomeText(r, "طلبك"), /أُرسلت فاتورتك الرسمية بكامل بياناتها إلى بريدك المسجل/);
 });
 
 test("queued_provider is queued, not sent", () => {
@@ -34,9 +35,38 @@ test("failed/rejected never claims sending", () => {
   }
 });
 
-test("success text: house may WhatsApp, updates by email, no customer WA confirmation", () => {
-  const text = invoiceEmailOutcomeText({ sent: true }, "طلبك");
-  assert.match(text, /قد تتواصل معك الدار عبر واتساب/);
-  assert.match(text, /ستصلك تحديثات طلبك عبر البريد الإلكتروني/);
-  assert.match(text, /لا حاجة لأي تأكيد إضافي منك عبر واتساب/);
+test("success text: invoice saved in account, updates on site and by email", () => {
+  const text = invoiceEmailOutcomeText({ sent: true }, "طلبك", "طلباتي");
+  assert.match(text, /أُرسلت فاتورتك الرسمية بكامل بياناتها إلى بريدك المسجل/);
+  assert.match(text, /محفوظة في حسابك بالموقع وظاهرة لديك في «طلباتي»/);
+  assert.match(text, /تنعكس أساساً على الموقع وحسابك، وتُرسل إلى بريدك في الوقت نفسه/);
+});
+
+test("failed email still keeps invoice and updates on the site", () => {
+  const text = invoiceEmailOutcomeText({ failed: true }, "اشتراكك", "طلبات اشتراكك");
+  assert.match(text, /محفوظة في حسابك بالموقع/);
+  assert.match(text, /موجودة دائماً في الموقع حتى لو انتهت حصة البريد/);
+});
+
+test("manual WhatsApp order text carries full order and invoice data", () => {
+  const text = buildOrderWhatsAppText(
+    { orderNumber: "SFQ-1", customer: { name: "عميل", phone: "9665" }, location: { address: "عنوان" },
+      items: [{ title: "كتاب", qty: 2, unitPrice: 50 }], subtotal: 100, discount: 10, couponCode: "X", total: 90 },
+    { siteName: "دار صفقات كتابية", email: "a@b.com", money: (n) => `${n} ر.س` }
+  );
+  assert.match(text, /أودّ تأكيد طلبي/);
+  assert.match(text, /رقم الفاتورة: SFQ-1/);
+  assert.match(text, /كتاب × 2 — 100 ر\.س/);
+  assert.match(text, /الإجمالي المستحق عند الاستلام: 90 ر\.س/);
+});
+
+test("manual WhatsApp subscription text carries ticket, package and receipt state", () => {
+  const text = buildSubscriptionWhatsAppText(
+    { ticketCode: "SFQ-SUB-1", customerName: "عميل", customerPhone: "9665", targetEmail: "a@b.com",
+      packageName: "VIP", durationDays: 30, maxDevices: 5, paymentMethodName: "بنك", receiptUrl: "x", total: 99 },
+    { siteName: "دار صفقات كتابية", money: (n) => `${n} ر.س` }
+  );
+  assert.match(text, /رقم فاتورة الاشتراك: SFQ-SUB-1/);
+  assert.match(text, /إيصال التحويل: مرفوع في الموقع/);
+  assert.match(text, /المبلغ النهائي: 99 ر\.س/);
 });
