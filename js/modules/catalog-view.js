@@ -12,6 +12,7 @@ import {
   buildViewModeSwitcherHtml,
   buildSubscriptionShowcaseHtml
 } from "./home-view.js";
+import { buildBookBundleHtml, bindBookBundleEvents } from "./book-bundles.js";
 import {
   refreshIcons,
   escapeHtml,
@@ -256,10 +257,13 @@ export async function render(container, ctx) {
           ` : ""}
         </div>
       ` : `
+        ${buildBookBundleHtml({ pageKey: "catalog", slot: 0, books, categoryName: activeCatObj?.name || "" })}
         <div id="catalog-books-grid" class="books-grid ${modeClass}">
           ${books.map(buildBookCardHtml).join("")}
         </div>
       `}
+
+      ${buildBookBundleHtml({ pageKey: "catalog", slot: 1, books, categoryName: activeCatObj?.name || "" })}
 
       ${Store.hasMoreBooks ? `
         <div id="catalog-load-more-sentinel" style="text-align:center;padding:8px 0;">
@@ -467,5 +471,6 @@ export async function render(container, ctx) {
   });
 
   bindBookCardEvents(container, ctx);
+  bindBookBundleEvents(container);
   refreshIcons(container);
 }

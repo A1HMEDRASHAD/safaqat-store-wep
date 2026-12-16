@@ -14,6 +14,7 @@ import {
 import { getRecommendedBooks } from "../core/recommendations.js";
 import { bookHref, authorHref, SISTER_LINKS } from "../core/links.js";
 import { buildContractCardHtml } from "./contracts-view.js";
+import { buildBookBundleHtml, bindBookBundleEvents } from "./book-bundles.js";
 import {
   refreshIcons,
   escapeHtml,
@@ -453,6 +454,8 @@ export async function render(container, ctx) {
       </div>
     ` : ""}
 
+    ${buildBookBundleHtml({ pageKey: "home", slot: 0 })}
+
     <!-- مختارات على ذوقك مع محوّل الرفوف / الشبكي / الأفقي -->
     <section>
       <div class="section-header">
@@ -479,6 +482,8 @@ export async function render(container, ctx) {
         </div>
       `}
     </section>
+
+    ${buildBookBundleHtml({ pageKey: "home", slot: 1 })}
 
     ${homeContracts.length > 0 ? `
       <section>
@@ -565,6 +570,8 @@ export async function render(container, ctx) {
       </section>
     ` : ""}
 
+    ${buildBookBundleHtml({ pageKey: "home", slot: 2 })}
+
     <!-- المؤلفون بالشارة القرمزية -->
     ${feature("store.section.authors") && topAuthors.length > 0 ? `
       <section>
@@ -622,6 +629,7 @@ export async function render(container, ctx) {
   `;
 
   bindBookCardEvents(container, ctx);
+  bindBookBundleEvents(container);
   bind3DBookInteractions(container);
   bind3DAppCubeInteractions(container);
 
