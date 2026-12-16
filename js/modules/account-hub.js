@@ -37,6 +37,7 @@ import {
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
   getSavedPersona,
+  getPersonaUpdatedAt,
   savePersona,
   getPersonaMeta,
   buildPersonaSwitchHtml,
@@ -225,8 +226,8 @@ function renderHub(container, ctx) {
       <div class="account-profile-main">
         <div class="account-profile-identity">
           <div class="vip-avatar-wrap account-avatar-wrap">
-            ${user?.photoURL
-              ? `<img src="${escapeHtml(safeUrl(user.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" class="account-profile-photo" alt="" />`
+            ${(user?.photoURL||user?.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl)
+              ? `<img src="${escapeHtml(safeUrl(user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl))}" referrerpolicy="no-referrer" onerror="this.remove()" class="account-profile-photo" alt="" />`
               : `<div class="account-profile-photo account-profile-fallback"><i data-lucide="user-round"></i></div>`
             }
             ${vip ? `<span class="vip-ring"></span>` : ""}
@@ -382,7 +383,7 @@ function renderHub(container, ctx) {
 function renderCartIdentity() {
   const user = Store.user; if (!user) return "";
   const vip = isVipSubscriber();
-  return `<section class="cart-identity glass-card"><span class="vip-avatar-wrap cart-avatar-wrap">${user.photoURL ? `<img src="${escapeHtml(safeUrl(user.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" alt="" />` : `<span class="cart-avatar-fallback"><i data-lucide="user-round"></i></span>`}${vip ? `<span class="vip-ring"></span>` : ""}</span><div><strong>${escapeHtml(user.displayName || "صديق صفقات")}</strong><small>${vip ? "مشترك مميز — هالتك الذهبية نشطة" : "حسابك الموثّق جاهز لإتمام الطلب"}</small></div>${vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i><span>VIP</span></span>` : ""}</section>`;
+  return `<section class="cart-identity glass-card"><span class="vip-avatar-wrap cart-avatar-wrap">${(user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl) ? `<img src="${escapeHtml(safeUrl(user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL||Store.userProfile?.photoURL||Store.userProfile?.avatarUrl))}" referrerpolicy="no-referrer" onerror="this.remove()" alt="" />` : `<span class="cart-avatar-fallback"><i data-lucide="user-round"></i></span>`}${vip ? `<span class="vip-ring"></span>` : ""}</span><div><strong>${escapeHtml(user.displayName || "صديق صفقات")}</strong><small>${vip ? "مشترك مميز — هالتك الذهبية نشطة" : "حسابك الموثّق جاهز لإتمام الطلب"}</small></div>${vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i><span>VIP</span></span>` : ""}</section>`;
 }
 
 function renderCartTab() {
@@ -2020,7 +2021,7 @@ function bindSettingsEvents(container, ctx) {
     if (Store.user?.uid) {
       try {
         await updateDoc(doc(db, "users", Store.user.uid), {
-          assistantPrefs: { ...prefs, persona: getSavedPersona() },
+          assistantPrefs: { ...prefs, persona: getSavedPersona(), personaUpdatedAt: getPersonaUpdatedAt() },
           updatedAt: serverTimestamp()
         });
       } catch (_) {}

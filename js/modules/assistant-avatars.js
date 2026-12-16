@@ -641,9 +641,10 @@ export function getSavedPersona() {
   }
 }
 
-export function savePersona(personaId) {
+export function getPersonaUpdatedAt(){try{return Number(localStorage.getItem(PERSONA_STORAGE_KEY+"_at")||0)}catch{return 0}}
+export function savePersona(personaId, updatedAt=Date.now()) {
   const safe = personaId === "rawi" ? "rawi" : "mai";
-  try { localStorage.setItem(PERSONA_STORAGE_KEY, safe); } catch (_) {}
+  try { localStorage.setItem(PERSONA_STORAGE_KEY, safe); localStorage.setItem(PERSONA_STORAGE_KEY+"_at", String(updatedAt||Date.now())); } catch (_) {}
   return safe;
 }
 

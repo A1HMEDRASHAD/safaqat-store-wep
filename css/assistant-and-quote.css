@@ -807,3 +807,14 @@ transition: opacity 0.34s ease;
 .settings-card-subscription{order:1}.settings-card-assistant{order:2}.settings-card-notifications{order:3}.settings-card-policies{order:4}
 @media(max-width:640px){.account-quick-grid{grid-template-columns:repeat(2,1fr)}.account-profile-main{align-items:flex-start}.account-profile-actions{width:100%}.account-profile-actions .btn{flex:1}}
 @media(prefers-reduced-motion:reduce){.sa-arm,.sa-chat-img,.vip-ring,.vip-ring::before,.vip-ring::after{animation:none!important}}
+
+/* إصلاح الحجب والقص: مساحة سفلية حقيقية وشريط قابل للتمرير بلا قص */
+.store-main{padding-bottom:calc(118px + var(--safe-bottom,0px))!important}
+.site-footer{padding-bottom:calc(118px + var(--safe-bottom,0px))!important}
+.store-dock{max-width:calc(100vw - 16px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-padding-inline:8px}
+.store-dock::-webkit-scrollbar{display:none}.dock-items-wrap{width:max-content;min-width:100%;justify-content:center}
+.pills-strip{max-width:100%;overflow-x:auto;scroll-padding-inline:12px;padding-inline:8px;-webkit-overflow-scrolling:touch}
+.pill-btn{flex:0 0 auto}
+.sa-quick-chips{overflow-x:auto;scroll-padding-inline:14px;-webkit-overflow-scrolling:touch}
+.sa-quick-chip{flex:0 0 auto;max-width:82vw;white-space:normal;text-align:center}
+@media(max-width:720px){.dock-icon-btn{min-width:42px;padding-inline:8px}.dock-icon-btn span{max-width:64px;overflow:hidden;text-overflow:ellipsis}}

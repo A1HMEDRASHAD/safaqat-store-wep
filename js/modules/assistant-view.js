@@ -145,6 +145,9 @@ function startAssistantLife({ welcome = false } = {}) {
     return;
   }
   lifeTick = 0;
+  AssistantState.life = welcome ? "wave" : LIFE_CYCLE[Math.floor(Math.random()*LIFE_CYCLE.length)];
+  AssistantState.framing = welcome ? "full" : "upper";
+  applyLifeToStage();
   if (welcome) {
     AssistantState.life = "wave";
     AssistantState.framing = "full";
@@ -162,7 +165,7 @@ function startAssistantLife({ welcome = false } = {}) {
       AssistantState.life = LIFE_CYCLE[(lifeTick - 1) % LIFE_CYCLE.length];
     }
     applyLifeToStage();
-  }, 4400);
+  }, 3200);
 }
 
 if (typeof window !== "undefined") {

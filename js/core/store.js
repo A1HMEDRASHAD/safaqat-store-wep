@@ -653,9 +653,12 @@ export async function syncUserSession(firebaseUser) {
   // جلسة موحّدة لصفحة التطبيق: الجسر يضع كوكي HttpOnly على النطاق الأم
   // بعد التحقق من توكن Firebase، فتعرف app. جلسة المتجر لمي دون كشف التوكن.
   if (firebaseUser?.getIdToken) {
-    firebaseUser.getIdToken().then((token) => fetch("https://api.safaqatkitabiya.com/session/bridge", {
-      method: "POST", credentials: "include", headers: { Authorization: `Bearer ${token}` }
+    const bridgeSession=()=>firebaseUser.getIdToken().then((token) => fetch("https://api.safaqatkitabiya.com/session/bridge", {
+      method: "POST", credentials: "include", cache:"no-store", headers: { Authorization: `Bearer ${token}` }
     })).catch(() => {});
+    bridgeSession();
+    clearInterval(window.__safaqatSessionTimer);window.__safaqatSessionTimer=setInterval(bridgeSession,45*60*1000);
+    if(!window.__safaqatSessionFocus){window.__safaqatSessionFocus=()=>{if(!document.hidden&&Store.user?.getIdToken)Store.user.getIdToken().then(token=>fetch("https://api.safaqatkitabiya.com/session/bridge",{method:"POST",credentials:"include",cache:"no-store",headers:{Authorization:`Bearer ${token}`}})).catch(()=>{})};document.addEventListener("visibilitychange",window.__safaqatSessionFocus);window.addEventListener("focus",window.__safaqatSessionFocus);}
   } else if (!firebaseUser) {
     fetch("https://api.safaqatkitabiya.com/session/bridge", { method: "DELETE", credentials: "include" }).catch(() => {});
   }

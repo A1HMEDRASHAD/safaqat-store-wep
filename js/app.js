@@ -44,6 +44,7 @@ import * as ContractsView from "./modules/contracts-view.js";
 import { mountAssistantWidget, cleanupWidget, toggleAssistantWidget, isAssistantWidgetOpen } from "./modules/assistant-view.js";
 import {
   getSavedPersona,
+  getPersonaUpdatedAt,
   savePersona,
   getPersonaMeta,
   getAssistantPrefs,
@@ -288,7 +289,8 @@ async function loadRemoteAssistantPrefs(uid) {
     const snap = await getDoc(doc(db, "users", uid));
     const remote = snap.exists() ? snap.data()?.assistantPrefs : null;
     if (!remote || typeof remote !== "object") return;
-    if (remote.persona === "mai" || remote.persona === "rawi") savePersona(remote.persona);
+    const remoteAt=Number(remote.personaUpdatedAt||remote.updatedAt||0);
+    if ((remote.persona === "mai" || remote.persona === "rawi") && remoteAt >= getPersonaUpdatedAt()) { savePersona(remote.persona, remoteAt||Date.now()); window.dispatchEvent(new CustomEvent("safaqat:assistant-persona",{detail:{persona:remote.persona}})); }
     assistantPrefs = saveAssistantPrefs(remote);
     applyAssistantVisibility();
     if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
@@ -579,6 +581,11 @@ function renderDockWithAssistant(items, opts = {}) {
 window.addEventListener("safaqat:assistant-persona", () => {
   if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
 });
+window.addEventListener("storage",(e)=>{
+ if(e.key==="safaqat_assistant_persona_v1"&&(e.newValue==="mai"||e.newValue==="rawi")){window.dispatchEvent(new CustomEvent("safaqat:assistant-persona",{detail:{persona:e.newValue}}));}
+ if(e.key==="safaqat_assistant_prefs_v1"){try{assistantPrefs=saveAssistantPrefs(JSON.parse(e.newValue||"{}"))}catch(_){}applyAssistantVisibility();if(lastDockRender)renderDockWithAssistant(lastDockRender.items,lastDockRender.opts);}
+ if(e.key==="safaqat_guest_cart_v2"&&!Store.user){try{Store.cart=JSON.parse(e.newValue||"[]")}catch(_){}syncHeaderAccountUI();}
+});
 
 /* تفضيلات المساعد من إعدادات الحساب فقط: تُطبَّق فوراً على صورة الشريط والمحادثة */
 window.addEventListener("safaqat:assistant-prefs", (e) => {
@@ -622,16 +629,17 @@ function syncHeaderAccountUI() {
   }
   prevCartCount = count;
 
-  const googlePhoto = safeUrl(Store.user?.photoURL || Store.user?.providerData?.find((p) => p?.photoURL)?.photoURL || Store.userProfile?.photoURL || "");
+  const headerIcon=document.getElementById("header-user-icon")||els.headerUserIcon;
+  const googlePhoto = safeUrl(Store.user?.photoURL || Store.user?.providerData?.find((p) => p?.photoURL)?.photoURL || Store.userProfile?.photoURL || Store.userProfile?.avatarUrl || "");
   if (googlePhoto) {
     els.headerUserAvatar.referrerPolicy = "no-referrer";
-    els.headerUserAvatar.onload = () => { els.headerUserAvatar.classList.remove("hidden"); els.headerUserIcon.classList.add("hidden"); };
-    els.headerUserAvatar.onerror = () => { els.headerUserAvatar.classList.add("hidden"); els.headerUserIcon.classList.remove("hidden"); };
+    els.headerUserAvatar.onload = () => { els.headerUserAvatar.classList.remove("hidden"); headerIcon?.classList.add("hidden"); };
+    els.headerUserAvatar.onerror = () => { els.headerUserAvatar.classList.add("hidden"); headerIcon?.classList.remove("hidden"); };
     if (els.headerUserAvatar.getAttribute("src") !== googlePhoto) els.headerUserAvatar.src = googlePhoto;
     else if (els.headerUserAvatar.complete && els.headerUserAvatar.naturalWidth > 0) els.headerUserAvatar.onload();
   } else {
     els.headerUserAvatar.classList.add("hidden");
-    els.headerUserIcon.classList.remove("hidden");
+    headerIcon?.classList.remove("hidden");
   }
 
   els.headerVipRing?.classList.toggle("hidden", !isVipSubscriber());
