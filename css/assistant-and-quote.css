@@ -883,3 +883,6 @@ transition: opacity 0.34s ease;
 .drag-scroll.dragging-scroll{cursor:grabbing;scroll-snap-type:none}
 .drag-scroll.dragging-scroll *{pointer-events:none}
 @media(prefers-reduced-motion:reduce){[data-physics]{transform:none!important}}
+
+/* التاج داخل حدود البانر/البطاقة: كان يخرج فوقها فيُقص عند أعلى الشاشة */
+.vip-ring::after{top:-11px!important;width:26px!important;height:19px!important}

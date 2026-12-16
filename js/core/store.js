@@ -658,8 +658,12 @@ export async function syncBridgeSession() {
   const u = Store.user;
   if (!u?.getIdToken) return;
   try {
+    /* ترحيل اختيار قديم بلا ختم: ختمه الآن حتى لا يطغى ملف قديم (مي) على راوي */
+    if (!Number(localStorage.getItem("safaqat_assistant_persona_v1_at") || 0)) {
+      localStorage.setItem("safaqat_assistant_persona_v1_at", String(Date.now()));
+    }
     const token = await u.getIdToken();
-    await fetch("https://api.safaqatkitabiya.com/session/bridge", {
+    const res = await fetch("https://api.safaqatkitabiya.com/session/bridge", {
       method: "POST", credentials: "include", cache: "no-store",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -668,6 +672,14 @@ export async function syncBridgeSession() {
         visible: (() => { try { return JSON.parse(localStorage.getItem("safaqat_assistant_prefs_v1") || "{}").visible !== false; } catch (_) { return true; } })()
       })
     });
+    /* تحقق فعلي أن الكوكي قُبل: إن لم تعرفنا الجلسة أعد المحاولة مرة */
+    if (res.ok) {
+      const me = await fetch("https://api.safaqatkitabiya.com/session/me", { credentials: "include", cache: "no-store" }).catch(() => null);
+      if (!me?.ok && !syncBridgeSession._retried) {
+        syncBridgeSession._retried = true;
+        setTimeout(syncBridgeSession, 1200);
+      } else if (me?.ok) syncBridgeSession._retried = false;
+    }
   } catch (_) {}
 }
 export async function syncUserSession(firebaseUser) {
