@@ -1,16 +1,4 @@
-/
-  Cache-Control: no-cache, must-revalidate
-/index.html
+/*
   Cache-Control: no-cache, must-revalidate
 /sw.js
-  Cache-Control: no-cache, must-revalidate
-/*.html
-  Cache-Control: no-cache, must-revalidate
-/css/*
-  Cache-Control: no-cache, must-revalidate
-/js/*
-  Cache-Control: no-cache, must-revalidate
-/manifest.json
-  Cache-Control: no-cache, must-revalidate
-/assets/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: no-cache, no-store, must-revalidate
