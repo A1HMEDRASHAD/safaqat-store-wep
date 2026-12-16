@@ -62,7 +62,7 @@ initPhysics();
 // 2. تسجيل Service Worker لتطبيق الويب PWA وتفعيله بسلاسة
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=20261216fix1", { updateViaCache: "none" }).then((reg) => {
+    navigator.serviceWorker.register("./sw.js?v=20261216staffhide1", { updateViaCache: "none" }).then((reg) => {
         reg.update().catch(() => {});
       if (reg.waiting) {
         reg.waiting.postMessage({ type: "SKIP_WAITING" });
@@ -1035,6 +1035,30 @@ subscribeStore(() => syncHeaderAccountUI());
 // تشغيل فوري من الكاش ثم تحديث حي بدون سباقات أو تكرار رسم.
 // الجلسة تُسجَّل قبل انتظار البيانات: التاج/الحساب لا ينتظران Firestore،
 // وأي تعثّر في التحميل لا يترك هيكل التحميل معلّقاً للأبد.
+
+// دخول الموظفين: مخفي افتراضياً ولا يظهر أبداً إلا لحساب موظف مصرح
+// (المطور الرئيسي أو وثيقة staff_accounts نشطة لبريد موثّق) — فشل مغلق.
+async function syncStaffEntryVisibility(user) {
+  const link = document.getElementById("staff-entry-link");
+  if (!link) return;
+  const hide = () => { link.classList.add("hidden"); link.hidden = true; link.setAttribute("aria-hidden", "true"); link.tabIndex = -1; };
+  hide();
+  const email = String(user?.email || "").toLowerCase().trim();
+  if (!email || user.emailVerified !== true) return;
+  let allowed = email === "rawialshamal@gmail.com";
+  if (!allowed) {
+    try {
+      const snap = await getDoc(doc(db, "staff_accounts", email));
+      allowed = snap.exists() && snap.data()?.active !== false;
+    } catch (_) { allowed = false; }
+  }
+  // لا تُظهر إن تغيّر الحساب أثناء التحقق
+  if (allowed && String(auth?.currentUser?.email || "").toLowerCase().trim() === email) {
+    link.classList.remove("hidden"); link.hidden = false;
+    link.removeAttribute("aria-hidden"); link.tabIndex = 0;
+  }
+}
+
 let coreLoaded = false;
 async function bootstrap() {
   applySiteChrome();
@@ -1047,6 +1071,7 @@ async function bootstrap() {
     authResolved = true;
 
     await syncUserSession(user).catch(() => {});
+    syncStaffEntryVisibility(user).catch(() => {});
     syncHeaderAccountUI();
     if (nextUid) loadRemoteAssistantPrefs(nextUid);
 
