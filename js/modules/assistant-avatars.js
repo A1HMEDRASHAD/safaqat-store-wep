@@ -660,13 +660,13 @@ export function getPersonaMeta(personaId) {
  * عند أول حفظ، لأن الحفظ بقائمة بيضاء صريحة.
  * ========================================================================== */
 const ASSISTANT_PREFS_KEY = "safaqat_assistant_prefs_v1";
-export const ASSISTANT_PREFS_DEFAULTS = { visible: true, motion: "lively" };
+export const ASSISTANT_PREFS_DEFAULTS = { visible: true, motion: "calm" };
 
 function sanitizeAssistantPrefs(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   return {
     visible: src.visible !== false,
-    motion: src.motion === "calm" ? "calm" : "lively"
+    motion: "calm"
   };
 }
 
@@ -688,52 +688,6 @@ function personaImageSrc(personaId) {
   return personaId === "rawi" ? RAWI_PHOTO_DATA_URI : MAI_IMAGE_DATA_URI;
 }
 
-/* طبقات وضعيات الأفاتار الحي داخل المحادثة (SVG خفيف فوق الصورة نفسها):
- * كتاب مفتوح للقراءة، فنجان قهوة ببخار، سماعة بنغمات، ونجمات تلويح.
- * الظهور/الاختفاء بالشفافية فقط من CSS حسب data-life — أبعاد ثابتة دائماً. */
-function buildLifePropsSvg() {
-  return `
-    <svg class="sa-life-props" viewBox="0 0 140 180" aria-hidden="true" focusable="false">
-      <g class="sa-prop sa-prop-phones">
-        <path d="M38 58 C38 16 102 16 102 58" fill="none" stroke="#2B2323" stroke-width="6" stroke-linecap="round" />
-        <path d="M38 58 C38 16 102 16 102 58" fill="none" stroke="rgba(198,40,40,0.55)" stroke-width="2" stroke-linecap="round" />
-        <rect x="28" y="50" width="16" height="30" rx="8" fill="#2B2323" />
-        <rect x="96" y="50" width="16" height="30" rx="8" fill="#2B2323" />
-        <rect x="32" y="56" width="8" height="18" rx="4" fill="#C62828" />
-        <rect x="100" y="56" width="8" height="18" rx="4" fill="#C62828" />
-        <g class="sa-note sa-note-1"><ellipse cx="118" cy="40" rx="4.4" ry="3.4" fill="#C62828" transform="rotate(-18 118 40)" /><path d="M122 39 L122 24 Q127 26 128 31" fill="none" stroke="#C62828" stroke-width="2.2" stroke-linecap="round" /></g>
-        <g class="sa-note sa-note-2"><ellipse cx="22" cy="32" rx="3.8" ry="3" fill="#D97706" transform="rotate(-18 22 32)" /><path d="M25.5 31 L25.5 18 Q30 20 31 24" fill="none" stroke="#D97706" stroke-width="2" stroke-linecap="round" /></g>
-      </g>
-      </g>
-        <g class="sa-arm sa-arm-right"><path class="sa-sleeve" d="M106 112 C118 128 115 146 100 158" /><path class="sa-forearm" d="M100 158 C93 165 85 166 77 162" /><g class="sa-hand"><circle cx="75" cy="161" r="7"/><path d="M72 155 l-7-4 M70 160 l-8-1 M72 166 l-7 3"/></g></g>
-      </g>
-      <g class="sa-prop sa-prop-book">
-        <path d="M34 142 Q52 133 70 142 Q88 133 106 142 L106 168 Q88 159 70 168 Q52 159 34 168 Z" fill="#C62828" stroke="#FFFFFF" stroke-width="1.6" />
-        <path d="M39 144 Q53 137 70 144 Q87 137 101 144 L101 163 Q87 156 70 163 Q53 156 39 163 Z" fill="#FFFDF8" />
-        <line x1="70" y1="144" x2="70" y2="163" stroke="rgba(165,29,36,0.35)" stroke-width="1.4" />
-        <path d="M44 148 Q53 144 62 147 M44 153 Q53 149 62 152 M44 158 Q53 154 62 157" fill="none" stroke="rgba(60,40,40,0.4)" stroke-width="1.5" stroke-linecap="round" />
-        <path d="M78 147 Q87 144 96 148 M78 152 Q87 149 96 153 M78 157 Q87 154 96 157" fill="none" stroke="rgba(60,40,40,0.4)" stroke-width="1.5" stroke-linecap="round" />
-        <path class="sa-page-turn" d="M70 144 Q79 139 90 143 L90 161 Q79 157 70 163 Z" fill="#FFF6EC" opacity="0.85" />
-      </g>
-      <g class="sa-prop sa-prop-coffee">
-        <g class="sa-cup">
-          <path class="sa-steam sa-steam-1" d="M-4 -26 C-7 -32 -1 -35 -4 -41" fill="none" stroke="rgba(165,29,36,0.5)" stroke-width="2.2" stroke-linecap="round" />
-          <path class="sa-steam sa-steam-2" d="M4 -26 C1 -32 7 -35 4 -41" fill="none" stroke="rgba(165,29,36,0.38)" stroke-width="2.2" stroke-linecap="round" />
-          <path d="M-11 -20 L11 -20 L9 -4 Q0 0 -9 -4 Z" fill="#FFFFFF" stroke="rgba(165,29,36,0.4)" stroke-width="1.4" />
-          <path d="M-10.4 -14 L10.4 -14 L9.7 -8 L-9.7 -8 Z" fill="#C62828" />
-          <ellipse cx="0" cy="-20" rx="11" ry="2.8" fill="#6B3A2A" />
-          <path d="M11 -17 Q19 -15 16.5 -9 Q14.5 -5 9.5 -6" fill="none" stroke="rgba(165,29,36,0.6)" stroke-width="2.2" stroke-linecap="round" />
-        </g>
-      </g>
-      <g class="sa-prop sa-prop-wave">
-        <path d="M112 30 L114.5 37 L121.5 39.5 L114.5 42 L112 49 L109.5 42 L102.5 39.5 L109.5 37 Z" fill="#C62828" />
-        <path d="M26 44 L27.8 49.5 L33.5 51.3 L27.8 53.1 L26 58.6 L24.2 53.1 L18.5 51.3 L24.2 49.5 Z" fill="#D97706" />
-        <circle cx="122" cy="62" r="2.8" fill="#D97706" />
-        <circle cx="18" cy="74" r="2.4" fill="#C62828" />
-      </g>
-    </svg>`;
-}
-
 /**
  * بناء الأفاتار:
  * - variant "dock": صورة الشخصية أيقونةَ الشريط السفلي (دائرية، ثابتة).
@@ -742,19 +696,16 @@ function buildLifePropsSvg() {
  *   ووضعية حية life: read | coffee | phones | wave.
  * - الافتراضي: صورة دائرية (إعدادات الحساب).
  */
-export function buildAvatarHtml(personaId = "mai", { size = "md", state = "idle", variant = "default", life = "read", framing = "upper" } = {}) {
+export function buildAvatarHtml(personaId = "mai", { size = "md", state = "idle", variant = "default" } = {}) {
   const safePersona = personaId === "rawi" ? "rawi" : "mai";
   const meta = getPersonaMeta(safePersona);
   const safeState = ["idle", "welcome", "thinking", "typing"].includes(state) ? state : "idle";
-  const safeLife = ["read", "coffee", "phones", "wave"].includes(life) ? life : "read";
-  const safeFraming = framing === "full" ? "full" : "upper";
   const src = personaImageSrc(safePersona);
 
   if (variant === "chat") {
     return `
-      <span class="sa-chat-stage" data-sa-avatar data-persona="${safePersona}" data-state="${safeState}" data-life="${safeLife}" data-framing="${safeFraming}" role="img" aria-label="المساعد ${escapeHtml(meta.name)}">
+      <span class="sa-chat-stage" data-sa-avatar data-persona="${safePersona}" data-state="${safeState}" data-framing="upper" role="img" aria-label="المساعد ${escapeHtml(meta.name)}">
         <img class="sa-chat-img" src="${src}" alt="" draggable="false" />
-        ${buildLifePropsSvg()}
         <span class="sa-chat-presence" aria-hidden="true"></span>
       </span>`;
   }

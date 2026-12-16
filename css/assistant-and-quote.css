@@ -842,3 +842,16 @@ transition: opacity 0.34s ease;
 .sa-panel.sa-panel-full .sa-messages{padding:20px max(16px,calc((100dvw - 760px)/2))}
 .sa-panel.sa-panel-full .sa-quick-chips{flex-wrap:wrap;overflow:visible;padding-inline:max(14px,calc((100dvw - 760px)/2))}
 .sa-panel.sa-panel-full .sa-input-form{padding-inline:max(14px,calc((100dvw - 760px)/2))}
+
+/* إصلاح تحقق كروم: قص علوي ثابت فعلي + تاج لا يُقص + اختصارات بلا قص */
+.sa-chat-stage .sa-chat-img{object-fit:cover!important;object-position:50% 0!important;animation:none!important;transition:none!important}
+.sa-chat-stage[data-persona="mai"] .sa-chat-img{transform:scale(1.9)!important;transform-origin:50% 0!important}
+.sa-chat-stage[data-persona="rawi"] .sa-chat-img{transform:scale(1.62)!important;transform-origin:50% 0!important}
+.sa-life-props,.sa-arms{display:none!important}
+.sa-quick-chips{flex-wrap:wrap!important;overflow:visible!important;max-width:100%;box-sizing:border-box}
+.sa-quick-chip{flex:1 1 auto;justify-content:center;white-space:normal!important}
+.vip-avatar-wrap{overflow:visible!important}
+.vip-ring{z-index:3;overflow:visible}
+.vip-ring::after{top:-15px;width:28px;height:21px;z-index:4}
+#btn-account-hub{overflow:visible!important;position:relative}
+#header-vip-ring{inset:-3px}

@@ -29,8 +29,6 @@ const QUICK_SUGGESTIONS = [
 const AssistantState = {
   persona: getSavedPersona(), // "mai" | "rawi"
   visualState: "idle",        // "idle" | "welcome" | "thinking" | "typing"
-  life: "wave",               // وضعية الأفاتار داخل المحادثة: read|coffee|phones|wave
-  framing: "full",            // "upper" نصف الجسم العلوي غالباً | "full" الكامل نادراً
   widgetOpen: false,
   messages: [],
   busy: false,
@@ -106,73 +104,9 @@ function setVisualState(nextState, autoReturnMs = 0) {
   }
 }
 
-/* ============================================================================
- * الأفاتار الحي داخل المحادثة: وضعيات تتبدل بسمة data-life/framing فقط
- * على مسرح ثابت الأبعاد — بلا إعادة رسم وبلا قفز تخطيط. نصف الجسم
- * العلوي غالباً، والجسم الكامل لحظة ترحيب عند الفتح ثم نادراً كل دورات.
- * وضع الهدوء من إعدادات الحساب أو تقليل حركة النظام: صورة ثابتة تقرأ.
- * ========================================================================== */
-const LIFE_CYCLE = ["read", "coffee", "phones", "wave"];
-let lifeTimer = null;
-let lifeTick = 0;
-
-function lifeMotionAllowed() {
-  return getAssistantPrefs().motion === "lively"
-    && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-}
-
-function applyLifeToStage() {
-  const stage = document.querySelector(".sa-chat-stage");
-  if (!stage) return;
-  const busyLife = AssistantState.visualState === "thinking" ? "read"
-    : AssistantState.visualState === "typing" ? "phones" : null;
-  stage.dataset.life = busyLife || AssistantState.life;
-  stage.dataset.framing = AssistantState.framing;
-  stage.dataset.state = AssistantState.visualState;
-}
-
-function stopAssistantLife() {
-  if (lifeTimer) { clearInterval(lifeTimer); lifeTimer = null; }
-}
-
-function startAssistantLife({ welcome = false } = {}) {
-  stopAssistantLife();
-  if (!AssistantState.widgetOpen) return;
-  if (!lifeMotionAllowed()) {
-    AssistantState.life = "read";
-    AssistantState.framing = "upper";
-    applyLifeToStage();
-    return;
-  }
-  lifeTick = 0;
-  AssistantState.life = welcome ? "wave" : LIFE_CYCLE[Math.floor(Math.random()*LIFE_CYCLE.length)];
-  AssistantState.framing = welcome ? "full" : "upper";
-  applyLifeToStage();
-  if (welcome) {
-    AssistantState.life = "wave";
-    AssistantState.framing = "full";
-    applyLifeToStage();
-  }
-  lifeTimer = setInterval(() => {
-    if (!AssistantState.widgetOpen || document.hidden) return;
-    lifeTick += 1;
-    if (lifeTick % 7 === 0) {
-      /* الجسم الكامل نادراً: لحظة واحدة كل سبع وضعيات ثم عودة للعلوي */
-      AssistantState.life = "wave";
-      AssistantState.framing = "full";
-    } else {
-      AssistantState.framing = "upper";
-      AssistantState.life = LIFE_CYCLE[(lifeTick - 1) % LIFE_CYCLE.length];
-    }
-    applyLifeToStage();
-  }, 3200);
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("safaqat:assistant-prefs", () => {
-    if (AssistantState.widgetOpen) startAssistantLife();
-  });
-}
+/* الأفاتار ثابت: نصف علوي فقط، بلا وضعيات أو مؤقّتات. */
+function stopAssistantLife() {}
+function startAssistantLife() {}
 
 function switchPersona(nextPersona, { dispatch = true } = {}) {
   const safe = savePersona(nextPersona);
@@ -927,7 +861,7 @@ export function mountAssistantWidget(ctx = {}) {
     host.innerHTML = `
       <section id="sa-widget-panel" class="sa-panel" role="dialog" aria-modal="false" aria-label="محادثة المساعد — ${escapeHtml(meta.name)}">
         <div class="sa-panel-header">
-          <div class="sa-stage-slot">${buildAvatarHtml(AssistantState.persona, { variant: "chat", state: AssistantState.visualState, life: AssistantState.life, framing: AssistantState.framing })}</div>
+          <div class="sa-stage-slot">${buildAvatarHtml(AssistantState.persona, { variant: "chat", state: AssistantState.visualState })}</div>
           <div class="sa-persona-meta">
             <h3 id="sa-persona-name">${escapeHtml(meta.name)}</h3>
             <span class="sa-persona-role" id="sa-persona-role">${escapeHtml(meta.role)}</span>
@@ -1009,7 +943,7 @@ export function mountAssistantWidget(ctx = {}) {
 
     if (renderedPersona !== AssistantState.persona) {
       const slot = host.querySelector(".sa-stage-slot");
-      if (slot) slot.innerHTML = buildAvatarHtml(AssistantState.persona, { variant: "chat", state: AssistantState.visualState, life: AssistantState.life, framing: AssistantState.framing });
+      if (slot) slot.innerHTML = buildAvatarHtml(AssistantState.persona, { variant: "chat", state: AssistantState.visualState });
       const panel = host.querySelector("#sa-widget-panel");
       panel?.setAttribute("aria-label", `محادثة المساعد — ${meta.name}`);
       const input = host.querySelector("#sa-widget-input");

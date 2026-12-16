@@ -1951,7 +1951,6 @@ function renderSettingsTab() {
             المساعد متاح لأصحاب الحسابات المسجلة فقط، وتُحفظ إعداداتك في حسابك وعلى هذا الجهاز وتُطبَّق فوراً.
           </p>
           ${switchRow("sa-pref-visible", "إظهار المساعد", "صورته في الشريط السفلي تفتح محادثته داخل الموقع. إخفاؤه يزيل الصورة والمحادثة معاً، وإعادة إظهاره من هنا.", aPrefs.visible)}
-          ${switchRow("sa-pref-motion", "الحركة الحية داخل المحادثة", "وضعياته تتبدل داخل المحادثة: قراءة وقهوة وسماعة وتلويح. إيقافها يعني الهدوء: صورة ثابتة بلا تبديل.", aPrefs.motion === "lively", !aPrefs.visible)}
           <div class="sa-setting-row ${!aPrefs.visible ? "is-disabled" : ""}" style="flex-direction:column;align-items:stretch;">
             <div class="sa-setting-text">
               <strong>شخصية المساعد</strong>
@@ -2057,8 +2056,6 @@ function bindSettingsEvents(container, ctx) {
   };
   bindAssistantToggle("#sa-pref-visible", (on) => ({ visible: on }),
     "المساعد ظاهر الآن: صورته في الشريط السفلي تفتح محادثته.", "تم إخفاء المساعد كلياً. أعد إظهاره من هنا متى شئت.");
-  bindAssistantToggle("#sa-pref-motion", (on) => ({ motion: on ? "lively" : "calm" }),
-    "الحركة الحية مفعّلة داخل المحادثة.", "وضع الهدوء: صورة مساعدك ثابتة داخل المحادثة.");
   // إعدادات المساعد: اختيار مي/راوي من إعدادات الحساب الشخصية فقط (للمسجلين)
   container.querySelector("#btn-set-assistant-login")?.addEventListener("click", () => {
     ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تختار مساعدك (مي أو راوي) وتتحدث معه.");
