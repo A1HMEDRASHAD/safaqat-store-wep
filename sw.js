@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v30-deeplinks";
+const CACHE_NAME = "safaqat-store-v31-ytsearch";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
@@ -17,7 +17,7 @@ const SHELL_FILES = [
   "./manifest.json",
   "./css/variables.css?v=20261217zonesearch1",
   "./css/layout.css?v=20261217zonesearch1",
-  "./css/components.css?v=20261216search2",
+  "./css/components.css?v=20261217ytsearch",
   "./css/assistant-and-quote.css?v=20261216search2"
 ];
 
