@@ -15,6 +15,7 @@ import {
 } from "../core/store.js";
 import { authorHref, contractHref, saadAuthorPath, saadOpenInAppUrl } from "../core/links.js";
 import { authorAvatarSrc, authorBannerSrc } from "../core/author-avatar.js";
+import { sanitizePublicBook } from "../core/public-book.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
   refreshIcons,
@@ -47,7 +48,7 @@ async function ensureAuthorBookCounts() {
   try {
     const snap = await getDocs(collection(db, "books"));
     snap.forEach((d) => {
-      const b = d.data();
+      const b = sanitizePublicBook(d);
       if (b.published !== false && b.authorId) counts[b.authorId] = (counts[b.authorId] || 0) + 1;
     });
     if (Object.keys(counts).length === 0) return null; // فشل/فراغ: لا نخفي كل المؤلفين
@@ -245,10 +246,7 @@ export async function renderDetail(container, ctx) {
   if (ctx.isStale?.()) return;
 
   const authorBooks = authorBooksSnap.docs
-    .map((d) => {
-      const { ebookKey, ebookUrl, ...safe } = d.data();
-      return { id: d.id, ...safe };
-    })
+    .map(sanitizePublicBook)
     .filter((b) => b.published !== false);
 
   const snippets = snipsSnap.docs

@@ -19,6 +19,11 @@ import {
   onSnapshot
 } from "./firebase-client.js";
 import { safeUrl } from "./safe.js";
+import {
+  sanitizePublicBook,
+  normalizePublicAuthor,
+  authorForPublicCache
+} from "./public-book.js";
 import { applyCurrencyConfig, couponCurrencyError } from "./currency.js";
 import { normalizeFeatures, isFeatureOn } from "./features.js";
 import {
@@ -212,19 +217,9 @@ function deepMerge(target, source) {
   return out;
 }
 
-/**
- * تنقية بيانات الكتاب لحماية النسخ الرقمية (الموقع العام لا يستدعي ملفات PDF/EPUB أبداً)
- */
-function sanitizePublicBook(docSnap) {
-  const data = typeof docSnap.data === "function" ? docSnap.data() : docSnap;
-  const id = docSnap.id || data.id;
-  const { ebookKey, ebookUrl, ...safeFields } = data;
-  return {
-    id,
-    ...safeFields,
-    hasDigitalCopy: Boolean(ebookKey || safeFields.availability !== "paper_only")
-  };
-}
+/* تنقية الكتب العامة (حذف الحقول الخاصة واشتقاق hasEbook)
+ * في public-book.js وتُطبق على كل مسار جلب قبل دخول الحالة أو الكاش. */
+export { sanitizePublicBook };
 
 export function subscribeStore(fn) {
   Store.listeners.add(fn);
@@ -356,9 +351,9 @@ export function hydrateFromCache() {
     if (cached.runtime) Store.runtime = deepMerge(Store.runtime, cached.runtime);
     if (cached.features) Store.features = normalizeFeatures({ flags: cached.features });
     if (Array.isArray(cached.categories)) Store.categories = cached.categories;
-    if (Array.isArray(cached.books)) Store.books = cached.books;
+    if (Array.isArray(cached.books)) Store.books = cached.books.map(sanitizePublicBook);
     if (Array.isArray(cached.authors)) {
-      Store.authors = cached.authors;
+      Store.authors = cached.authors.map(authorForPublicCache);
       rebuildVerifiedEmails();
     }
     if (Array.isArray(cached.packages)) Store.packages = cached.packages;
@@ -377,8 +372,8 @@ function saveBootCache() {
       runtime: Store.runtime,
       features: Store.features,
       categories: Store.categories,
-      books: Store.books.slice(0, 16),
-      authors: Store.authors.slice(0, 20),
+      books: Store.books.slice(0, 16).map(sanitizePublicBook),
+      authors: Store.authors.slice(0, 20).map(authorForPublicCache),
       packages: Store.packages.slice(0, 10),
       catalogStats: Store.catalogStats
     }));
@@ -419,14 +414,13 @@ export function loadCatalogApi({ timeoutMs = 6000 } = {}) {
       if (previewImg && !Store.branding.ogImageUrl) {
         Store.branding = { ...Store.branding, ogImageUrl: previewImg, previewImageUrl: previewImg };
       }
-      return data.books.map((b) => ({
+      return data.books.map((b) => sanitizePublicBook({
         ...b,
         coverUrl: b.coverUrl || b.cover || "",
         branchName: b.branchName || b.branch || "",
         pagesCount: b.pagesCount ?? b.pages ?? 0,
         ratingAvg: b.ratingAvg ?? b.rating ?? 0,
-        published: true,
-        hasDigitalCopy: b.availability !== "paper_only"
+        published: true
       })).filter((b) => b.id && b.title);
     } catch (_) { return null; }
   })();
@@ -509,7 +503,7 @@ export async function loadInitialCoreData() {
     }
 
     Store.authors = authSnap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
+      .map((d) => normalizePublicAuthor({ id: d.id, ...d.data() }))
       .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
     Store.authorsLoaded = authSnap.docs.length < 40;
     if (Store.authors.length < 40 && catalogBooks?.length) {
@@ -520,7 +514,7 @@ export async function loadInitialCoreData() {
         }
       }
       const known = new Map(Store.authors.map((a) => [a.id, a]));
-      Store.authors = [...byAuthor.values()].map((a) => ({ ...a, ...(known.get(a.id) || {}) }));
+      Store.authors = [...byAuthor.values()].map((a) => normalizePublicAuthor({ ...a, ...(known.get(a.id) || {}) }));
       Store.authorsLoaded = false; // التفاصيل الكاملة تُجلب عند الحاجة
     }
     rebuildVerifiedEmails();
@@ -609,7 +603,7 @@ export async function ensureAuthorById(authorId) {
     if (again) return again;
     const snap = await getDoc(doc(db, "authors", authorId)).catch(() => null);
     if (!snap?.exists()) return null;
-    const au = { id: snap.id, ...snap.data() };
+    const au = normalizePublicAuthor({ id: snap.id, ...snap.data() });
     Store.authors = [...Store.authors, au];
     rebuildVerifiedEmails();
     return au;
@@ -621,7 +615,7 @@ export async function ensureAllAuthors() {
   return runOncePerKey("all_authors", async () => {
     const snap = await getDocs(collection(db, "authors")).catch(() => ({ docs: [] }));
     Store.authors = snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
+      .map((d) => normalizePublicAuthor({ id: d.id, ...d.data() }))
       .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
     Store.authorsLoaded = true;
     rebuildVerifiedEmails();

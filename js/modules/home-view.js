@@ -49,7 +49,7 @@ export function buildBookCardHtml(book) {
   const discountPct = hasDiscount
     ? Math.round(((book.oldPaperPrice - book.paperPrice) / book.oldPaperPrice) * 100)
     : 0;
-  const authorVerified = isAuthorVerified(book.authorId) || isAuthorVerified(book.authorEmail);
+  const authorVerified = isAuthorVerified(book.authorId) || book.authorVerified === true;
 
   return `
     <article class="glass-card book-card ${book.isFeatured ? "is-featured-book" : ""}" data-open-book="${escapeHtml(book.id)}">

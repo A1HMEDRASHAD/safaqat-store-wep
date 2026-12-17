@@ -242,7 +242,7 @@ export async function render(container, ctx) {
     : null;
 
   const isFav = Store.favorites.has(book.id);
-  const authorVerified = isAuthorVerified(book.authorId) || isAuthorVerified(book.authorEmail);
+  const authorVerified = isAuthorVerified(book.authorId) || book.authorVerified === true;
 
   const rerenderSameBook = () =>
     render(container, { ...ctx, autoOpenApp: false, _skipViewCount: true });
