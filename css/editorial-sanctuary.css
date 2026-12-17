@@ -1,126 +1,129 @@
-/* Safaqat 2.0 — Editorial Sanctuary (measured revision)
-   Garnet identity, glass only on floating layers, solid cards in scroll areas.
-   Corners are earned per element, never applied to everything:
-   card 18px, cover/media 10px, controls 12px, true chips/badges pill.
-   NOTE: no [class*="card"] substring selectors — they also match
-   .book-card-title/.book-card-author/.book-card-footer and turned every
-   text line inside a book card into its own white capsule. */
+/* Safaqat dimension rules (Gemini review): text sizes the card, never vice versa.
+   Cards 6-10px radius; only prominent floating surfaces 12-16px.
+   No fixed height on text cards, no substring card selectors. */
 :root{
-  --brand-500:#9E1B32; --brand-600:#7E1428; --brand-400:#C13A52;
-  --brand-soft:rgba(158,27,50,.10); --brand-glow:rgba(158,27,50,.28);
-  --brand-surface:rgba(158,27,50,.055); --brand-border:rgba(158,27,50,.22);
-  --brand-halo:rgba(158,27,50,.24); --brand-halo-strong:rgba(158,27,50,.38);
-  --crimson-badge:#9E1B32; --danger:#9E1B32;
-  --bg-paper:#FBF7F2; --bg-paper-alt:#F4ECE4; --bg-elevated:#FFFFFF;
-  --ink-900:#211417; --ink-800:#332227; --text-primary:#24181B;
-  --text-secondary:#5E4A4F; --text-muted:#8C767C;
-  --r-card:18px; --r-media:10px; --r-control:12px; --r-chip:999px;
-  --card-solid:#FFFFFF; --card-border:rgba(52,24,32,.09);
-  --glass-bg:rgba(255,252,249,.78); --glass-bg-strong:rgba(255,252,249,.94);
-  --glass-dock:rgba(255,252,249,.90); --glass-border:rgba(52,24,32,.10);
+  --brand-500:#9E1B32;--brand-600:#7E1428;--brand-400:#C13A52;
+  --brand-soft:rgba(158,27,50,.10);--brand-glow:rgba(158,27,50,.28);
+  --brand-surface:rgba(158,27,50,.055);--brand-border:rgba(158,27,50,.22);
+  --brand-halo:rgba(158,27,50,.24);--brand-halo-strong:rgba(158,27,50,.38);
+  --crimson-badge:#9E1B32;--danger:#9E1B32;
+  --bg-paper:#FBF7F2;--bg-paper-alt:#F4ECE4;--bg-elevated:#FFFFFF;
+  --ink-900:#211417;--ink-800:#332227;--text-primary:#24181B;
+  --text-secondary:#5E4A4F;--text-muted:#8C767C;
+  --r-card:10px;--r-card-sm:8px;--r-media:6px;--r-control:8px;
+  --r-prominent:16px;--r-chip:999px;
+  --r-outer:16px;--r-mid:10px;--r-inner:8px;
+  --card-solid:#FFFFFF;--card-border:rgba(52,24,32,.09);
+  --glass-bg:rgba(255,252,249,.78);--glass-bg-strong:rgba(255,252,249,.94);
+  --glass-dock:rgba(255,252,249,.90);--glass-border:rgba(52,24,32,.10);
   --glass-blur:22px;
 }
 html{scrollbar-gutter:stable}
 body{background:var(--bg-paper);color:var(--text-primary)}
+*,*::before,*::after{box-sizing:border-box}
 
-/* Solid editorial card containers only — exact classes, no substrings */
-.glass-card,.book-card,.author-item,.bundle-item,.contract-card,
-.contract-linked-card,.hero-card,.plan-card,.section-card,.ticket-card,
-.sub-showcase-card,.vip-shimmer-card,.account-profile-card,.settings-card,
-.maintenance-card,.nudge-card,.skeleton-card,
-.quote-card,.greeting-card,.panel,.settings-list,.sheet-body{
+/* Exact card containers only */
+:where(.card,.glass-card,.book-card,.book-item,.author-item,.author-card,
+.bundle-item,.bundle-card,.contract-card,.contract-linked-card,.hero-card,
+.plan-card,.package-card,.section-card,.ticket-card,.sub-showcase-card,
+.vip-shimmer-card,.account-profile-card,.settings-card,.maintenance-card,
+.nudge-card,.skeleton-card,.quote-card,.greeting-card,.panel,.settings-list,
+.sheet-body,.stat-card,.dashboard-card,.order-card,.podcast-card,.episode-card){
   background:var(--card-solid);backdrop-filter:none;-webkit-backdrop-filter:none;
   border:1px solid var(--card-border);border-radius:var(--r-card);
-  box-shadow:0 1px 2px rgba(52,24,32,.05),0 10px 30px rgba(52,24,32,.06);
+  box-shadow:0 1px 2px rgba(52,24,32,.05),0 6px 18px rgba(52,24,32,.05);
+  height:auto;min-height:0;max-height:none;min-width:0;max-width:100%;
+  overflow:visible;overflow-wrap:break-word;word-break:normal;
 }
-table{border-radius:var(--r-control)}
-.list-row,.row-item,.settings-row{border-radius:var(--r-control)}
+:where(.card,.book-card,.book-item,.author-item,.bundle-item,.contract-card,
+.hero-card,.plan-card,.section-card,.quote-card,.greeting-card,.panel,
+.settings-list,.sheet-body,.stat-card,.order-card,.podcast-card)>*{
+  min-width:0;max-width:100%;overflow-wrap:break-word;
+}
+:where(.card,.book-card,.panel,.settings-list) :where(h1,h2,h3,h4,p,span,small,strong,td,th,label){
+  min-width:0;overflow-wrap:break-word;word-break:normal;
+}
+.list-row,.row-item,.settings-row,table{border-radius:var(--r-control);min-width:0;max-width:100%}
+table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
 
-/* ---- Book card: dimensions serve the text, never shrink below it ---- */
-.book-card{padding:10px;gap:10px;min-width:0;overflow:visible}
-.books-grid.shelf-mode .book-card{
-  background:var(--card-solid);border:1px solid var(--card-border);
-  box-shadow:0 1px 2px rgba(52,24,32,.05),0 10px 30px rgba(52,24,32,.06);
-  padding:10px 10px 22px;border-radius:var(--r-card);
+/* Media: slight rounding only */
+.book-cover-wrap,.book-cover-img,.book-cover-link,.cover-wrap,.thumb{
+  border-radius:var(--r-media);min-width:0;max-width:100%;
 }
-.book-cover-wrap,body.glass-v2 .book-cover-wrap{
-  border-radius:var(--r-media);padding:0;overflow:hidden;
-}
-.book-cover-img,body.glass-v2 .book-cover-wrap>.book-cover-img,
-body.glass-v2 .book-cover-link{border-radius:var(--r-media)}
-.book-card-body{
-  background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;
-  border:none;box-shadow:none;border-radius:0;
-  padding:2px 2px 0;margin-top:0;gap:5px;min-width:0;width:100%;
-}
-.books-grid.shelf-mode .book-card-body{
-  background:transparent;border:none;box-shadow:none;border-radius:0;
-  padding:2px 2px 0;margin-top:0;
-}
-/* Text lines are plain text inside the card — no capsule, no clipping */
-.book-card-title,.book-card-author,.book-card-footer{
-  background:transparent;border:none;box-shadow:none;border-radius:0;
-  padding:0;margin:0;width:100%;min-width:0;max-width:100%;
-}
-.book-card-title{
-  font-size:.95rem;line-height:1.5;min-height:2.85em;
-  overflow-wrap:break-word;word-break:normal;
-}
-.book-card-author{
-  font-size:.82rem;line-height:1.55;flex-wrap:wrap;overflow-wrap:break-word;
-}
-.book-card-author>*{min-width:0}
-.book-card-footer{
-  margin-top:auto;padding-top:8px;gap:8px;flex-wrap:wrap;align-items:center;
-}
-.book-card-footer .price-tag{white-space:nowrap;font-size:1rem;line-height:1.4}
-.book-card-footer .price-old{white-space:nowrap}
-.book-card-badges .badge{border-radius:var(--r-chip)}
+img{max-width:100%}
 
-/* Controls: modest corner; pill reserved for true chips/badges/tags */
-button,.btn,input,select,textarea{border-radius:var(--r-control)}
-.chip,.pill-btn,.badge,.tag,.filter-chip{border-radius:var(--r-chip)}
+/* Controls modest; pill only true chips/badges/tags */
+button,.btn,input,select,textarea{
+  border-radius:var(--r-control);min-width:0;max-width:100%;
+  height:auto;overflow-wrap:break-word;
+}
+input,select,textarea{width:100%}
+.chip,.pill-btn,.badge,.tag,.filter-chip{border-radius:var(--r-chip);height:auto;min-width:0}
 
-/* Glass reserved for floating layers only */
-.store-dock,.modal-dialog,.toast,.search-suggest{
+/* Prominent floating surfaces only: 12-16px */
+.store-dock,.morphing-dock,.modal,.modal-dialog,.sheet,.toast,.search-suggest,.popover,.dropdown{
   background:var(--glass-dock);backdrop-filter:blur(var(--glass-blur)) saturate(1.4);
   -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.4);
-  border:1px solid var(--glass-border);
+  border:1px solid var(--glass-border);border-radius:var(--r-prominent);
+  min-width:0;max-width:calc(100vw - 16px);height:auto;overflow-wrap:break-word;
 }
-.store-dock{border-radius:28px}
-
-/* Bottom dock: pressed/active button is unmistakably solid red,
-   carried by the button itself, not only by the sliding indicator */
-.store-dock .dock-icon-btn{border-radius:20px}
-.store-dock .dock-icon-btn.active,
-.store-dock .dock-icon-btn[aria-current="page"],
-.store-dock .dock-icon-btn[aria-selected="true"],
-.store-dock .dock-icon-btn:active{
+.store-dock .dock-icon-btn,.morphing-dock button{border-radius:12px;min-width:0}
+.store-dock .dock-icon-btn.active,.store-dock .dock-icon-btn[aria-current="page"],
+.store-dock .dock-icon-btn[aria-selected="true"],.store-dock .dock-icon-btn:active{
   background:linear-gradient(135deg,var(--brand-500),var(--brand-600));
-  color:#FFF8F4;box-shadow:0 8px 22px var(--brand-glow);
+  color:#FFF8F4;box-shadow:0 6px 16px var(--brand-glow);
 }
-.store-dock .dock-icon-btn.active svg,.store-dock .dock-icon-btn.active i,
-.store-dock .dock-icon-btn.active span,
-.store-dock .dock-icon-btn:active svg,.store-dock .dock-icon-btn:active i,
-.store-dock .dock-icon-btn:active span{color:#FFF8F4}
+.store-dock .dock-icon-btn.active :where(svg,i,span),
+.store-dock .dock-icon-btn:active :where(svg,i,span){color:#FFF8F4}
 .store-dock .dock-pill-indicator{opacity:0}
 
-/* Primary actions in Garnet */
-.btn-primary,button[type="submit"],
-.pill-btn.active,.filter-chip.active,.chip.active{
+.btn-primary,button[type="submit"],.pill-btn.active,.filter-chip.active,.chip.active{
   background-color:var(--brand-500);color:#FFF8F4;
 }
-a{color:var(--brand-600)}
+a{color:var(--brand-600);overflow-wrap:break-word}
 
-/* Zero jitter */
-.book-card:hover{transform:none}
-img{max-width:100%}
-@media (max-width:720px){
-  .books-grid{gap:12px}
-  .book-card{padding:9px;gap:9px}
-  .books-grid.shelf-mode{padding:14px 12px 24px;column-gap:12px;row-gap:26px}
-  .books-grid.shelf-mode .book-card{padding:9px 9px 20px}
-  .book-card-title{font-size:.92rem}
+/* Book cards: text plain inside, wraps, never clipped by a capsule */
+.book-card{padding:10px;gap:10px}
+.book-card-body{background:transparent;border:none;box-shadow:none;border-radius:0;
+  padding:2px 2px 0;margin-top:0;gap:5px;min-width:0;width:100%;height:auto}
+.book-card-title,.book-card-author,.book-card-footer{
+  background:transparent;border:none;box-shadow:none;border-radius:0;
+  padding:0;margin:0;width:100%;min-width:0;max-width:100%;height:auto;min-height:0;
+  overflow:visible;overflow-wrap:break-word;word-break:normal;
+}
+.book-card-title{font-size:.95rem;line-height:1.5}
+.book-card-author{font-size:.82rem;line-height:1.55;flex-wrap:wrap}
+.book-card-author>*{min-width:0}
+.book-card-footer{margin-top:auto;padding-top:8px;gap:8px;flex-wrap:wrap;align-items:center}
+.book-card-footer .price-tag{white-space:nowrap;font-size:1rem;line-height:1.4}
+.book-card-footer .price-old{white-space:nowrap}
+.book-card:hover,.card:hover{transform:none}
+
+/* Grids can always shrink: no column wider than its track */
+:where(.books-grid,.authors-grid,.bundles-grid,.packages-grid,.cards-grid,.grid){
+  min-width:0;max-width:100%;
+}
+:where(.books-grid,.authors-grid,.bundles-grid,.packages-grid,.cards-grid)>*{min-width:0}
+
+/* Small phones 320-430: two shrinkable columns, tighter padding */
+@media (max-width:430px){
+  :where(.books-grid,.authors-grid,.bundles-grid,.packages-grid){
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+  }
+  .book-card{padding:8px;gap:8px}
+  .book-card-title{font-size:.9rem}
+  :where(.card,.panel,.quote-card,.greeting-card,.settings-list){padding:12px}
+}
+@media (max-width:360px){
+  :where(.books-grid,.authors-grid,.bundles-grid,.packages-grid){gap:8px}
+  .book-card{padding:7px;gap:7px}
+  .book-card-title{font-size:.86rem;line-height:1.45}
+  .book-card-author{font-size:.78rem}
+  :where(.card,.panel,.quote-card,.greeting-card,.settings-list){padding:10px}
+}
+@media (max-width:320px){
+  .book-card-title{font-size:.82rem}
+  .book-card-footer .price-tag{font-size:.92rem}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
