@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v32-private-book-fields";
+const CACHE_NAME = "safaqat-store-v33-cardfix";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
@@ -18,7 +18,8 @@ const SHELL_FILES = [
   "./css/variables.css?v=20261217zonesearch1",
   "./css/layout.css?v=20261217zonesearch1",
   "./css/components.css?v=20261217ytsearch",
-  "./css/assistant-and-quote.css?v=20261216search2"
+  "./css/assistant-and-quote.css?v=20261216search2",
+  "./css/editorial-sanctuary.css?v=3"
 ];
 
 /* مسارات يجب تجاوز الكاش فيها دائماً لضمان سلامة الربط والفهرسة */
