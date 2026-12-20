@@ -302,24 +302,13 @@
     </nav>
   </div>
 
-  <!-- صفحة البحث الكاملة المستقلة (تُركَّب داخل منطقة العرض عند مسار search) -->
+  <!-- صفحة البحث الكاملة ملء الشاشة دون إطار بطاقة (تُركَّب عند مسار search) -->
   <section id="search-page" class="search-page hidden" aria-label="صفحة البحث">
-    <div class="search-page-head">
-      <div>
-        <h1>البحث</h1>
-        <p>ابحث في الكتب والمؤلفين والوسوم والعروض والباقات ونقاط التوزيع من مكان واحد.</p>
-      </div>
-      <div class="search-page-actions">
-        <button id="btn-search-reset" class="pill-btn hidden" type="button">
-          <i data-lucide="rotate-ccw"></i><span>إعادة ضبط</span>
-        </button>
-        <button id="btn-search-share" class="pill-btn" type="button">
-          <i data-lucide="link-2"></i><span>نسخ رابط البحث</span>
-        </button>
-      </div>
-    </div>
     <div class="glass-card search-overlay-card search-page-card">
       <div class="search-overlay-bar">
+        <button id="btn-close-smart-search" class="icon-only-btn" type="button" aria-label="رجوع" title="رجوع">
+          <i data-lucide="arrow-right"></i>
+        </button>
         <i data-lucide="search" aria-hidden="true"></i>
         <input
           type="search"
@@ -332,9 +321,6 @@
         />
         <button id="btn-clear-smart-search" class="icon-only-btn hidden" type="button" aria-label="مسح نص البحث" title="مسح النص">
           <i data-lucide="eraser"></i>
-        </button>
-        <button id="btn-close-smart-search" class="icon-only-btn" type="button" aria-label="رجوع" title="رجوع">
-          <i data-lucide="arrow-right"></i>
         </button>
       </div>
       <div class="search-tools" aria-label="أدوات البحث">
@@ -361,6 +347,14 @@
             </select>
           </label>
           <span id="search-result-count" class="search-result-count tabular-nums" role="status" aria-live="polite"></span>
+          <div class="search-meta-actions">
+            <button id="btn-search-reset" class="pill-btn search-mini-btn hidden" type="button">
+              <i data-lucide="rotate-ccw"></i><span>إعادة ضبط</span>
+            </button>
+            <button id="btn-search-share" class="pill-btn search-mini-btn" type="button">
+              <i data-lucide="link-2"></i><span>نسخ رابط البحث</span>
+            </button>
+          </div>
         </div>
         <div id="search-book-tools" class="search-subtools hidden" role="group" aria-label="تخصيص نتائج الكتب">
           <label class="search-sort" for="search-book-format">

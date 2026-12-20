@@ -220,15 +220,35 @@ export async function renderDetail(container, ctx) {
       </section>` : ""}
   `;
 
-  container.querySelector("#btn-share-contract")?.addEventListener("click", async () => {
+  container.querySelector("#btn-share-contract")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (btn.dataset.busy === "1") return;
+    btn.dataset.busy = "1";
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
     const shareData = { title: contract.title, text: contract.summary || contract.title, url: canonicalUrl };
     try {
       if (navigator.share) await navigator.share(shareData);
       else {
-        await navigator.clipboard?.writeText(canonicalUrl);
+        if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+        await navigator.clipboard.writeText(canonicalUrl);
         showToast("اتنسخ رابط إعلان التعاقد.", "success", 2200);
       }
-    } catch (_) {}
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+          await navigator.clipboard.writeText(canonicalUrl);
+          showToast("اتنسخ رابط إعلان التعاقد.", "success", 2200);
+        } catch (_) {
+          showToast("تعذر مشاركة أو نسخ رابط التعاقد تلقائياً.", "warning", 3000);
+        }
+      }
+    } finally {
+      delete btn.dataset.busy;
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+    }
   });
   refreshIcons(container);
 }

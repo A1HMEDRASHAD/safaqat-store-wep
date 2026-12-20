@@ -31,6 +31,7 @@ import {
   showToast,
   openModal,
   closeModal,
+  confirmAction,
   renderMorphingDock,
   runButtonAction,
   syncBodyScrollLock,
@@ -906,6 +907,7 @@ function closeSmartSearch() {
 
 function renderSearchPage(params) {
   currentRouteKey = "search";
+  document.body.classList.add("is-search-page");
   restoreMainDock();
   els.storeView.replaceChildren(els.searchPage);
   els.searchPage.classList.remove("hidden");
@@ -1027,12 +1029,23 @@ function renderSmartSearchResults() {
     els.searchResults.querySelectorAll("[data-remove-recent]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        removeRecentSearch(btn.getAttribute("data-remove-recent"));
+        const term = btn.getAttribute("data-remove-recent");
+        removeRecentSearch(term);
+        showToast("تم حذف العنصر من سجل البحث.", "info", 2000);
         renderSmartSearchResults();
       });
     });
-    els.searchResults.querySelector("#btn-clear-recent-searches")?.addEventListener("click", () => {
+    els.searchResults.querySelector("#btn-clear-recent-searches")?.addEventListener("click", async () => {
+      const ok = await confirmAction({
+        title: "مسح سجل البحث",
+        message: "هل أنت متأكد من مسح كل عمليات البحث الأخيرة؟",
+        confirmText: "نعم، امسح الكل",
+        cancelText: "تراجع",
+        danger: true
+      });
+      if (!ok) return;
       try { localStorage.removeItem(RECENT_SEARCHES_KEY); } catch (_) {}
+      showToast("تم مسح سجل البحث.", "info", 2200);
       renderSmartSearchResults();
     });
     bindSearchSuggestions();
@@ -1327,6 +1340,7 @@ async function renderRoute() {
   };
 
   window.scrollTo({ top: 0, behavior: "auto" });
+  document.body.classList.toggle("is-search-page", page === "search");
 
   if (page === "search") {
     renderSearchPage(params);
@@ -1427,7 +1441,9 @@ els.bannerLogoLink?.addEventListener("click", (e) => {
 
 document.getElementById("btn-store-theme")?.addEventListener("click", () => {
   const cur = document.documentElement.getAttribute("data-sfq-theme") === "dark" ? "dark" : "light";
-  setStoreTheme(cur === "dark" ? "light" : "dark");
+  const next = cur === "dark" ? "light" : "dark";
+  setStoreTheme(next);
+  showToast(next === "dark" ? "تم تفعيل الوضع الداكن الدافئ." : "تم تفعيل الوضع الفاتح الورقي.", "info", 1800);
 });
 document.getElementById("btn-account-hub")?.addEventListener("click", () => navigate("account"));
 document.getElementById("btn-open-smart-search")?.addEventListener("click", openSmartSearch);
@@ -1440,7 +1456,10 @@ document.getElementById("btn-clear-smart-search")?.addEventListener("click", () 
   renderSmartSearchResults();
   els.searchInput.focus();
 });
-document.getElementById("btn-search-reset")?.addEventListener("click", resetSearchFilters);
+document.getElementById("btn-search-reset")?.addEventListener("click", () => {
+  resetSearchFilters();
+  showToast("تمت إعادة ضبط فلاتر البحث.", "info", 2000);
+});
 document.querySelectorAll("[data-search-filter]").forEach((btn) => btn.addEventListener("click", () => {
   searchState.filter = btn.getAttribute("data-search-filter") || "all";
   searchState.limit = SEARCH_PAGE_STEP;
@@ -1475,9 +1494,19 @@ document.getElementById("btn-search-load-more")?.addEventListener("click", () =>
   searchState.limit += SEARCH_PAGE_STEP;
   renderSmartSearchResults();
 });
-document.getElementById("btn-search-share")?.addEventListener("click", async () => {
+document.getElementById("btn-search-share")?.addEventListener("click", (e) => {
+  const btn = e.currentTarget;
   const url = `${location.origin}${location.pathname}${buildSearchQueryString()}`;
-  try { await navigator.clipboard.writeText(url); showToast("نُسخ رابط البحث.", "success"); } catch { showToast(url, "default"); }
+  runButtonAction(btn, async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("نُسخ رابط البحث.", "success");
+      return true;
+    } catch {
+      showToast(url, "info", 5000);
+      return false;
+    }
+  }, { loadingText: "جارٍ النسخ...", doneText: "تم النسخ", doneDuration: 1000 });
 });
 let searchDebounceTimer = null;
 els.searchInput?.addEventListener("input", () => {

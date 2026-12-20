@@ -284,12 +284,37 @@ export async function renderDetail(container, ctx) {
   });
 
   const shareAuthorPage = async (triggerBtn = null) => {
-    if (navigator.share) {
-      navigator.share({ title: author.name, url: canonicalUrl }).catch(() => {});
-    } else {
-      await navigator.clipboard?.writeText(canonicalUrl).catch(() => {});
+    if (triggerBtn?.dataset.busy === "1") return;
+    if (triggerBtn) {
+      triggerBtn.dataset.busy = "1";
+      triggerBtn.disabled = true;
+      triggerBtn.setAttribute("aria-busy", "true");
+    }
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: author.name, url: canonicalUrl });
+        return;
+      }
+      if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+      await navigator.clipboard.writeText(canonicalUrl);
       if (triggerBtn) triggerActionBurst(triggerBtn, "#16A34A");
       showToast("تم نسخ رابط صفحة المؤلف.", "success");
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+        await navigator.clipboard.writeText(canonicalUrl);
+        if (triggerBtn) triggerActionBurst(triggerBtn, "#16A34A");
+        showToast("تم نسخ رابط صفحة المؤلف.", "success");
+      } catch (_) {
+        showToast("تعذر نسخ رابط صفحة المؤلف تلقائياً.", "warning", 3000);
+      }
+    } finally {
+      if (triggerBtn) {
+        delete triggerBtn.dataset.busy;
+        triggerBtn.disabled = false;
+        triggerBtn.removeAttribute("aria-busy");
+      }
     }
   };
 

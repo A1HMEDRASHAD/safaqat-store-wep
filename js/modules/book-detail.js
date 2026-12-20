@@ -329,6 +329,8 @@ export async function render(container, ctx) {
       onClick: async (btn) => {
         if (!btn || btn.dataset.busy === "1") return;
         btn.dataset.busy = "1";
+        btn.disabled = true;
+        btn.setAttribute("aria-busy", "true");
         btn.classList.add("is-loading");
         try {
           const res = await toggleFavoriteBook(book.id);
@@ -343,8 +345,12 @@ export async function render(container, ctx) {
           } else {
             showToast("تمت إزالة الكتاب من المفضلة.", "info", 2200);
           }
+        } catch (err) {
+          showToast(err?.message || "تعذر تحديث المفضلة حالياً.", "danger");
         } finally {
           btn.classList.remove("is-loading");
+          btn.disabled = false;
+          btn.removeAttribute("aria-busy");
           delete btn.dataset.busy;
         }
       }
@@ -1144,11 +1150,36 @@ async function recalcBookRating(book, list) {
 }
 
 async function shareBookLink(book, url, triggerBtn = null) {
-  if (navigator.share) {
-    navigator.share({ title: book.title, text: `شوف كتاب «${book.title}» من ${Store.labels.siteName}`, url }).catch(() => {});
-  } else {
-    await navigator.clipboard?.writeText(url).catch(() => {});
+  if (triggerBtn?.dataset.busy === "1") return;
+  if (triggerBtn) {
+    triggerBtn.dataset.busy = "1";
+    triggerBtn.disabled = true;
+    triggerBtn.setAttribute("aria-busy", "true");
+  }
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: book.title, text: `شوف كتاب «${book.title}» من ${Store.labels.siteName}`, url });
+      return;
+    }
+    if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+    await navigator.clipboard.writeText(url);
     if (triggerBtn) triggerActionBurst(triggerBtn, "#16A34A");
     showToast("تم نسخ رابط الكتاب، تقدر تشاركه دلوقتي.", "success");
+  } catch (err) {
+    if (err?.name === "AbortError") return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+      await navigator.clipboard.writeText(url);
+      if (triggerBtn) triggerActionBurst(triggerBtn, "#16A34A");
+      showToast("تم نسخ رابط الكتاب، تقدر تشاركه دلوقتي.", "success");
+    } catch (_) {
+      showToast("تعذر نسخ رابط الكتاب تلقائياً.", "warning", 3000);
+    }
+  } finally {
+    if (triggerBtn) {
+      delete triggerBtn.dataset.busy;
+      triggerBtn.disabled = false;
+      triggerBtn.removeAttribute("aria-busy");
+    }
   }
 }

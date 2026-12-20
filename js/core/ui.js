@@ -136,6 +136,7 @@ export async function runButtonAction(btn, actionFn, options = {}) {
   const originalDisabled = btn.disabled;
 
   btn.disabled = true;
+  btn.setAttribute("aria-busy", "true");
   btn.classList.add("is-loading");
   btn.innerHTML = iconOnly
     ? `<span class="btn-spinner" aria-hidden="true"></span>`
@@ -147,6 +148,7 @@ export async function runButtonAction(btn, actionFn, options = {}) {
     if (result === false || (result && result.cancelled) || (result && result.requiresLogin)) {
       if (btn.isConnected) {
         btn.classList.remove("is-loading");
+        btn.removeAttribute("aria-busy");
         btn.innerHTML = originalHtml;
         btn.disabled = originalDisabled;
         delete btn.dataset.busy;
@@ -159,6 +161,7 @@ export async function runButtonAction(btn, actionFn, options = {}) {
 
     if (btn.isConnected) {
       btn.classList.remove("is-loading");
+      btn.removeAttribute("aria-busy");
       btn.classList.add("is-done");
       btn.innerHTML = iconOnly
         ? `<i data-lucide="${escapeHtml(doneIcon)}"></i>`
@@ -173,6 +176,7 @@ export async function runButtonAction(btn, actionFn, options = {}) {
         setTimeout(() => {
           if (!btn.isConnected) return;
           btn.classList.remove("is-done");
+          btn.removeAttribute("aria-busy");
           btn.innerHTML = originalHtml;
           btn.disabled = originalDisabled;
           delete btn.dataset.busy;
@@ -182,6 +186,7 @@ export async function runButtonAction(btn, actionFn, options = {}) {
         setTimeout(() => {
           if (!btn.isConnected) return;
           btn.classList.remove("is-done");
+          btn.removeAttribute("aria-busy");
           btn.disabled = originalDisabled;
           delete btn.dataset.busy;
         }, doneDuration);
@@ -192,6 +197,7 @@ export async function runButtonAction(btn, actionFn, options = {}) {
   } catch (err) {
     if (btn.isConnected) {
       btn.classList.remove("is-loading", "is-done");
+      btn.removeAttribute("aria-busy");
       btn.innerHTML = originalHtml;
       btn.disabled = originalDisabled;
       delete btn.dataset.busy;
@@ -531,7 +537,7 @@ export function clearFormDraft(draftKey) {
  * ========================================================================== */
 
 export function syncBodyScrollLock() {
-  const anyOpen = ["modal-backdrop", "confirm-backdrop", "search-overlay"].some((id) => {
+  const anyOpen = ["modal-backdrop", "confirm-backdrop"].some((id) => {
     const el = document.getElementById(id);
     return el && !el.classList.contains("hidden");
   });
@@ -547,6 +553,7 @@ export function showToast(message, type = "info", duration = 3500) {
     container.firstElementChild?.remove();
   }
 
+  const normalizedType = type === "error" ? "danger" : (type === "default" ? "info" : type);
   const iconMap = {
     success: "check-circle-2",
     danger: "alert-octagon",
@@ -555,9 +562,9 @@ export function showToast(message, type = "info", duration = 3500) {
   };
 
   const toast = document.createElement("div");
-  toast.className = `toast-item ${type}`;
+  toast.className = `toast-item ${normalizedType}`;
   toast.style.setProperty("--toast-duration", `${duration}ms`);
-  toast.innerHTML = `<i data-lucide="${iconMap[type] || "info"}"></i><span>${escapeHtml(message)}</span>`;
+  toast.innerHTML = `<i data-lucide="${iconMap[normalizedType] || "info"}"></i><span>${escapeHtml(message)}</span>`;
   container.appendChild(toast);
   refreshIcons(toast);
 

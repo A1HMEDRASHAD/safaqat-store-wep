@@ -498,7 +498,7 @@ function renderHub(container, ctx) {
               <span>${vip ? "إدارة اشتراكك" : "باقات الاشتراك"}</span>
             </button>
           ` : ""}
-          ${vip ? `<button type="button" id="btn-hub-cancel-renew" class="btn btn-ghost btn-sm">
+          ${vip ? `<button type="button" id="btn-hub-cancel-renew" class="btn btn-ghost btn-sm" ${Store.subscription?.cancelAtPeriodEnd ? "disabled" : ""}>
               <i data-lucide="calendar-x"></i><span>${Store.subscription?.cancelAtPeriodEnd ? "سيُلغى عند نهاية الفترة" : "إلغاء التجديد التلقائي"}</span>
             </button>` : ""}
           ${user ? `
@@ -570,20 +570,50 @@ function renderHub(container, ctx) {
   container.querySelectorAll("[data-hub-tab]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const nextTab = btn.getAttribute("data-hub-tab");
-      if (nextTab === hubState.tab) return;
+      if (nextTab === hubState.tab || btn.dataset.busy === "1") return;
       hubState.tab = nextTab;
-      if (hubState.tab === "support" && Store.user) await loadTickets();
-      if (hubState.tab === "author" && Store.linkedAuthor) await loadMySnippets();
+      if ((hubState.tab === "support" && Store.user) || (hubState.tab === "author" && Store.linkedAuthor)) {
+        btn.dataset.busy = "1";
+        btn.setAttribute("aria-busy", "true");
+        const contentHost = container.querySelector("#hub-content");
+        if (contentHost) contentHost.innerHTML = `<div class="empty-state" style="padding:28px 16px;"><span class="btn-spinner" aria-hidden="true"></span><p>جارٍ التحميل...</p></div>`;
+        try {
+          if (hubState.tab === "support" && Store.user) await loadTickets();
+          if (hubState.tab === "author" && Store.linkedAuthor) await loadMySnippets();
+        } catch (_) {
+          showToast("تعذر تحميل بيانات هذا القسم حالياً.", "danger");
+        } finally {
+          delete btn.dataset.busy;
+          btn.removeAttribute("aria-busy");
+        }
+      }
       renderHubContentOnly(container, ctx);
     });
   });
 
   container.querySelector("#btn-hub-upgrade")?.addEventListener("click", () => ctx.navigate("subscriptions"));
-  container.querySelector("#btn-hub-cancel-renew")?.addEventListener("click", async () => {
-    try {
-      await cancelAutoRenewViaBridge();
-      showToast("وصل طلب إلغاء التجديد؛ يبقى اشتراكك فعالاً حتى نهاية فترته.", "success");
-    } catch (e) { showToast(e?.message || "تعذر إرسال الطلب.", "danger"); }
+  container.querySelector("#btn-hub-cancel-renew")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (Store.subscription?.cancelAtPeriodEnd) return;
+    const ok = await confirmAction({
+      title: "إلغاء التجديد التلقائي",
+      message: "هل أنت متأكد من إلغاء التجديد التلقائي؟ سيبقى اشتراكك فعالاً حتى نهاية فترته الحالية.",
+      confirmText: "نعم، إلغاء التجديد",
+      cancelText: "تراجع",
+      danger: true
+    });
+    if (!ok) return;
+    runButtonAction(btn, async () => {
+      try {
+        await cancelAutoRenewViaBridge();
+        if (Store.subscription) Store.subscription.cancelAtPeriodEnd = true;
+        showToast("وصل طلب إلغاء التجديد؛ يبقى اشتراكك فعالاً حتى نهاية فترته.", "success");
+        return true;
+      } catch (err) {
+        showToast(err?.message || "تعذر إرسال الطلب.", "danger");
+        return false;
+      }
+    }, { loadingText: "جارٍ الإلغاء...", doneText: "تم الطلب" });
   });
   container.querySelector("#btn-account-subscription")?.addEventListener("click", () => ctx.navigate("subscriptions"));
 
@@ -945,6 +975,7 @@ function bindCartEvents(container, ctx) {
 
   container.querySelector("#btn-rm-cp")?.addEventListener("click", () => {
     hubState.manualCoupon = null;
+    showToast("تمت إزالة الكوبون.", "info", 2200);
     renderHubContentOnly(container, ctx);
   });
 
@@ -1270,7 +1301,19 @@ function openCheckoutModal(container, ctx) {
       return showToast("اختر الدولة والمحافظة/المنطقة والمدينة لحساب الشحن قبل اعتماد الطلب.", "warning");
     }
     saveShippingSelection(shipSel);
-    const quote = await refreshShippingQuote(Store.cart);
+    const quoteBtnHtml = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.setAttribute("aria-busy", "true");
+    submitBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>جارٍ حساب الشحن...</span>`;
+    let quote;
+    try {
+      quote = await refreshShippingQuote(Store.cart);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.removeAttribute("aria-busy");
+      submitBtn.innerHTML = quoteBtnHtml;
+      refreshIcons(submitBtn);
+    }
     // تعذر بنيوي (نقطة الشحن غير منشورة/شبكة) لا يعطّل البيع القائم:
     // يبقى الشحن الثابت المضبوط سابقاً عند الجسر هو الحسم، ويُقال ذلك صراحة.
     const quoteEndpointDown = !quote?.available &&
@@ -1672,22 +1715,38 @@ function bindOrdersEvents(container, ctx) {
   container.querySelectorAll("[data-copy-ord]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const code = btn.getAttribute("data-copy-ord");
-      await navigator.clipboard?.writeText(code).catch(() => {});
-      triggerActionBurst(btn, "#16A34A");
-      showToast("تم نسخ رقم الفاتورة.", "success", 2200);
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+        await navigator.clipboard.writeText(code);
+        triggerActionBurst(btn, "#16A34A");
+        showToast("تم نسخ رقم الفاتورة.", "success", 2200);
+      } catch (_) {
+        showToast("تعذر النسخ التلقائي. انسخ رقم الفاتورة يدوياً.", "warning", 3000);
+      }
     });
   });
 
   container.querySelectorAll("[data-pay-online]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       if (!Store.user || Store.user.emailVerified === false || !feature("payments.online")) {
         return showToast("الدفع الإلكتروني بحساب وبريد موثّق فقط.", "warning");
       }
+      const ordId = btn.getAttribute("data-pay-online");
+      const ord = hubState.orders.find((o) => o.id === ordId);
+      const ok = await confirmAction({
+        title: "تأكيد الدفع الإلكتروني",
+        message: ord?.orderCode
+          ? `هل أنت متأكد من المتابعة لإتمام الدفع الإلكتروني للطلب رقم ${ord.orderCode}؟`
+          : "هل أنت متأكد من المتابعة لإتمام الدفع الإلكتروني؟",
+        confirmText: "نعم، متابعة للدفع",
+        cancelText: "تراجع"
+      });
+      if (!ok) return;
       runButtonAction(
         btn,
         async () => {
           try {
-            const session = await createOnlinePaymentSession("order", btn.getAttribute("data-pay-online"));
+            const session = await createOnlinePaymentSession("order", ordId);
             window.location.assign(session.approvalUrl);
             return true;
           } catch (err) {
@@ -2484,13 +2543,50 @@ function bindSettingsEvents(container, ctx) {
   container.querySelector("#btn-my-photo")?.addEventListener("click",()=>container.querySelector("#input-my-photo")?.click());
   container.querySelector("#input-my-photo")?.addEventListener("change",async(e)=>{
     const file=e.target.files?.[0]; if(!file) return;
-    try{ const res=await uploadAuthorMedia(file); await saveMyPhoto(safeUrl(res.url),res.key||""); showToast("تم تحديث صورتك في كل المنصة.","success"); }
-    catch(err){ showToast(err.message||"تعذر رفع الصورة.","error"); }
+    const photoBtn = container.querySelector("#btn-my-photo");
+    if (photoBtn) {
+      await runButtonAction(photoBtn, async () => {
+        try {
+          const res=await uploadAuthorMedia(file);
+          await saveMyPhoto(safeUrl(res.url),res.key||"");
+          showToast("تم تحديث صورتك في كل المنصة.","success");
+          return true;
+        } catch (err) {
+          showToast(err?.message||"تعذر رفع الصورة.","danger");
+          return false;
+        }
+      }, { loadingText: "جارٍ الرفع...", doneText: "تم التحديث", restoreAfter: true });
+    } else {
+      try{ const res=await uploadAuthorMedia(file); await saveMyPhoto(safeUrl(res.url),res.key||""); showToast("تم تحديث صورتك في كل المنصة.","success"); }
+      catch(err){ showToast(err?.message||"تعذر رفع الصورة.","danger"); }
+    }
+    e.target.value = "";
   });
-  container.querySelector("#btn-my-photo-remove")?.addEventListener("click",async()=>{ await saveMyPhoto("",""); showToast("أُزيلت صورتك.","success"); });
+  container.querySelector("#btn-my-photo-remove")?.addEventListener("click",async(e)=>{
+    const btn = e.currentTarget;
+    const ok = await confirmAction({
+      title: "إزالة صورة الحساب",
+      message: "هل أنت متأكد من إزالة صورتك الشخصية من حسابك؟",
+      confirmText: "نعم، إزالة",
+      cancelText: "تراجع",
+      danger: true
+    });
+    if (!ok) return;
+    runButtonAction(btn, async () => {
+      try {
+        await saveMyPhoto("","");
+        showToast("أُزيلت صورتك.","success");
+        return true;
+      } catch (err) {
+        showToast(err?.message || "تعذر إزالة الصورة حالياً.", "danger");
+        return false;
+      }
+    }, { loadingText: "جارٍ الإزالة...", doneText: "أُزيلت" });
+  });
   /* حفظ إعدادات المساعد: محلياً فوراً + في حساب المستخدم (users/{uid}.assistantPrefs) */
   const persistAssistantPrefs = async (patch = {}) => {
     const prefs = saveAssistantPrefs(patch);
+    let synced = true;
     try {
       window.dispatchEvent(new CustomEvent("safaqat:assistant-prefs", { detail: prefs }));
     } catch (_) {}
@@ -2500,9 +2596,11 @@ function bindSettingsEvents(container, ctx) {
           assistantPrefs: { ...prefs, persona: getSavedPersona(), personaUpdatedAt: getPersonaUpdatedAt() },
           updatedAt: serverTimestamp()
         }, { merge: true });
-      } catch (_) {}
+      } catch (_) {
+        synced = false;
+      }
     }
-    return prefs;
+    return { prefs, synced };
   };
   const bindAssistantToggle = (id, toPatch, toastOn, toastOff) => {
     container.querySelector(id)?.addEventListener("change", async (e) => {
@@ -2510,9 +2608,14 @@ function bindSettingsEvents(container, ctx) {
         ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أولاً.");
         return;
       }
-      const on = e.target.checked === true;
-      await persistAssistantPrefs(toPatch(on));
-      showToast(on ? toastOn : toastOff, "success");
+      const toggleEl = e.target;
+      const on = toggleEl.checked === true;
+      toggleEl.disabled = true;
+      toggleEl.setAttribute("aria-busy", "true");
+      const { synced } = await persistAssistantPrefs(toPatch(on));
+      toggleEl.disabled = false;
+      toggleEl.removeAttribute("aria-busy");
+      showToast(synced ? (on ? toastOn : toastOff) : "حُفظت الإعدادات محلياً وتعذرت المزامنة مع السحابة.", synced ? "success" : "warning");
       renderHub(container, ctx);
     });
   };
@@ -2523,18 +2626,24 @@ function bindSettingsEvents(container, ctx) {
     ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تختار مساعدك (مي أو راوي) وتتحدث معه.");
   });
   container.querySelectorAll("[data-pick-persona]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       if (!Store.user) {
         ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أولاً.");
         return;
       }
-      if (!getAssistantPrefs().visible) return;
+      if (!getAssistantPrefs().visible || btn.dataset.busy === "1") return;
+      const allPersonaBtns = [...container.querySelectorAll("[data-pick-persona]")];
+      allPersonaBtns.forEach((b) => { b.disabled = true; b.dataset.busy = "1"; b.setAttribute("aria-busy", "true"); });
       const picked = savePersona(btn.getAttribute("data-pick-persona"));
       try {
         window.dispatchEvent(new CustomEvent("safaqat:assistant-persona", { detail: { persona: picked } }));
       } catch (_) {}
-      persistAssistantPrefs({});
-      showToast(`مساعدك الآن: ${getPersonaMeta(picked).name}`, "success");
+      const { synced } = await persistAssistantPrefs({});
+      allPersonaBtns.forEach((b) => { b.disabled = false; delete b.dataset.busy; b.removeAttribute("aria-busy"); });
+      showToast(
+        synced ? `مساعدك الآن: ${getPersonaMeta(picked).name}` : `تم التبديل محلياً إلى ${getPersonaMeta(picked).name} وتعذرت المزامنة.`,
+        synced ? "success" : "warning"
+      );
       renderHub(container, ctx);
     });
   });
@@ -2564,22 +2673,27 @@ function bindSettingsEvents(container, ctx) {
       set("#pref-whatsapp", prefs.whatsapp !== false && prefs.whatsappOptIn !== false);
       set("#pref-marketing", prefs.marketing === true);
     }).catch(() => {});
-    container.querySelector("#btn-save-notify-prefs")?.addEventListener("click", async () => {
-      const whatsapp = container.querySelector("#pref-whatsapp")?.checked === true;
-      try {
-        await updateDoc(doc(db, "users", Store.user.uid), {
-          notificationPrefs: {
-            email: container.querySelector("#pref-email")?.checked === true,
-            whatsapp,
-            whatsappOptIn: whatsapp,
-            marketing: container.querySelector("#pref-marketing")?.checked === true
-          },
-          updatedAt: serverTimestamp()
-        });
-        showToast("تم حفظ تفضيلات التحديثات.", "success");
-      } catch (_) {
-        showToast("تعذر حفظ التفضيلات، حاول مرة أخرى.", "error");
-      }
+    container.querySelector("#btn-save-notify-prefs")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      runButtonAction(btn, async () => {
+        const whatsapp = container.querySelector("#pref-whatsapp")?.checked === true;
+        try {
+          await updateDoc(doc(db, "users", Store.user.uid), {
+            notificationPrefs: {
+              email: container.querySelector("#pref-email")?.checked === true,
+              whatsapp,
+              whatsappOptIn: whatsapp,
+              marketing: container.querySelector("#pref-marketing")?.checked === true
+            },
+            updatedAt: serverTimestamp()
+          });
+          showToast("تم حفظ تفضيلات التحديثات.", "success");
+          return true;
+        } catch (_) {
+          showToast("تعذر حفظ التفضيلات، حاول مرة أخرى.", "danger");
+          return false;
+        }
+      }, { loadingText: "جارٍ الحفظ...", doneText: "تم الحفظ" });
     });
   }
   container.querySelector("#btn-set-go-subs")?.addEventListener("click", () => ctx.navigate("subscriptions"));

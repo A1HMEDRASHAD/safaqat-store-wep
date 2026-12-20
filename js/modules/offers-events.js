@@ -690,9 +690,14 @@ export async function renderDistribution(container, ctx) {
   container.querySelectorAll("[data-copy-dp-phone]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const phone = btn.getAttribute("data-copy-dp-phone");
-      await navigator.clipboard?.writeText(phone).catch(() => {});
-      triggerActionBurst(btn, "#16A34A");
-      showToast("تم نسخ رقم المكتبة.", "success", 2200);
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+        await navigator.clipboard.writeText(phone);
+        triggerActionBurst(btn, "#16A34A");
+        showToast("تم نسخ رقم المكتبة.", "success", 2200);
+      } catch (_) {
+        showToast("تعذر النسخ التلقائي. انسخ رقم المكتبة يدوياً.", "warning", 3000);
+      }
     });
   });
 

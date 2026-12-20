@@ -173,6 +173,8 @@ export function bindBookCardEvents(root, { navigate, promptLogin }) {
 
       const bookId = btn.getAttribute("data-fav-book");
       btn.dataset.busy = "1";
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
       btn.classList.add("is-loading");
       btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span>`;
 
@@ -201,7 +203,14 @@ export function bindBookCardEvents(root, { navigate, promptLogin }) {
         } else {
           showToast("اتشال من المفضلة.", "info", 2200);
         }
+      } catch (err) {
+        btn.classList.remove("is-loading");
+        btn.innerHTML = `<i data-lucide="heart"></i>`;
+        refreshIcons(btn);
+        showToast(err?.message || "تعذر تحديث المفضلة حالياً.", "danger");
       } finally {
+        btn.disabled = false;
+        btn.removeAttribute("aria-busy");
         delete btn.dataset.busy;
       }
     });

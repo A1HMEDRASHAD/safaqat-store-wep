@@ -39,10 +39,14 @@ assert.ok(js.includes("Math.max(pool.length, 500)"), "rank full pool before filt
 assert.ok(js.includes("syncSearchUrl()"), "sync q/type/sort/filters to URL");
 assert.ok(js.includes("readRecentSearches"), "safe JSON.parse wrapper");
 
-// CSS: بدون ضبابية على البطاقة الكاملة، تباين WCAG AA في الداكن، وموضع شريط ثابت أسفل البنر
-assert.match(css, /\.search-page-card\s*\{[^}]*backdrop-filter:\s*none\s*!important/s);
+// CSS: صفحة بحث كاملة ملء الشاشة دون إطار بطاقة ولا ضبابية، وتباين WCAG AA، وشريط علوي ثابت top: 0
+assert.match(css, /body\.is-search-page\s+\.site-banner[\s\S]*?display:\s*none\s*!important/);
+assert.match(css, /\.search-page\s*\{[^}]*min-height:\s*100dvh/s);
+assert.match(css, /\.search-page-card\s*\{[^}]*backdrop-filter:\s*none\s*!important[^}]*border-radius:\s*0\s*!important[^}]*border:\s*none\s*!important[^}]*box-shadow:\s*none\s*!important/s);
 assert.match(css, /:root\[data-sfq-theme="dark"\]\s+\.search-filter-chip\.is-active\s*\{[^}]*#C8374F/s);
-assert.match(css, /\.search-page\s+\.search-overlay-bar\s*\{[^}]*top:\s*calc\(var\(--safe-top,\s*0px\)\s*\+\s*78px\)/s);
+assert.match(css, /\.search-page\s+\.search-overlay-bar\s*\{[^}]*top:\s*0;/s);
+assert.match(css, /button\[aria-busy="true"\]/);
+assert.ok(!html.includes('class="search-page-head"'), "no header block above full-screen search");
 assert.ok(!css.includes("#9E1B32"), "no stale garnet fallback in search styles");
 
 console.log("store search page OK");

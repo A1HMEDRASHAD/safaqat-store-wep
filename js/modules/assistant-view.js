@@ -10,7 +10,7 @@
 
 import { Store, addToCart, getCartTotalCount, isVipSubscriber, ensureAllAuthors } from "../core/store.js";
 import { auth, db, collection, doc, getDoc, getDocs, addDoc, query, where, limit, serverTimestamp, getFreshIdToken } from "../core/firebase-client.js";
-import { refreshIcons, escapeHtml, updateSeoMeta, formatCurrency } from "../core/ui.js";
+import { refreshIcons, escapeHtml, updateSeoMeta, formatCurrency, confirmAction, showToast } from "../core/ui.js";
 import { orderCurrencySymbol } from "../core/currency.js";
 import {
   getSavedPersona,
@@ -505,10 +505,25 @@ function bindAssistantActions(root, ctx) {
     });
   });
   root.querySelectorAll("[data-sa-action]").forEach((btn) => {
-    btn.addEventListener("click", () => handleActionButton(btn.getAttribute("data-sa-action"), btn.getAttribute("data-sa-book"), ctx));
+    btn.addEventListener("click", async () => {
+      if (btn.disabled || btn.dataset.busy === "1") return;
+      btn.dataset.busy = "1";
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+      try {
+        await handleActionButton(btn.getAttribute("data-sa-action"), btn.getAttribute("data-sa-book"), ctx);
+      } finally {
+        delete btn.dataset.busy;
+        btn.disabled = false;
+        btn.removeAttribute("aria-busy");
+      }
+    });
   });
   root.querySelectorAll("[data-sa-prompt]").forEach((btn) => {
-    btn.addEventListener("click", () => handleUserMessage(btn.getAttribute("data-sa-prompt"), ctx));
+    btn.addEventListener("click", async () => {
+      if (AssistantState.busy || btn.disabled) return;
+      await handleUserMessage(btn.getAttribute("data-sa-prompt"), ctx);
+    });
   });
 }
 
@@ -930,7 +945,17 @@ export function mountAssistantWidget(ctx = {}) {
       notifyViews();
       trackTimer(() => document.querySelector(".dock-assistant-btn")?.focus({ preventScroll: true }), 40);
     });
-    host.querySelector("#sa-btn-reset-chat")?.addEventListener("click", () => {
+    host.querySelector("#sa-btn-reset-chat")?.addEventListener("click", async () => {
+      if (AssistantState.messages.length > 1) {
+        const ok = await confirmAction({
+          title: "بدء محادثة جديدة",
+          message: "هل أنت متأكد من مسح المحادثة الحالية وبدء محادثة جديدة؟",
+          confirmText: "نعم، محادثة جديدة",
+          cancelText: "تراجع",
+          danger: true
+        });
+        if (!ok) return;
+      }
       const m = getPersonaMeta(AssistantState.persona);
       AssistantState.messages = [{
         id: `m_${Date.now()}`, role: "assistant", text: m.shortGreeting,
@@ -941,16 +966,22 @@ export function mountAssistantWidget(ctx = {}) {
       }];
       setVisualState("welcome", 2200);
       startAssistantLife({ welcome: true });
+      showToast("بدأت محادثة جديدة.", "info", 2000);
     });
     host.querySelector("#sa-widget-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
+      if (AssistantState.busy) return;
       const inp = host.querySelector("#sa-widget-input");
       const val = inp?.value || "";
-      if (inp) inp.value = "";
+      if (!val.trim()) return;
+      if (inp && Store.user) inp.value = "";
       handleUserMessage(val, ctx);
     });
     host.querySelectorAll("[data-sa-prompt]").forEach((btn) => {
-      btn.addEventListener("click", () => handleUserMessage(btn.getAttribute("data-sa-prompt"), ctx));
+      btn.addEventListener("click", () => {
+        if (AssistantState.busy || btn.disabled) return;
+        handleUserMessage(btn.getAttribute("data-sa-prompt"), ctx);
+      });
     });
     refreshIcons(host);
   };

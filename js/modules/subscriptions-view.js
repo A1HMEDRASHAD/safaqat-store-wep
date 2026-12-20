@@ -380,10 +380,23 @@ export async function render(container, ctx) {
       if (!Store.user) return ctx.promptLogin("سجّل دخولك لبدء التجربة المجانية.");
       const pkg = Store.packages.find((p) => p.id === btn.getAttribute("data-trial-pkg"));
       if (!pkg) return;
-      try {
-        await createTrialViaBridge(pkg.id);
-        showToast("وصل طلب تجربتك المجانية، تُفعّل بعد مراجعة سريعة من الدار.", "success");
-      } catch (e) { showToast(e?.message || "تعذر إرسال طلب التجربة.", "danger"); }
+      const ok = await confirmAction({
+        title: "بدء التجربة المجانية",
+        message: `هل أنت متأكد من إرسال طلب تجربة مجانية لباقة «${pkg.title || pkg.name || "الاشتراك"}»؟`,
+        confirmText: "نعم، إرسال الطلب",
+        cancelText: "تراجع"
+      });
+      if (!ok) return;
+      runButtonAction(btn, async () => {
+        try {
+          await createTrialViaBridge(pkg.id);
+          showToast("وصل طلب تجربتك المجانية، تُفعّل بعد مراجعة سريعة من الدار.", "success");
+          return true;
+        } catch (e) {
+          showToast(e?.message || "تعذر إرسال طلب التجربة.", "danger");
+          return false;
+        }
+      }, { loadingText: "جارٍ الإرسال...", doneText: "تم الإرسال" });
     });
   });
   container.querySelectorAll("[data-choose-pkg]").forEach((btn) => {
@@ -554,22 +567,38 @@ export async function render(container, ctx) {
     zone.querySelectorAll("[data-copy-sub-txt]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const val = btn.getAttribute("data-copy-sub-txt");
-        await navigator.clipboard?.writeText(val).catch(() => {});
-        triggerActionBurst(btn, "#16A34A");
-        showToast("تم نسخ رقم تذكرة الاشتراك.", "success", 2200);
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+          await navigator.clipboard.writeText(val);
+          triggerActionBurst(btn, "#16A34A");
+          showToast("تم نسخ رقم تذكرة الاشتراك.", "success", 2200);
+        } catch (_) {
+          showToast("تعذر النسخ التلقائي. انسخ رقم التذكرة يدوياً.", "warning", 3000);
+        }
       });
     });
 
     zone.querySelectorAll("[data-pay-sub-online]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         if (!Store.user || Store.user.emailVerified === false || !feature("payments.online")) {
           return showToast("الدفع الإلكتروني بحساب وبريد موثّق فقط.", "warning");
         }
+        const subId = btn.getAttribute("data-pay-sub-online");
+        const ord = mySubOrders.find((o) => o.id === subId);
+        const ok = await confirmAction({
+          title: "تأكيد الدفع الإلكتروني",
+          message: ord?.ticketCode
+            ? `هل أنت متأكد من المتابعة للدفع الإلكتروني لتذكرة الاشتراك ${ord.ticketCode}؟`
+            : "هل أنت متأكد من المتابعة لإتمام الدفع الإلكتروني للاشتراك؟",
+          confirmText: "نعم، متابعة للدفع",
+          cancelText: "تراجع"
+        });
+        if (!ok) return;
         runButtonAction(
           btn,
           async () => {
             try {
-              const session = await createOnlinePaymentSession("subscription_order", btn.getAttribute("data-pay-sub-online"));
+              const session = await createOnlinePaymentSession("subscription_order", subId);
               window.location.assign(session.approvalUrl);
               return true;
             } catch (err) {
@@ -897,9 +926,14 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
     scopeEl.querySelectorAll("[data-copy-val]").forEach((b) => {
       b.addEventListener("click", async () => {
         const val = b.getAttribute("data-copy-val");
-        await navigator.clipboard?.writeText(val).catch(() => {});
-        triggerActionBurst(b, "#16A34A");
-        showToast("تم نسخ البيانات! يمكنك لصقها في تطبيق البنك.", "success", 2400);
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error("unavailable");
+          await navigator.clipboard.writeText(val);
+          triggerActionBurst(b, "#16A34A");
+          showToast("تم نسخ البيانات! يمكنك لصقها في تطبيق البنك.", "success", 2400);
+        } catch (_) {
+          showToast("تعذر النسخ التلقائي. انسخ البيانات يدوياً.", "warning", 3000);
+        }
       });
     });
   };

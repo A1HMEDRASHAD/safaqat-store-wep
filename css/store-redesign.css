@@ -1467,64 +1467,72 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
 }
 
-/* صفحة البحث الكاملة المستقلة */
+/* صفحة البحث الكاملة ملء الشاشة دون إطار بطاقة */
+body.is-search-page {
+  background: var(--bg-paper, #FBF7F2);
+}
+:root[data-sfq-theme="dark"] body.is-search-page {
+  background: var(--bg-paper, #140E10);
+}
+body.is-search-page .site-banner,
+body.is-search-page #quote-bar-root,
+body.is-search-page #pwa-nudge-wrap,
+body.is-search-page #cart-nudge-wrap,
+body.is-search-page .site-footer,
+body.is-search-page .store-dock {
+  display: none !important;
+}
+body.is-search-page #store-view,
+body.is-search-page .store-main {
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 100dvh;
+  margin: 0 !important;
+  padding: 0 !important;
+}
 .search-page {
-  width: min(980px, 100%);
-  margin-inline: auto;
-  padding: clamp(14px, 3vw, 30px) clamp(10px, 3vw, 22px) 118px;
-}
-.search-page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-.search-page-head h1 {
-  font-family: "Amiri", "Tajawal", serif;
-  font-size: clamp(1.75rem, 5vw, 2.55rem);
-  line-height: 1.25;
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
   margin: 0;
-  color: var(--ink-900);
-}
-.search-page-head p {
-  color: var(--text-secondary, var(--ink-600));
-  margin: 6px 0 0;
-  line-height: 1.75;
-}
-.search-page-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.search-page-actions .pill-btn {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  min-height: 44px;
+  padding: 0 0 max(28px, var(--safe-bottom, 0px));
+  background: var(--bg-paper, #FBF7F2);
 }
 .search-page-card {
   width: 100%;
+  max-width: none;
   max-height: none;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
   overflow: visible;
-  background: var(--card-solid, var(--glass-bg-strong)) !important;
+  background: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  border-radius: var(--r-prominent, 22px) !important;
-  border: 1px solid var(--card-border, var(--glass-border-strong)) !important;
-  box-shadow: var(--shadow-card) !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 .search-page .search-overlay-bar {
   position: sticky;
-  top: calc(var(--safe-top, 0px) + 78px);
-  z-index: 6;
-  background: var(--card-solid, var(--glass-bg-strong)) !important;
-  border-bottom: 1px solid var(--card-border, var(--glass-border)) !important;
-  border-start-start-radius: var(--r-prominent, 22px);
-  border-start-end-radius: var(--r-prominent, 22px);
-  padding: 10px 14px;
+  top: 0;
+  z-index: 30;
+  width: 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-paper, #FBF7F2) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--card-border, rgba(33, 20, 23, 0.10)) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: max(8px, var(--safe-top, 0px)) max(12px, calc((100% - 1040px) / 2)) 8px;
   min-height: 60px;
+}
+.search-page .search-overlay-input {
+  min-height: 44px;
+  min-width: 0;
 }
 .search-page .search-overlay-input::-webkit-search-cancel-button,
 .search-page .search-overlay-input::-webkit-search-decoration {
@@ -1541,8 +1549,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--card-border, var(--glass-border));
+  padding: 10px max(12px, calc((100% - 1040px) / 2)) 12px;
+  background: var(--bg-paper, #FBF7F2);
+  border-bottom: 1px solid var(--card-border, rgba(33, 20, 23, 0.10));
 }
 .search-filter-row {
   display: flex;
@@ -1596,8 +1605,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 12px;
   flex-wrap: wrap;
+}
+.search-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.search-meta-actions .pill-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 44px;
+  padding-inline: 12px;
 }
 .search-subtools {
   display: flex;
@@ -1652,7 +1673,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .search-page .search-overlay-results {
   max-height: none;
   overflow: visible;
-  padding: 12px 14px 16px;
+  padding: 12px max(12px, calc((100% - 1040px) / 2)) 16px;
 }
 .search-empty-panel {
   display: flex;
@@ -1690,7 +1711,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-top: 1px solid var(--card-border, var(--glass-border));
 }
 .search-mini-btn {
-  min-height: 36px;
+  min-height: 40px;
   padding-inline: 12px;
   font-size: 0.82rem;
 }
@@ -1713,14 +1734,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   color: var(--ink-900);
   font-size: 0.86rem;
   cursor: pointer;
-  min-height: 40px;
+  min-height: 44px;
 }
 .search-recent-del {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  min-height: 40px;
+  width: 38px;
+  min-height: 44px;
   border: none;
   border-inline-start: 1px solid var(--card-border, var(--glass-border));
   background: transparent;
@@ -1734,7 +1755,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .search-load-more-wrap {
   display: flex;
   justify-content: center;
-  padding: 4px 14px 18px;
+  padding: 6px max(12px, calc((100% - 1040px) / 2)) 24px;
 }
 .search-load-more-wrap .pill-btn {
   min-height: 44px;
@@ -1745,6 +1766,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     margin-inline-start: 0;
   }
   .search-page .search-overlay-bar {
-    top: calc(var(--safe-top, 0px) + 70px);
+    top: 0;
   }
+}
+
+/* تفاعل فوري موحد لكل زر وإجراء ومنع الإحساس بالتعليق */
+button:not(:disabled):active,
+.pill-btn:not(:disabled):active,
+.icon-only-btn:not(:disabled):active {
+  transform: scale(0.97);
+}
+button[aria-busy="true"],
+.btn[aria-busy="true"],
+.pill-btn[aria-busy="true"],
+.icon-only-btn[aria-busy="true"],
+button.is-loading {
+  cursor: progress !important;
+  opacity: 0.72;
+  pointer-events: none;
 }
