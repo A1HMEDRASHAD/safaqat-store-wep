@@ -89,6 +89,32 @@ export async function createBookOrderViaBridge({ items, couponCode = "", custome
   }, { idempotencyKey });
 }
 
+/** معاينة كوبون خادمية محدودة المعدل؛ لا قراءة coupons مباشرة من المتصفح. */
+export async function previewCouponViaBridge(code) {
+  const data = await bridgePost("/coupons/preview", { code });
+  return data.coupon || null;
+}
+
+/** كوبونات autoApply المعلنة من الجسر؛ لا سرد coupons من المتصفح. */
+export async function getAutoCouponsViaBridge() {
+  const res = await fetch(`${BRIDGE_BASE_URL}/coupons/auto`).catch(() => null);
+  if (!res?.ok) return [];
+  const data = await res.json().catch(() => ({}));
+  return Array.isArray(data.coupons) ? data.coupons : [];
+}
+
+/** مؤلف الحساب المسجل المرتبط ببريده فقط؛ لا بريد مؤلف آخر يصل المتصفح. */
+export async function getMyAuthorViaBridge() {
+  const token = await getFreshIdToken().catch(() => null);
+  if (!token) return null;
+  const res = await fetch(`${BRIDGE_BASE_URL}/authors/me`, {
+    headers: { Authorization: `Bearer ${token}` }
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const data = await res.json().catch(() => ({}));
+  return data.author || null;
+}
+
 /** إنشاء طلب اشتراك عبر الجسر: باقة وكوبون وبيانات فقط، السعر والمدة خادميان. */
 export async function createSubscriptionOrderViaBridge(payload = {}) {
   const { idempotencyKey = "", ...body } = payload;

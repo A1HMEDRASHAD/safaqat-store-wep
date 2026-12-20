@@ -27,6 +27,7 @@ import {
 } from "./public-book.js";
 import { applyCurrencyConfig, couponCurrencyError } from "./currency.js";
 import { normalizeFeatures, isFeatureOn } from "./features.js";
+import { getAutoCouponsViaBridge, getMyAuthorViaBridge } from "./bridge-client.js";
 import {
   sanitizeCart,
   sanitizeCartItem,
@@ -460,7 +461,7 @@ export async function loadInitialCoreData() {
         getDocs(query(collection(db, "books"), limit(BOOKS_PAGE_SIZE))).catch(() => ({ docs: [] }))
       ),
       getDocs(query(collection(db, "authors"), limit(40))).catch(() => ({ docs: [] })),
-      getDocs(query(collection(db, "coupons"), where("autoApply", "==", true))).catch(() => ({ docs: [] })),
+      getAutoCouponsViaBridge().catch(() => []),
       getDocs(collection(db, "packages")).catch(() => ({ docs: [] }))
     ]);
 
@@ -538,8 +539,7 @@ export async function loadInitialCoreData() {
     }
     rebuildVerifiedEmails();
 
-    Store.autoCoupons = autoCpSnap.docs
-      .map((d) => ({ code: d.id, ...d.data() }))
+    Store.autoCoupons = (Array.isArray(autoCpSnap) ? autoCpSnap : [])
       .filter((c) => {
         if (c.active === false) return false;
         // كوبون بعملة أخرى لا يُعلن ولا يُطبق تلقائياً على عملة المتجر
@@ -927,9 +927,18 @@ export async function syncUserSession(firebaseUser) {
   await ensureAllAuthors();
   if (mySeq !== sessionSyncSeq) return;
 
-  Store.linkedAuthor = Store.authors.find(
-    (a) => (a.linkedEmail || "").toLowerCase().trim() === email
-  ) || null;
+  // مطابقة المؤلف ببريده عبر الجسر (authors_private)؛ البريد القديم في
+  // الوثيقة العامة احتياط انتقال فقط حتى يكتمل الترحيل.
+  const myAuthor = await getMyAuthorViaBridge().catch(() => null);
+  if (mySeq !== sessionSyncSeq) return;
+  Store.linkedAuthor = (myAuthor
+    ? Store.authors.find((a) => a.id === myAuthor.id) ||
+      normalizePublicAuthor({ ...myAuthor, hasLinkedEmail: true })
+    : Store.authors.find(
+        (a) => (a.linkedEmail || "").toLowerCase().trim() === email)) || null;
+  if (Store.linkedAuthor && isStrictlyVerifiedAuthor(Store.linkedAuthor)) {
+    Store.verifiedAuthorEmails.add(email);
+  }
 
   // دمج سلة الزائر مع السلة السحابية بأمان
   const guestItems = readLocalCart();

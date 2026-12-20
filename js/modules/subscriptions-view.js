@@ -13,7 +13,7 @@ import {
 } from "../core/firebase-client.js";
 import {
   uploadTransferReceipt, requestInvoiceEmail, createOnlinePaymentSession,
-  createSubscriptionOrderViaBridge, createTrialViaBridge
+  createSubscriptionOrderViaBridge, createTrialViaBridge, previewCouponViaBridge
 } from "../core/bridge-client.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
 import { saadPackagePath, saadOpenInAppUrl } from "../core/links.js";
@@ -984,12 +984,11 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
           showToast("اكتب رمز الكوبون الأول.", "warning");
           return false;
         }
-        const snap = await getDoc(doc(db, "coupons", code)).catch(() => null);
-        if (!snap?.exists()) {
+        const cp = await previewCouponViaBridge(code).catch(() => null);
+        if (!cp) {
           showToast("رمز الكوبون غير صحيح.", "danger");
           return false;
         }
-        const cp = { code: snap.id, ...snap.data() };
         const windowError = couponWindowError(cp, Date.now(), Store.settings.currencyCode);
         if (windowError) {
           showToast(windowError, "danger");

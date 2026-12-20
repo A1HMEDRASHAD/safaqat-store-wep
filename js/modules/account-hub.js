@@ -21,7 +21,7 @@ import {
 import {
   uploadAuthorMedia, deleteFromBridge, requestInvoiceEmail, createOnlinePaymentSession,
   createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig, getShippingConfig, quoteShipping,
-  clearPendingPaymentSession
+  clearPendingPaymentSession, previewCouponViaBridge
 } from "../core/bridge-client.js";
 import { resetAssistantSessionState } from "./assistant-view.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
@@ -1021,12 +1021,11 @@ function bindCartEvents(container, ctx) {
           return false;
         }
 
-        const snap = await getDoc(doc(db, "coupons", raw)).catch(() => null);
-        if (!snap?.exists()) {
+        const candidate = await previewCouponViaBridge(raw).catch(() => null);
+        if (!candidate) {
           showToast("رمز الكوبون غير صحيح.", "danger");
           return false;
         }
-        const candidate = { code: snap.id, ...snap.data() };
         const windowError = couponWindowError(candidate, Date.now(), Store.settings.currencyCode);
         if (windowError) {
           showToast(windowError, "danger");
