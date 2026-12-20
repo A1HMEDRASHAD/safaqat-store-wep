@@ -434,7 +434,7 @@ export async function render(container, ctx) {
             const waUrl = buildSubWhatsAppUrl(ord);
 
             return `
-              <article style="padding:16px;border-radius:var(--radius-md);background:rgba(255,255,255,0.9);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:12px;">
+              <article style="padding:16px;border-radius:var(--r-card-sm,16px);background:var(--bg-paper-alt);border:1px solid var(--card-border);display:flex;flex-direction:column;gap:12px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     <i data-lucide="receipt" style="width:17px;height:17px;color:var(--brand-500);"></i>
@@ -767,7 +767,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
               <span>تطبيق</span>
             </button>
           </div>
-          <div id="sub-price-summary" style="margin-top:9px;padding:12px 14px;border-radius:var(--radius-md);background:rgba(255,255,255,0.9);border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:7px;"></div>
+          <div id="sub-price-summary" style="margin-top:9px;padding:12px 14px;border-radius:var(--r-card-sm,16px);background:var(--bg-paper-alt);border:1px solid var(--card-border);display:flex;flex-direction:column;gap:7px;"></div>
         </div>
 
         ${onlineOn ? `
@@ -1236,8 +1236,8 @@ function buildSubscriptionPdfHtml(ord) {
   const currency = orderCurrencySymbol(ord, Store.settings.currency || "ج.م");
   const siteName = Store.labels.siteName || "دار صفقات كتابية للنشر والتوزيع";
   const appName = Store.labels.appName || "SAAD";
-  const brandColor = Store.branding.primaryColor || "#9E1B32";
-  const brandDark = Store.branding.primaryDark || "#7E1428";
+  const brandColor = Store.branding.primaryColor || "#C4324B";
+  const brandDark = Store.branding.primaryDark || "#A3243A";
   const logoUrl = Store.branding.logoUrl || "";
   const code = String(ord.ticketCode || ord.id.slice(0, 12)).replace(/^#/, "");
   const st = SUB_ORDER_META[ord.status] || { label: ord.status || "قيد المراجعة" };

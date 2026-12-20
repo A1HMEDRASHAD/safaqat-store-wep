@@ -196,7 +196,7 @@ export function bindBookCardEvents(root, { navigate, promptLogin }) {
           btn.classList.remove("heart-pop");
           void btn.offsetWidth;
           btn.classList.add("heart-pop");
-          triggerActionBurst(btn, "#9E1B32");
+          triggerActionBurst(btn, "#C4324B");
           showToast("اتحفظ في المفضلة.", "success", 2400);
         } else {
           showToast("اتشال من المفضلة.", "info", 2200);

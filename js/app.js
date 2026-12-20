@@ -8,6 +8,7 @@ import {
 } from "./core/firebase-client.js";
 import { authorAvatarSrc } from "./core/author-avatar.js";
 import {
+  applyDynamicBranding,
   Store,
   subscribeStore,
   hydrateFromCache,
@@ -71,7 +72,7 @@ if ("serviceWorker" in navigator) {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register("./sw.js?v=20261220p3", { updateViaCache: "none" }).then((reg) => {
+    navigator.serviceWorker.register("./sw.js?v=20261220p8", { updateViaCache: "none" }).then((reg) => {
       reg.update().catch(() => {});
       if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
       reg.addEventListener("updatefound", () => {
@@ -112,9 +113,10 @@ function setStoreTheme(theme) {
   root.setAttribute("data-sfq-surface", "store");
   root.setAttribute("data-sfq-theme", next);
   try { localStorage.setItem(STORE_THEME_KEY, next); } catch (_) {}
+  applyDynamicBranding();
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    const brand = root.style.getPropertyValue("--brand-500").trim() || "#9E1B32";
+    const brand = root.style.getPropertyValue("--brand-500").trim() || "#C4324B";
     metaTheme.setAttribute("content", next === "dark" ? "#140E10" : brand);
   }
   syncThemeToggleIcon(next);
@@ -1225,8 +1227,8 @@ async function bootstrap() {
   refreshIcons(els.storeShell);
 
   onAuthStateChanged(auth, async (user) => {
-    const nextUid = user?.uid || null;
-    const isFirstGuestBoot = lastSyncedUid === undefined && nextUid === null;
+    const prevUid = lastSyncedUid;
+    const isFirstGuestBoot = prevUid === undefined && nextUid === null;
     lastSyncedUid = nextUid;
     authResolved = true;
 
@@ -1245,6 +1247,7 @@ async function bootstrap() {
     if (!coreLoaded) return; // bootstrap سيرسم بالحالة الأحدث بعد التحميل
     const { page } = parseCurrentRoute();
     if (isFirstGuestBoot && page !== "assistant") return;
+    if (prevUid === nextUid && page !== "assistant") return;
     if (page === "account" || page === "book" || page === "subscriptions" || page === "home" || page === "assistant") {
       renderRoute();
     }

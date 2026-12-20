@@ -92,28 +92,29 @@ test("هوية Garnet الورقية والوضع الداكن الدافئ وإ
   const manifest = JSON.parse(read("manifest.json"));
 
   assert.equal(manifest.background_color, "#FBF7F2");
-  assert.equal(manifest.theme_color, "#9E1B32");
-  assert.match(css, /#9E1B32/);
-  assert.match(css, /#7E1428/);
+  assert.equal(manifest.theme_color, "#C4324B");
+  assert.match(css, /#C4324B/);
+  assert.match(css, /#A3243A/);
   assert.match(css, /#FBF7F2/);
   assert.match(css, /#211417/);
   assert.match(css, /#140E10/);
   assert.match(css, /#1F1619/);
   assert.match(css, /#F5ECE6/);
-  assert.match(css, /#E0586F/);
+  assert.match(css, /#EC6B7E/);
   assert.match(css, /:root\[data-sfq-theme="dark"\]/);
   assert.match(css, /backdrop-filter:\s*none\s*!important/);
-  assert.match(css, /--r-media:\s*6px/);
-  assert.match(css, /--r-control:\s*8px/);
-  assert.match(css, /--r-card:\s*10px/);
-  assert.match(css, /--r-prominent:\s*16px/);
+  assert.match(css, /--r-media:\s*12px/);
+  assert.match(css, /--r-control:\s*16px/);
+  assert.match(css, /--r-card:\s*22px/);
+  assert.match(css, /--r-prominent:\s*26px/);
+  assert.match(css, /border-radius:\s*9999px\s*!important/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 
   for (const page of ["privacy.html", "delete-account.html", "shipping.html", "returns.html", "terms.html"]) {
     const html = read(page);
     assert.ok(!html.includes("#C62828"), `${page} still contains old red #C62828`);
     assert.ok(!html.includes("TODO:"), `${page} still contains TODO comment`);
-    assert.match(html, /#9E1B32/);
+    assert.match(html, /#C4324B/);
     assert.match(html, /data-sfq-theme="dark"/);
   }
 });

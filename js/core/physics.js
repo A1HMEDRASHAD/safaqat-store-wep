@@ -61,24 +61,7 @@ export function initPhysics() {
     ty = clamp(e.clientY / Math.max(innerHeight, 1) * 2 - 1, -1, 1);
   }, { passive: true });
 
-  const onOrient = (e) => {
-    if (reduced.matches || e.gamma == null || e.beta == null) return;
-    gyro = true;
-    tx = clamp(e.gamma / 32, -1, 1);
-    ty = clamp((e.beta - 42) / 36, -1, 1);
-  };
-  /* إمالة تلقائية ذكية بلا زر: مباشرة حيث لا إذن، وأول لمسة/نقرة حيث يشترط النظام إذناً */
-  if ("DeviceOrientationEvent" in window && !reduced.matches) {
-    if (typeof DeviceOrientationEvent.requestPermission === "function") {
-      const ask = async () => {
-        removeEventListener("pointerdown", ask, true);
-        try { if (await DeviceOrientationEvent.requestPermission() === "granted") addEventListener("deviceorientation", onOrient, { passive: true }); } catch (_) {}
-      };
-      addEventListener("pointerdown", ask, { capture: true, once: true, passive: true });
-    } else {
-      addEventListener("deviceorientation", onOrient, { passive: true });
-    }
-  }
+  /* لا نُفعّل إمالة الجيروسكوب تلقائياً لتجنب الاهتزاز الناتج عن رعشة اليد على الجوال */
 
   /* سحب أفقي بالماوس/القلم للقوائم الأفقية، مع كبح النقر بعد سحب فعلي */
   function bindDragScroll() {

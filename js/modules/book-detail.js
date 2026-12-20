@@ -338,7 +338,7 @@ export async function render(container, ctx) {
           const added = Boolean(res?.added);
           btn.classList.toggle("ctx-liked", added);
           if (added) {
-            triggerActionBurst(btn, "#9E1B32");
+            triggerActionBurst(btn, "#C4324B");
             showToast("تم حفظ الكتاب في المفضلة.", "success", 2400);
           } else {
             showToast("تمت إزالة الكتاب من المفضلة.", "info", 2200);
@@ -591,7 +591,7 @@ export async function render(container, ctx) {
             const isMine = Store.user && r.userId === Store.user.uid;
             const reviewerIsVerifiedAuthor = isAuthorVerified(r.userEmail);
             return `
-              <div style="padding:14px;border-radius:var(--radius-md);background:rgba(255,255,255,0.82);border:1px solid var(--glass-border);">
+              <div style="padding:14px;border-radius:var(--r-card-sm,16px);background:var(--bg-paper-alt);border:1px solid var(--card-border);">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
                   <div>
                     <strong style="display:inline-flex;align-items:center;gap:5px;">
@@ -968,7 +968,7 @@ function renderCommentNode(c, replies) {
   const verified = c.isVerifiedAuthor || isAuthorVerified(c.userEmail);
 
   return `
-    <div style="padding:14px;border-radius:var(--radius-md);background:rgba(255,255,255,0.82);border:1px solid var(--glass-border);">
+    <div style="padding:14px;border-radius:var(--r-card-sm,16px);background:var(--bg-paper-alt);border:1px solid var(--card-border);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;">
         <strong style="display:inline-flex;align-items:center;gap:5px;">
           <i data-lucide="user-round" style="width:15px;height:15px;color:var(--brand-500);"></i>

@@ -243,7 +243,7 @@ export function renderMorphingDock(items, { activeId = null, mode = "main" } = {
 
   requestAnimationFrame(() => {
     const activeBtn = wrap.querySelector(".dock-icon-btn.active");
-    if (activeBtn && mode === "main") {
+    if (activeBtn && mode === "main" && getComputedStyle(indicator).opacity !== "0") {
       moveDockIndicatorTo(activeBtn);
     } else {
       indicator.classList.remove("visible");
@@ -255,6 +255,7 @@ export function moveDockIndicatorTo(btnEl) {
   const indicator = document.getElementById("dock-pill-indicator");
   const dock = document.getElementById("store-dock");
   if (!indicator || !dock || !btnEl) return;
+  if (getComputedStyle(indicator).opacity === "0") return;
   const dockRect = dock.getBoundingClientRect();
   const btnRect = btnEl.getBoundingClientRect();
   indicator.style.width = `${btnRect.width}px`;
@@ -332,24 +333,40 @@ export function bind3DBookInteractions(root) {
     let autoSpin = true;
     let resumeTimer = null;
 
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let rafId = null;
+    let visible = true;
+
     const applyTransform = () => {
       el.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
     };
 
     const tick = () => {
+      rafId = null;
       if (!document.body.contains(el)) {
         if (resumeTimer) clearTimeout(resumeTimer);
         return;
       }
-      if (!document.hidden && autoSpin && !dragging) {
-        rotY = (rotY + 0.35) % 360;
-        applyTransform();
+      if (reducedMotion || !visible || document.hidden || !autoSpin || dragging) return;
+      rotY = (rotY + 0.35) % 360;
+      applyTransform();
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const ensureLoop = () => {
+      if (!rafId && !reducedMotion && visible && !document.hidden && autoSpin && !dragging) {
+        rafId = requestAnimationFrame(tick);
       }
-      requestAnimationFrame(tick);
     };
 
     applyTransform();
-    requestAnimationFrame(tick);
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((entries) => {
+        visible = Boolean(entries[0]?.isIntersecting);
+        if (visible) ensureLoop();
+      }, { threshold: 0.05 }).observe(el);
+    }
+    ensureLoop();
 
     const onDown = (e) => {
       if (resumeTimer) {
@@ -381,7 +398,10 @@ export function bind3DBookInteractions(root) {
       el.classList.remove("dragging");
       if (resumeTimer) clearTimeout(resumeTimer);
       resumeTimer = setTimeout(() => {
-        if (!dragging) autoSpin = true;
+        if (!dragging) {
+          autoSpin = true;
+          ensureLoop();
+        }
       }, 4000);
     };
 
@@ -713,8 +733,8 @@ export function buildOfficialPdfTemplate({
   siteName = "دار صفقات كتابية للنشر والتوزيع",
   docSubtitle = "فاتورة عميل رسمية معتمدة",
   logoUrl = "",
-  brandColor = "#9E1B32",
-  brandDark = "#7E1428",
+  brandColor = "#C4324B",
+  brandDark = "#A3243A",
   invoiceCode = "",
   issueDate = "—",
   statusLabel = "",
@@ -729,10 +749,10 @@ export function buildOfficialPdfTemplate({
   mapsUrl = "",
   footerNote = ""
 }) {
-  const rawPrimary = safeHexColor(brandColor, "#9E1B32");
-  const rawDark = safeHexColor(brandDark, "#7E1428");
-  const safeBrand = rawPrimary.toUpperCase() === "#C62828" ? "#9E1B32" : rawPrimary;
-  const safeDark = (rawDark.toUpperCase() === "#A51D24" || rawDark.toUpperCase() === "#991B1B") ? "#7E1428" : rawDark;
+  const rawPrimary = safeHexColor(brandColor, "#C4324B");
+  const rawDark = safeHexColor(brandDark, "#A3243A");
+  const safeBrand = (rawPrimary.toUpperCase() === "#C62828" || rawPrimary.toUpperCase() === "#9E1B32") ? "#C4324B" : rawPrimary;
+  const safeDark = (rawDark.toUpperCase() === "#A51D24" || rawDark.toUpperCase() === "#991B1B" || rawDark.toUpperCase() === "#7E1428") ? "#A3243A" : rawDark;
   const safeLogoUrl = safeUrl(logoUrl);
   const safeMapsUrl = safeUrl(mapsUrl);
   const renderInfoRow = (row) => {

@@ -78,8 +78,8 @@ export const DEFAULT_LABELS = {
 };
 
 export const DEFAULT_BRANDING = {
-  primaryColor: "#9E1B32",
-  primaryDark: "#7E1428",
+  primaryColor: "#C4324B",
+  primaryDark: "#A3243A",
   glassBlurPx: 16,
   glassOpacity: 0.82,
   motifOpacity: 0.04,
@@ -739,7 +739,7 @@ function sanitizeBrandHex(hex, fallback) {
 }
 
 function hexToRgba(hex, alpha) {
-  const clean = sanitizeBrandHex(hex, "#9E1B32").slice(1);
+  const clean = sanitizeBrandHex(hex, "#C4324B").slice(1);
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
@@ -749,27 +749,36 @@ function hexToRgba(hex, alpha) {
 export function applyDynamicBranding() {
   const root = document.documentElement;
   const b = Store.branding;
-  const rawPrimary = sanitizeBrandHex(b.primaryColor, "#9E1B32");
-  const rawDark = sanitizeBrandHex(b.primaryDark, "#7E1428");
-  // ترقية اللون الأحمر القديم #C62828 تلقائياً لهوية Garnet المعتمدة #9E1B32
-  const primary = rawPrimary.toUpperCase() === "#C62828" ? "#9E1B32" : rawPrimary;
-  const dark = (rawDark.toUpperCase() === "#A51D24" || rawDark.toUpperCase() === "#991B1B") ? "#7E1428" : rawDark;
+  const isDark = root.getAttribute("data-sfq-theme") === "dark";
+  const rawPrimary = sanitizeBrandHex(b.primaryColor, "#C4324B");
+  const rawDark = sanitizeBrandHex(b.primaryDark, "#A3243A");
+  // ترقية درجات الأحمر القديمة والغارنيت الأغمق تلقائياً لهوية Garnet الأخف (المرحلة 7)
+  const upPrimary = rawPrimary.toUpperCase();
+  const upDark = rawDark.toUpperCase();
+  const primary = (upPrimary === "#C62828" || upPrimary === "#9E1B32" || upPrimary === "#9B1C1C") ? "#C4324B" : rawPrimary;
+  const dark = (upDark === "#A51D24" || upDark === "#991B1B" || upDark === "#7E1428" || upDark === "#8E1414") ? "#A3243A" : rawDark;
 
-  root.style.setProperty("--brand-500", primary);
-  root.style.setProperty("--brand-600", dark);
-  root.style.setProperty("--brand-soft", hexToRgba(primary, 0.1));
-  root.style.setProperty("--brand-glow", hexToRgba(primary, 0.28));
-  root.style.setProperty("--brand-surface", hexToRgba(primary, 0.055));
-  root.style.setProperty("--brand-border", hexToRgba(primary, 0.22));
-  root.style.setProperty("--brand-halo", hexToRgba(primary, 0.24));
-  root.style.setProperty("--brand-halo-strong", hexToRgba(primary, 0.38));
-  root.style.setProperty("--aether-wave-1", hexToRgba(primary, 0.09));
-  root.style.setProperty("--aether-wave-3", hexToRgba(dark, 0.06));
+  if (isDark) {
+    // في الوضع الداكن لا نطغى بمتغيرات الفاتح inline على :root[data-sfq-theme="dark"]
+    for (const prop of ["--brand-500", "--brand-600", "--brand-soft", "--brand-glow", "--brand-surface", "--brand-border", "--brand-halo", "--brand-halo-strong", "--aether-wave-1", "--aether-wave-3"]) {
+      root.style.removeProperty(prop);
+    }
+  } else {
+    root.style.setProperty("--brand-500", primary);
+    root.style.setProperty("--brand-600", dark);
+    root.style.setProperty("--brand-soft", hexToRgba(primary, 0.10));
+    root.style.setProperty("--brand-glow", hexToRgba(primary, 0.24));
+    root.style.setProperty("--brand-surface", hexToRgba(primary, 0.055));
+    root.style.setProperty("--brand-border", hexToRgba(primary, 0.22));
+    root.style.setProperty("--brand-halo", hexToRgba(primary, 0.20));
+    root.style.setProperty("--brand-halo-strong", hexToRgba(primary, 0.30));
+    root.style.setProperty("--aether-wave-1", hexToRgba(primary, 0.08));
+    root.style.setProperty("--aether-wave-3", hexToRgba(dark, 0.05));
+  }
   root.style.setProperty("--glass-blur", `${Math.max(8, Math.min(24, Number(b.glassBlurPx ?? 16)))}px`);
   root.style.setProperty("--glass-opacity", String(Math.max(0.5, Math.min(0.98, Number(b.glassOpacity ?? 0.82)))));
   root.style.setProperty("--motif-opacity", String(Math.max(0, Math.min(0.12, Number(b.motifOpacity ?? 0.04)))));
 
-  const isDark = root.getAttribute("data-sfq-theme") === "dark";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark ? "#140E10" : primary);
 
   const previewImg = safeUrl(b.ogImageUrl || b.previewImageUrl || b.shareImageUrl || b.socialImageUrl);
