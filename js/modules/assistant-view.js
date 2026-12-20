@@ -8,7 +8,9 @@
  * مترابطة بالكامل مع بيانات Store الفعلية ومزودة بدوال تنظيف دقيقة
  * ========================================================================== */
 
-import { Store, addToCart, getCartTotalCount, isVipSubscriber, ensureAllAuthors } from "../core/store.js";
+import { Store, addToCart, clearCart, getCartTotalCount, isVipSubscriber, ensureAllAuthors } from "../core/store.js";
+import { createBookOrderViaBridge, cancelOrderViaBridge } from "../core/bridge-client.js";
+import { addressFullLine, addressTitle, sortAddresses } from "../core/address-book.js";
 import { auth, db, collection, doc, getDoc, getDocs, addDoc, query, where, limit, serverTimestamp, getFreshIdToken } from "../core/firebase-client.js";
 import { refreshIcons, escapeHtml, updateSeoMeta, formatCurrency, confirmAction, showToast } from "../core/ui.js";
 import { orderCurrencySymbol } from "../core/currency.js";
@@ -85,10 +87,7 @@ function ensureInitialGreeting() {
     id: `m_${Date.now()}`,
     role: "assistant",
     text: meta.shortGreeting,
-    links: [
-      { label: "تصفح المكتبة", route: "catalog", icon: "book-open" },
-      { label: "باقات تطبيق SAAD", route: "subscriptions", icon: "crown" }
-    ]
+links: []
   });
 }
 
@@ -122,10 +121,7 @@ function switchPersona(nextPersona, { dispatch = true } = {}) {
         id: `m_${Date.now()}`,
         role: "assistant",
         text: meta.shortGreeting,
-        links: [
-          { label: "تصفح المكتبة", route: "catalog", icon: "book-open" },
-          { label: "باقات تطبيق SAAD", route: "subscriptions", icon: "crown" }
-        ]
+links: []
       }
     ];
   } else {
@@ -203,8 +199,8 @@ function normalizeAr(s) {
     .trim();
 }
 
-function pushAssistant(text, links = [], actions = []) {
-  AssistantState.messages.push({ id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, role: "assistant", text, links, actions });
+function pushAssistant(text, links = [], actions = [], cards = [], approval = null) {
+  AssistantState.messages.push({ id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, role: "assistant", text, links, actions, cards, approval });
   notifyViews();
 }
 
@@ -256,11 +252,30 @@ function pickBooks(filterFn, limit = 3) {
 function picksReply(intro, picks) {
   const currency = Store.settings.currency || "ج.م";
   const lines = picks.map((b) => `• ${b.title}${b.authorName ? ` — ${b.authorName}` : ""}${b.paperPrice ? ` (${formatCurrency(b.paperPrice, currency)})` : ""}`).join("\n");
-  return {
-    text: `${intro}\n${lines}`,
-    links: picks.map((b) => ({ label: `افتح «${b.title}»`, route: `book/${b.id}`, icon: "book-open" })),
-    actions: picks.map((b) => ({ label: `أضف «${b.title}» للسلة`, kind: "add-cart", bookId: b.id, icon: "shopping-bag" }))
-  };
+  return { text: intro, links: [], actions: [], cards: picks.map(bookCard) };
+}
+
+/* بطاقات غنية داخل المحادثة: كتاب/مؤلف/فاتورة ببيانات حقيقية في مكانها */
+function bookCard(b) {
+  const currency = Store.settings.currency || "ج.م";
+  return { kind: "book", id: b.id, title: b.title, author: b.authorName || "", cover: b.coverUrl || b.cover || "",
+    meta: [b.category, b.branchName].filter(Boolean).join(" · "),
+    price: b.paperPrice ? formatCurrency(b.paperPrice, currency) : "", route: `book/${b.id}` };
+}
+function authorCard(a) {
+  return { kind: "author", id: a.id, title: a.name, cover: a.photoUrl || a.avatarUrl || a.imageUrl || "",
+    meta: a.bio ? String(a.bio).slice(0, 120) : "من مؤلفي الدار", route: `author/${a.id}` };
+}
+function invoiceCard(o) {
+  const currency = Store.settings.currency || "ج.م";
+  const total = o.total ?? o.grandTotal ?? o.totalAmount;
+  const items = Array.isArray(o.items) ? o.items : [];
+  return { kind: "invoice", id: o.id, code: String(o.orderNumber || o.invoiceNumber || o.id.slice(0, 12)).replace(/^#/, ""),
+    status: ORDER_STATUS_AR[o.status] || o.status || "جديد",
+    total: total != null ? formatCurrency(total, orderCurrencySymbol(o, currency)) : "",
+    date: o.createdAt ? fmtDate(o.createdAt) : "",
+    items: items.slice(0, 6).map((i) => `${i.title || i.name || "منتج"} × ${i.qty || i.quantity || 1}`),
+    route: "account/orders" };
 }
 
 /* ---------- التسجيل: إذن + تدقيق + إجراءات ---------- */
@@ -430,14 +445,10 @@ async function executeAction(action, ctx) {
         pushAssistant("لا طلبات في حسابك بعد. نبدأ من المكتبة؟", [{ label: "تصفح المكتبة", route: "catalog", icon: "book-open" }]);
         return;
       }
-      const currency = Store.settings.currency || "ج.م";
-      const lines = orders.slice(0, 8).map((o) => {
-        const code = String(o.orderNumber || o.id.slice(0, 12)).replace(/^#/, "");
-        const total = o.total ?? o.grandTotal ?? o.totalAmount;
-        return `• فاتورة ${code} — ${ORDER_STATUS_AR[o.status] || o.status || "جديد"}${total != null ? ` — ${formatCurrency(total, orderCurrencySymbol(o, currency))}` : ""}${o.createdAt ? ` — ${fmtDate(o.createdAt)}` : ""}`;
-      }).join("\n");
-      pushAssistant(`طلباتك وفواتيرك (${orders.length}):\n${lines}`,
-        [{ label: "افتح طلباتي كاملة", route: "account/orders", icon: "receipt" }]);
+      const wanted = String(action.query || "").replace(/^#/, "").trim();
+      const picked = wanted ? orders.filter((o) => String(o.orderNumber || o.invoiceNumber || o.id).replace(/^#/, "").includes(wanted)) : orders.slice(0, 5);
+      if (wanted && !picked.length) { pushAssistant(`بحثت في فواتير حسابك ولم أجد فاتورة برقم ${wanted}. تأكد من الرقم أو قل «فواتيري» أعرضها لك.`); return; }
+      pushAssistant(wanted ? "هذه فاتورتك:" : `طلباتك وفواتيرك (${orders.length}):`, [], [], picked.map(invoiceCard));
       return;
     }
     if (action.type === "subscription") {
@@ -460,6 +471,69 @@ async function executeAction(action, ctx) {
          { label: "حسابي", route: "account", icon: "user-round" }]);
       return;
     }
+    if (action.type === "buy") {
+      if (!Store.user || Store.user.emailVerified === false) { pushAssistant("الشراء بحساب موثّق فقط. سجّل دخولك ووثّق بريدك ثم اطلب مني مجدداً.", [], [{ label: "تسجيل الدخول", kind: "login", icon: "log-in" }]); return; }
+      const addrSnap = await getDocs(collection(db, "users", Store.user.uid, "addresses"));
+      const addresses = sortAddresses(addrSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      const book = action.bookId ? Store.books.find((b) => b.id === action.bookId) : null;
+      const items = book ? [{ id: book.id, title: book.title, qty: 1, type: "book" }] : Store.cart.map((i) => ({ id: i.id, title: i.title, qty: i.qty || 1, type: i.type || "book" }));
+      if (!items.length) { pushAssistant("سلتك فارغة. قل لي اسم الرواية التي تريد شراءها أعرضها لك هنا."); return; }
+      if (!addresses.length) { pushAssistant("قبل الشراء أحتاج عنوان توصيل محفوظاً في حسابك. أضفه مرة واحدة من «عناويني» ثم قل لي اشترِ، وسأعرض بطاقة الموافقة هنا.", [{ label: "إضافة عنواني", route: "account/addresses", icon: "map-pin" }]); return; }
+      AssistantState.pending = { action: { type: "buy_execute", items, fromCart: !book, idempotencyKey: `assistant-${Store.user.uid}-${Date.now()}` }, stage: "approval" };
+      pushAssistant("بطاقة موافقة الشراء — راجع واختر عنوان التوصيل:", [], [
+        ...addresses.slice(0, 5).map((a) => ({ label: `موافق، اشترِ إلى: ${addressTitle(a)}`, kind: "approve-buy", addressId: a.id, icon: "check" })),
+        { label: "إلغاء", kind: "confirm-no", icon: "x" }
+      ], book ? [bookCard(book)] : [], {
+        title: book ? `أوافق أن أشتري «${book.title}»؟` : "أوافق أن أشتري ما في سلتي؟",
+        lines: [...items.map((i) => `${i.title} × ${i.qty}`), "الدفع عند الاستلام، والسعر والشحن النهائيان يحسمهما النظام عند إصدار الفاتورة وتظهر لك هنا.", ...addresses.slice(0, 5).map((a) => `${addressTitle(a)}: ${addressFullLine(a)}`)]
+      });
+      return;
+    }
+    if (action.type === "buy_execute") {
+      const addrSnap = await getDoc(doc(db, "users", Store.user.uid, "addresses", action.addressId));
+      if (!addrSnap.exists()) { pushAssistant("لم أجد هذا العنوان في حسابك، اختر عنواناً آخر."); return; }
+      const a = addrSnap.data();
+      const created = await createBookOrderViaBridge({
+        items: action.items,
+        customer: { name: a.recipientName || Store.user.displayName || "", phone: a.phone || "",
+          address: addressFullLine(a), country: a.country || "", region: a.region || "", city: a.city || "" },
+        shipping: { country: a.country || "", region: a.region || "", city: a.city || "" },
+        mapsUrl: a.mapsUrl || "", paymentMode: "whatsapp_cod", idempotencyKey: action.idempotencyKey
+      });
+      recordAction({ type: "buy", title: action.items.map((i) => i.title).join("، ") }, "done");
+      if (action.fromCart) await clearCart().catch(() => {});
+      pushAssistant("تم الشراء بموافقتك، وهذه فاتورتك:", [], [], [invoiceCard({ id: created.orderId || created.id || "", orderNumber: created.orderNumber, status: created.status || "pending_whatsapp", total: created.total, items: created.items || action.items, createdAt: new Date() })]);
+      return;
+    }
+    if (action.type === "cancel_order") {
+      if (!Store.user) { pushAssistant("سجّل دخولك أولاً لأصل إلى طلباتك وحدك.", [], [{ label: "تسجيل الدخول", kind: "login", icon: "log-in" }]); return; }
+      const snap = await getDocs(query(collection(db, "orders"), where("userId", "==", Store.user.uid), limit(50)));
+      const orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => (y.createdAt?.seconds || 0) - (x.createdAt?.seconds || 0));
+      const wanted = String(action.query || "").replace(/^#/, "");
+      const order = wanted ? orders.find((o) => String(o.orderNumber || o.id).replace(/^#/, "").includes(wanted)) : orders.find((o) => ["pending_whatsapp", "pending_payment", "new", "pending"].includes(o.status));
+      if (!order) { pushAssistant(wanted ? `لم أجد طلباً برقم ${wanted} في حسابك.` : "لا طلب قابل للإلغاء في حسابك حالياً."); return; }
+      AssistantState.pending = { action: { type: "cancel_execute", orderId: order.id }, stage: "approval" };
+      pushAssistant("بطاقة موافقة الإلغاء:", [], [
+        { label: "موافق، ألغِ الطلب", kind: "confirm-yes", icon: "check" },
+        { label: "تراجع", kind: "confirm-no", icon: "x" }
+      ], [invoiceCard(order)], { title: "أوافق أن ألغي هذا الطلب؟", lines: ["سيُعاد المخزون والكوبون إن وجد، ولا يمكن التراجع بعد التنفيذ."] });
+      return;
+    }
+    if (action.type === "cancel_execute") {
+      await cancelOrderViaBridge(action.orderId);
+      recordAction({ type: "cancel_order" }, "done");
+      pushAssistant("تم إلغاء طلبك بموافقتك.");
+      return;
+    }
+    if (action.type === "addresses") {
+      if (!Store.user) { pushAssistant("سجّل دخولك أولاً لأعرض عناوينك وحدك.", [], [{ label: "تسجيل الدخول", kind: "login", icon: "log-in" }]); return; }
+      const snap = await getDocs(collection(db, "users", Store.user.uid, "addresses"));
+      const addresses = sortAddresses(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      if (!addresses.length) { pushAssistant("لا عناوين محفوظة في حسابك بعد.", [{ label: "إضافة عنوان", route: "account/addresses", icon: "map-pin" }]); return; }
+      pushAssistant("عناوينك المحفوظة:", [{ label: "إدارة عناويني", route: "account/addresses", icon: "map-pin" }], [],
+        addresses.map((a) => ({ kind: "address", id: a.id, title: addressTitle(a) + (a.isDefault ? " (الافتراضي)" : ""), meta: addressFullLine(a), route: "account/addresses" })));
+      return;
+    }
     if (action.type === "cart_status") {
       recordAction(action, "done");
       const count = getCartTotalCount();
@@ -479,9 +553,14 @@ async function executeAction(action, ctx) {
   }
 }
 
-async function handleActionButton(kind, bookId, ctx) {
+async function handleActionButton(kind, bookId, ctx, addressId = "") {
   if (kind === "consent-yes" || kind === "confirm-yes") return resolvePending(true, ctx);
   if (kind === "consent-no" || kind === "confirm-no") return resolvePending(false, ctx);
+  if (kind === "approve-buy") {
+    const pending = AssistantState.pending; AssistantState.pending = null;
+    if (!pending || pending.action.type !== "buy_execute") return;
+    return executeAction({ ...pending.action, addressId }, ctx);
+  }
   if (kind === "login") { (ctx?.promptLogin || lastCtx.promptLogin)?.("سجّل دخولك عشان أعرض لك بيانات حسابك بأمان."); return; }
   if (kind === "add-cart") {
     const book = Store.books.find((b) => b.id === bookId);
@@ -511,7 +590,7 @@ function bindAssistantActions(root, ctx) {
       btn.disabled = true;
       btn.setAttribute("aria-busy", "true");
       try {
-        await handleActionButton(btn.getAttribute("data-sa-action"), btn.getAttribute("data-sa-book"), ctx);
+        await handleActionButton(btn.getAttribute("data-sa-action"), btn.getAttribute("data-sa-book"), ctx, btn.getAttribute("data-sa-address"));
       } finally {
         delete btn.dataset.busy;
         btn.disabled = false;
@@ -548,13 +627,23 @@ async function tryDeterministic(text, ctx) {
   if (AssistantState.pending && /^(نعم|ايوه|ايوا|تمام|اوافق|موافق|نفذ|اكيد|yes|ok)$/.test(q)) { await resolvePending(true, ctx); return true; }
   if (AssistantState.pending && /^(لا|لاء|الغي|إلغاء|بلاش|no)$/.test(q)) { await resolvePending(false, ctx); return true; }
 
+  // شراء/إلغاء/عناوين ببطاقة موافقة صريحة
+  if (/(الغ|ألغ|كنسل)/.test(q) && /(طلب|فاتوره)/.test(q)) {
+    const code = (text.match(/#?([A-Za-z0-9-]{4,})/g) || []).map((x) => x.replace(/^#/, "")).find((x) => /\d/.test(x)) || "";
+    await requestAction({ type: "cancel_order", query: code }, ctx); return true;
+  }
+  if (/(عناويني|عناوين الشحن|عنواني المحفوظ)/.test(q)) { await requestAction({ type: "addresses" }, ctx); return true; }
+  if (/(اشتري|اشتر|اطلب|اكمل الشراء|أكمل الشراء|اعتمد الطلب|نفذ الشراء)/.test(q)) {
+    const book = findBookInText(text) || lastPicks[0] || null;
+    await requestAction({ type: "buy", bookId: book?.id || "" }, ctx); return true;
+  }
   // إضافة للسلة
   if (/(اضف|ضيف|حط|ضع|زود)/.test(q) && /(سله|سلتي)/.test(q) || /للسله|الى السله|في السله/.test(q) && /(اضف|ضيف|حط|ضع)/.test(q)) {
     const book = findBookInText(text) || lastPicks[0] || null;
     if (!book) {
       const picks = pickBooks(() => true);
       const r = picksReply("أي كتاب أضيفه لك؟ هذه مختارات، أو اكتب اسم الكتاب:", picks);
-      pushAssistant(r.text, r.links, r.actions);
+      pushAssistant(r.text, r.links, r.actions, r.cards || []);
       return true;
     }
     await requestAction({ type: "add_cart", bookId: book.id, title: book.title }, ctx,
@@ -564,11 +653,12 @@ async function tryDeterministic(text, ctx) {
 
   // بيانات المستخدم
   if (/طلباتي|فواتيري|فاتورتي|حاله طلبي|طلبات|فواتير/.test(q) && /(طلباتي|فواتيري|فاتورتي|حال|اعرض|شوف|وريني|اين|فين)/.test(q)) {
-    await requestAction({ type: "orders" }, ctx, { confirm: true, confirmText: "أعرض لك طلباتك وفواتيرك من حسابك الآن؟" });
+    const code = (text.match(/#?([A-Za-z0-9-]{4,})/g) || []).map((x) => x.replace(/^#/, "")).find((x) => /\d/.test(x)) || "";
+    await requestAction({ type: "orders", query: /اخر|أخر|احدث|أحدث/.test(q) ? "" : code }, ctx);
     return true;
   }
   if (/اشتراكي|باقتي|حاله اشتراك/.test(q)) {
-    await requestAction({ type: "subscription" }, ctx, { confirm: true, confirmText: "أتحقق من حالة اشتراكك في حسابك الآن؟" });
+    await requestAction({ type: "subscription" }, ctx);
     return true;
   }
   if (/سلتي|حاله سله|ايش في السله|في سلتي/.test(q)) {
@@ -614,9 +704,8 @@ async function tryDeterministic(text, ctx) {
     const book = findBookInText(text);
     if (book) {
       const currency = Store.settings.currency || "ج.م";
-      pushAssistant(`«${book.title}»${book.authorName ? ` لـ ${book.authorName}` : ""}${book.paperPrice ? ` سعره الورقي ${formatCurrency(book.paperPrice, currency)}` : " — تحقق من سعره في صفحته"}.`,
-        [{ label: `افتح «${book.title}»`, route: `book/${book.id}`, icon: "book-open" }],
-        [{ label: `أضف «${book.title}» للسلة`, kind: "add-cart", bookId: book.id, icon: "shopping-bag" }]);
+      pushAssistant(`«${book.title}»${book.paperPrice ? ` سعره الورقي ${formatCurrency(book.paperPrice, currency)}` : ""}:`, [],
+        [{ label: "أضف للسلة", kind: "add-cart", bookId: book.id, icon: "shopping-bag" }], [bookCard(book)]);
       return true;
     }
   }
@@ -638,7 +727,7 @@ async function tryDeterministic(text, ctx) {
     if (!picks.length) picks = pickBooks(() => true);
     if (picks.length) {
       const r = picksReply(matchedCategory ? `من رف «${matchedCategory}» اخترت لك:` : "رشّحت لك من رفوف الدار:", picks);
-      pushAssistant(r.text, r.links, r.actions);
+      pushAssistant(r.text, r.links, r.actions, r.cards || []);
       return true;
     }
   }
@@ -648,15 +737,13 @@ async function tryDeterministic(text, ctx) {
     const book = findBookInText(text);
     if (book) {
       lastPicks = [book];
-      pushAssistant(`نعم، وجدت «${book.title}»${book.authorName ? ` لـ ${book.authorName}` : ""}.`,
-        [{ label: `افتح «${book.title}»`, route: `book/${book.id}`, icon: "book-open" }],
-        [{ label: `أضف «${book.title}» للسلة`, kind: "add-cart", bookId: book.id, icon: "shopping-bag" }]);
+      pushAssistant(`هذا «${book.title}»${book.authorName ? ` لـ ${book.authorName}` : ""}:`, [],
+        [{ label: "أضف للسلة", kind: "add-cart", bookId: book.id, icon: "shopping-bag" }], [bookCard(book)]);
       return true;
     }
     const author = await findAuthorInText(text);
     if (author) {
-      pushAssistant(`نعم، ${author.name} من مؤلفي الدار.`,
-        [{ label: `صفحة ${author.name}`, route: `author/${author.id}`, icon: "feather" }]);
+      pushAssistant(`هذا ${author.name}:`, [], [], [authorCard(author)]);
       return true;
     }
   }
@@ -698,11 +785,8 @@ function buildSmartStoreReply(userText) {
   const book = findBookInText(userText);
   if (book) {
     lastPicks = [book];
-    return {
-      text: `وجدت «${book.title}»${book.authorName ? ` لـ ${book.authorName}` : ""} في المتجر. أفتحه لك أو أضيفه لسلتك؟`,
-      links: [{ label: `افتح «${book.title}»`, route: `book/${book.id}`, icon: "book-open" }],
-      actions: [{ label: `أضف «${book.title}» للسلة`, kind: "add-cart", bookId: book.id, icon: "shopping-bag" }]
-    };
+    return { text: `هذا «${book.title}»:`, cards: [bookCard(book)],
+      actions: [{ label: "أضف للسلة", kind: "add-cart", bookId: book.id, icon: "shopping-bag" }] };
   }
   if (/اشتراك|باقه|باقات|تطبيق|saad|vip/.test(q)) {
     return {
@@ -733,15 +817,11 @@ function buildSmartStoreReply(userText) {
   if (picks.length && /(كتاب|روايه|قراءه|اقرا)/.test(q)) {
     return picksReply("من رفوف الدار الآن:", picks);
   }
-  return {
-    text: isMai
-      ? "أقدر أنقلك فوراً لأي قسم، أرشّح كتباً بذوقك، أضيف لسلتك، وأعرض طلباتك واشتراكك. جرّب: «وديني للمكتبة» أو اكتب اسم كتاب."
-      : "جرّب أن تقول: «وديني للمكتبة»، «رشّح لي رواية تشويق»، «طلباتي»، أو اكتب اسم كتاب أو مؤلف.",
-    links: [
-      { label: "تصفح الكتب", route: "catalog", icon: "book-open" },
-      { label: "باقات تطبيق SAAD", route: "subscriptions", icon: "crown" }
-    ]
-  };
+  if (/شكرا|تسلم|يعطيك العافيه/.test(q)) return { text: isMai ? "العفو، أنا معاك. تحب نكمّل في إيه؟" : "العفو، حاضر. وش نكمل فيه؟" };
+  if (/كيف حالك|عامل ايه|اخبارك|شلونك/.test(q)) return { text: isMai ? "تمام الحمد لله، مبسوطة إني معاك. إنت عامل إيه النهاردة؟" : "بخير الحمد لله. أنت شلونك اليوم؟" };
+  return { text: isMai
+    ? `فهمتك. قلّي أكثر عن «${userText.slice(0, 60)}» وأساعدك فيه خطوة بخطوة، أو اطلب كتاباً أو فاتورتك أعرضها لك هنا مباشرة.`
+    : `فهمتك. حدّد لي أكثر عن «${userText.slice(0, 60)}» وأمشي معك خطوة بخطوة، أو اطلب كتاباً أو فاتورتك أعرضها لك هنا مباشرة.` };
 }
 
 async function handleUserMessage(rawText, ctx) {
@@ -761,15 +841,11 @@ async function handleUserMessage(rawText, ctx) {
     const handled = await tryDeterministic(text, ctx);
     if (!handled) {
       const aiReply = await askAiModel(text);
-      if (aiReply) pushAssistant(aiReply, [{ label: "تصفح المكتبة", route: "catalog", icon: "book-open" }]);
+      if (aiReply) pushAssistant(aiReply);
       else {
         const reply = buildSmartStoreReply(text);
-        pushAssistant(reply.text, reply.links || [], reply.actions || []);
+        pushAssistant(reply.text, reply.links || [], reply.actions || [], reply.cards || []);
       }
-    }
-    if (AssistantState.userMsgCount === 8 && !AssistantState.longChatNoted) {
-      AssistantState.longChatNoted = true;
-      pushAssistant("ملحوظة لطيفة: أنا هنا لمساعدتك في المتجر — ترشيح كتاب، تنقّل، سلة، طلبات واشتراك — أكثر من محادثة طويلة، لكن تفضّل اسأل ما تحتاجه وسأكمل معك.");
     }
     AssistantState.busy = false;
     setVisualState("welcome", 2200);
@@ -792,6 +868,18 @@ function renderMessagesHtml() {
   const listHtml = AssistantState.messages.map((m) => `
     <div class="sa-msg-row ${m.role}">
       <div class="sa-bubble">${escapeHtml(m.text)}</div>
+      ${m.approval ? `<div class="sa-approval-card"><b>${escapeHtml(m.approval.title)}</b>${(m.approval.lines || []).map((l) => `<small>${escapeHtml(l)}</small>`).join("")}</div>` : ""}
+      ${Array.isArray(m.cards) ? m.cards.map((c) => `
+        <button type="button" class="sa-rich-card" data-sa-route="${escapeHtml(c.route || "")}">
+          ${c.cover ? `<img src="${escapeHtml(c.cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="sa-rich-ico"><i data-lucide="${c.kind === "invoice" ? "receipt" : c.kind === "author" ? "feather" : "book-open"}"></i></span>`}
+          <span class="sa-rich-body">
+            <b>${escapeHtml(c.kind === "invoice" ? `فاتورة ${c.code}` : c.title || "")}</b>
+            ${c.author ? `<small>${escapeHtml(c.author)}</small>` : ""}
+            ${c.meta ? `<small>${escapeHtml(c.meta)}</small>` : ""}
+            ${c.kind === "invoice" ? `<small>${escapeHtml([c.status, c.date].filter(Boolean).join(" · "))}</small>${(c.items || []).map((i) => `<small>${escapeHtml(i)}</small>`).join("")}` : ""}
+            ${c.price || c.total ? `<strong>${escapeHtml(c.price || c.total)}</strong>` : ""}
+          </span>
+        </button>`).join("") : ""}
       ${Array.isArray(m.links) && m.links.length > 0 ? `
         <div class="sa-msg-links">
           ${m.links.map((lk) => `
@@ -805,7 +893,7 @@ function renderMessagesHtml() {
       ${Array.isArray(m.actions) && m.actions.length > 0 ? `
         <div class="sa-msg-links">
           ${m.actions.map((ac) => `
-            <button type="button" class="sa-msg-link-chip" data-sa-action="${escapeHtml(ac.kind)}" data-sa-book="${escapeHtml(ac.bookId || "")}">
+            <button type="button" class="sa-msg-link-chip" data-sa-action="${escapeHtml(ac.kind)}" data-sa-book="${escapeHtml(ac.bookId || "")}" data-sa-address="${escapeHtml(ac.addressId || "")}">
               <i data-lucide="${escapeHtml(ac.icon || "check")}"></i>
               <span>${escapeHtml(ac.label)}</span>
             </button>
@@ -922,7 +1010,7 @@ export function mountAssistantWidget(ctx = {}) {
           </div>
         </div>
         <div class="sa-messages" id="sa-widget-messages" aria-live="polite"></div>
-        <div class="sa-quick-chips" aria-label="اختصارات سريعة">${renderQuickChipsHtml()}</div>
+        
         <form class="sa-input-form" id="sa-widget-form">
           <input type="text" id="sa-widget-input" class="sa-input-field" placeholder="اسأل ${escapeHtml(meta.name)} عن كتاب أو اشتراك..." autocomplete="off" aria-label="اكتب سؤالك للمساعد" />
           <button type="submit" class="sa-send-btn" id="sa-send-btn" aria-label="إرسال الرسالة"><i data-lucide="send"></i></button>
@@ -959,10 +1047,7 @@ export function mountAssistantWidget(ctx = {}) {
       const m = getPersonaMeta(AssistantState.persona);
       AssistantState.messages = [{
         id: `m_${Date.now()}`, role: "assistant", text: m.shortGreeting,
-        links: [
-          { label: "تصفح المكتبة", route: "catalog", icon: "book-open" },
-          { label: "باقات تطبيق SAAD", route: "subscriptions", icon: "crown" }
-        ]
+links: []
       }];
       setVisualState("welcome", 2200);
       startAssistantLife({ welcome: true });

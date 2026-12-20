@@ -907,3 +907,13 @@ transition: opacity 0.34s ease;
 .quote-ribbon-author,.hero-quote-author{display:inline-block;width:auto;margin:0;font-size:.82rem;line-height:1.5;white-space:nowrap}
 .hero-quote-host{margin-bottom:12px}
 @media (max-width:560px){.quote-ribbon-pause-dot{display:none}}
+
+.sa-rich-card{display:flex;gap:12px;align-items:flex-start;text-align:start;width:min(100%,340px);padding:10px;border:1px solid var(--brand-border,rgba(196,50,75,.25));border-radius:16px;background:var(--sfq-surface,#fff);color:inherit;cursor:pointer;font-family:inherit}
+.sa-rich-card img{width:52px;height:74px;object-fit:cover;border-radius:8px;flex-shrink:0}
+.sa-rich-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:12px;background:var(--brand-soft,rgba(196,50,75,.1));color:var(--brand-500,#C4324B);flex-shrink:0}
+.sa-rich-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sa-rich-body small{color:var(--text-secondary,#5E4A4F);overflow-wrap:anywhere}
+.sa-rich-body strong{color:var(--brand-600,#A3243A)}
+
+.sa-approval-card{display:flex;flex-direction:column;gap:4px;width:min(100%,340px);padding:12px;border:1.5px solid var(--brand-500,#C4324B);border-radius:16px;background:var(--brand-soft,rgba(196,50,75,.08))}
+.sa-approval-card small{color:var(--text-secondary,#5E4A4F)}
