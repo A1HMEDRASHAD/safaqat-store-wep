@@ -7,4 +7,5 @@ test("smart banner adaptive modes",()=>{
  assert(css.includes("prefers-reduced-motion"));
  assert(html.includes("smart-banner"));
  assert(html.includes('id="btn-banner-cart"'));assert(html.indexOf("btn-banner-cart")<html.indexOf("btn-account-hub"));assert.equal(html.split("header-cart-badge").length-1,1);assert(!html.includes("حسابك والإعدادات والسلة"));assert(css.includes("max-width:380px"));
+assert(css.includes("height:68px")&&css.includes("height:58px")&&css.includes("scale(.9)"),"logo enlarged");
 });

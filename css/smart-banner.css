@@ -16,3 +16,12 @@
  .banner-actions,.header-actions{gap:4px!important}
 }
 @media(prefers-reduced-motion:reduce){.site-banner,.saad-header,.app-banner,.site-header,.banner-logo-link,.header-brand,.banner-logo-btn{transition:none!important}}
+/* شعار أكبر بوضوح — أمر أحمد 2026-12-20: 52←68 مكتب، 46←58 جوال، مضغوط .8←.9 */
+.site-banner .banner-inner{min-block-size:78px!important}
+.site-banner .banner-logo-link{height:68px!important;max-width:360px!important}
+.site-banner .banner-logo-img{height:100%!important;width:auto;max-width:100%;object-fit:contain}
+.site-banner .banner-logo-fallback{font-size:1.4rem}
+[data-banner-mode="compact"] .banner-inner,[data-banner-mode="compact-route"] .banner-inner{min-block-size:64px!important}
+[data-banner-mode="compact"] .banner-logo-link,[data-banner-mode="compact-route"] .banner-logo-link{transform:scale(.9)}
+@media(max-width:480px){.site-banner .banner-inner{min-block-size:72px!important}.site-banner .banner-logo-link{height:58px!important;max-width:calc(100vw - 216px)!important}}
+@media(max-width:380px){.site-banner .banner-logo-link{height:54px!important;max-width:calc(100vw - 232px)!important}}
