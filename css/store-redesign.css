@@ -2559,3 +2559,11 @@ button.is-loading {
   .books-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 }
 @media (min-width:1440px){.store-main{max-width:1400px}}
+/* تكيّف بنيوي 2: نتائج بحث واسعة، ملخص سلة لاصق، إتمام عمودين، كبسولات ملفوفة مكتب */
+@media (min-width:768px){.search-page .ss-books.ss-grid,.search-page .ss-authors.ss-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important}}
+@media (min-width:1024px){
+  .cart-summary-box{position:sticky;top:110px}
+  .modal-dialog .form-grid{grid-template-columns:1fr 1fr}
+  .modal-dialog .form-group.full-span{grid-column:auto}
+  .pill-strip,.filter-strip,.tabs-strip{flex-wrap:wrap;overflow:visible}
+}
