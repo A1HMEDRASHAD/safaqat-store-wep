@@ -75,6 +75,7 @@
   <link rel="stylesheet" href="./css/components.css?v=20261220p12" />
   <link rel="stylesheet" href="./css/assistant-and-quote.css?v=20261220p12" />
   <link rel="stylesheet" href="./css/editorial-sanctuary.css?v=20261220p12" />
+  <link rel="stylesheet" href="./css/smart-banner.css?v=20261220sb1" />
   <link rel="stylesheet" href="./css/store-redesign.css?v=20261220p12" />
   <!-- إصدار مثبت: 0.563.0 — مؤجل (defer) لمنع حجب الرسم الأول مع ضمان الجاهزية قبل module app.js -->
   <script defer src="https://unpkg.com/lucide@0.563.0/dist/umd/lucide.min.js"></script>
@@ -153,18 +154,21 @@
           >
             <i data-lucide="search"></i>
           </button>
+          <button id="btn-banner-cart" class="banner-circle-btn" type="button" aria-label="السلة" title="السلة">
+            <i data-lucide="shopping-cart"></i>
+            <span id="header-cart-badge" class="badge-dot hidden" aria-live="polite">0</span>
+          </button>
           <button
             id="btn-account-hub"
             class="banner-circle-btn"
             type="button"
-            aria-label="حسابك والإعدادات والسلة"
-            title="حسابك والسلة"
+            aria-label="حسابك والإعدادات"
+            title="حسابك"
           >
             <img id="header-user-avatar" class="banner-user-avatar hidden" alt="حسابك" referrerpolicy="no-referrer" />
             <i id="header-user-icon" data-lucide="user-round"></i>
             <span id="header-vip-ring" class="vip-ring hidden" aria-hidden="true"></span>
             <span id="header-vip-crown" class="vip-crown hidden" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22" aria-hidden="true"><defs><linearGradient id="vipPlatHeader" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ee"/><stop offset=".75" stop-color="#aeb9c6"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><path d="M4 20h24M5 20L3.5 8.5 10 13l6-8.5L22 13l6.5-4.5L27 20z" fill="url(#vipPlatHeader)" stroke="#7d8898" stroke-width="1.1" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2.1" fill="#C4324B" stroke="#A3243A" stroke-width=".6"/><circle cx="8.6" cy="16.6" r="1.1" fill="#cfd8e2"/><circle cx="23.4" cy="16.6" r="1.1" fill="#cfd8e2"/></svg></span>
-            <span id="header-cart-badge" class="badge-dot hidden">0</span>
           </button>
         </div>
       </div>
@@ -428,6 +432,7 @@
 
   <style>#btn-account-hub{position:relative;overflow:visible!important}.vip-crown{position:absolute;top:-11px;inset-inline-start:50%;transform:translateX(50%);z-index:5;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}.vip-crown.hidden{display:none!important}.vip-ring{position:absolute;inset:-3px;border:2px solid rgba(203,213,225,.95);border-radius:50%;box-shadow:0 0 12px rgba(203,213,225,.45);pointer-events:none}.vip-ring.hidden{display:none!important}</style>
 <script>(function(){try{fetch('https://api.safaqatkitabiya.com/session/me',{credentials:'include',cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;var u=d.user||d;if(u&&(u.persona==='mai'||u.persona==='rawi')){localStorage.setItem('safaqat_assistant_persona_v1',u.persona);window.dispatchEvent(new CustomEvent('safaqat:assistant-persona',{detail:{persona:u.persona}}));}var vip=u&&(u.vip||u.isVip||u.subscriptionActive||u.subscribed);if(vip){var c=document.getElementById('header-vip-crown'),g=document.getElementById('header-vip-ring');if(c)c.classList.remove('hidden');if(g)g.classList.remove('hidden');}}).catch(function(){});}catch(e){}})();</script>
+<script defer src="./js/smart-banner.js?v=20261220sb1"></script>
 <script type="module" src="./js/app.js?v=20261220p3"></script>
 </body>
 </html>
