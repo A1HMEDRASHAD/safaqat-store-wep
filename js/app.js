@@ -1617,6 +1617,7 @@ async function bootstrap() {
 
   onAuthStateChanged(auth, async (user) => {
     const prevUid = lastSyncedUid;
+    const nextUid = user?.uid || null;
     const isFirstGuestBoot = prevUid === undefined && nextUid === null;
     lastSyncedUid = nextUid;
     authResolved = true;
