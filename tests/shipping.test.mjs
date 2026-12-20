@@ -15,10 +15,12 @@ test("config cascade country/region/city", () => {
 test("quote available with eta, blocked and unconfigured messages", () => {
   const q = normalizeQuote({ price: 60, etaDaysMin: 2, etaDaysMax: 4 });
   assert.equal(q.available, true); assert.match(etaText(q.etaDaysMin, q.etaDaysMax), /2–4/);
-  assert.equal(normalizeQuote({ blocked: true }).available, false);
-  assert.match(normalizeQuote({}).message, /لا توجد منطقة شحن/);
-  assert.match(quoteErrorMessage({ status: 403 }), /ممنوع/);
-  assert.match(quoteErrorMessage({ status: 422 }), /لا توجد منطقة/);
+  const unpriced = normalizeQuote({ priced: false, amount: null, code: "SHIPPING_NOT_CONFIGURED" });
+  assert.equal(unpriced.available, false); assert.equal(unpriced.orderable, true);
+  assert.match(unpriced.message, /إتمام الطلب/);
+  assert.equal(normalizeQuote({ blocked: true }).orderable, true);
+  assert.match(quoteErrorMessage({ status: 403 }), /إتمام الطلب/);
+  assert.match(quoteErrorMessage({ status: 422 }), /إتمام الطلب/);
 });
 test("totals never invent shipping", () => {
   assert.deepEqual(totalsWithShipping(200, 20, null), { shipping: null, total: null, base: 180 });

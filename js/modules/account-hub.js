@@ -286,7 +286,7 @@ function patchCartShippingSummary(container) {
   if (valEl) {
     valEl.textContent = hubState.shippingQuote?.available
       ? formatCurrency(hubState.shippingQuote.price, currency)
-      : hubState.shippingQuote ? "غير متاح للمنطقة المختارة"
+      : hubState.shippingQuote ? "يُؤكَّد لاحقاً"
       : "يُحسب باختيار الدولة والمحافظة والمدينة عند إتمام الطلب";
   }
   const eta = hubState.shippingQuote?.available ? etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax) : "";
@@ -350,7 +350,7 @@ function renderHubContentOnly(container, ctx) {
 /* اقتباس شحن خادمي للاختيار الحالي؛ null إن لم يكتمل الاختيار بعد. */
 async function refreshShippingQuote(items) {
   const sel = hubState.shippingSelection || {};
-  if (!sel.country || (!sel.region && !sel.city)) { hubState.shippingQuote = null; return null; }
+  if (!sel.country && !sel.region && !sel.city) { hubState.shippingQuote = null; return null; }
   try {
     const data = await quoteShipping({ ...sel, items: items || Store.cart });
     hubState.shippingQuote = normalizeQuote(data);
@@ -387,8 +387,14 @@ function bindZoneSearch(scope, id, onPick) {
   const paint = () => {
     const q = input.value.trim();
     results = searchZones(hubState.shippingConfig?.zones || [], q, 30);
-    if (!q) { list.innerHTML = `<div class="zone-search-empty">ابدأ بكتابة اسم مدينتك أو محافظتك، وسنقترح عليك المناطق المطابقة.</div>`; }
-    else if (!results.length) { list.innerHTML = `<div class="zone-search-empty">لا منطقة مطابقة لـ«${escapeHtml(q)}». جرّب اسم المدينة أو المحافظة بلا همزات.</div>`; }
+    if (!q) { list.innerHTML = `<div class="zone-search-empty">ابدأ بكتابة اسم مدينتك أو محافظتك أو بلدك في أي مكان بالعالم، وسنقترح عليك المناطق المطابقة.</div>`; }
+    else if (!results.length) { list.innerHTML = `<button type="button" class="zone-search-option" role="option" data-zone-freetext="1" aria-selected="false">
+          <i data-lucide="map-pin"></i><span><strong>استخدم «${escapeHtml(q)}» كمنطقتي</strong>
+          <small>الطلب متاح من أي منطقة؛ سعر الشحن يُؤكَّد معك من الدار</small></span></button>`;
+      list.querySelector("[data-zone-freetext]")?.addEventListener("pointerdown", async (e) => {
+        e.preventDefault(); input.value = q; close();
+        await onPick({ country: q, region: "", city: "", freeText: true }, null);
+      }); }
     else {
       let idx = 0;
       list.innerHTML = groupZones(results).map((g) => `
@@ -854,7 +860,7 @@ function renderCartTab() {
             <span class="text-muted" id="cart-shipping-label">الشحن${hubState.shippingSelection?.country ? ` (${escapeHtml([hubState.shippingSelection.country, hubState.shippingSelection.region, hubState.shippingSelection.city].filter(Boolean).join(" — "))})` : ""}</span>
             <strong class="tabular-nums" id="cart-shipping-value" style="text-align:end;max-width:100%;overflow-wrap:break-word;">${hubState.shippingQuote?.available
               ? formatCurrency(hubState.shippingQuote.price, currency)
-              : hubState.shippingQuote ? "غير متاح للمنطقة المختارة"
+              : hubState.shippingQuote ? "يُؤكَّد لاحقاً"
               : "يُحسب باختيار الدولة والمحافظة والمدينة عند إتمام الطلب"}</strong>
           </div>
           <small class="text-muted ${hubState.shippingQuote?.available && etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax) ? "" : "hidden"}" id="cart-shipping-eta">${escapeHtml(hubState.shippingQuote?.available ? etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax) : "")}</small>
@@ -1203,9 +1209,9 @@ function openCheckoutModal(container, ctx) {
     const sel = currentSelection();
     saveShippingSelection(sel);
     const base = calculateCartTotals(effectiveCoupon);
-    if (!sel.country || (!sel.region && !sel.city)) {
+    if (!sel.country && !sel.region && !sel.city) {
       hubState.shippingQuote = null;
-      shipEls.box.innerHTML = `<span class="text-muted">ابحث عن منطقتك واخترها لحساب الشحن ومدة التوصيل من إعدادات الدار.</span>`;
+      shipEls.box.innerHTML = `<span class="text-muted">ابحث عن منطقتك في أي مكان بالعالم واخترها أو اكتبها؛ إن كان سعر شحنها مضبوطاً ظهر هنا، وإلا أتمم طلبك ويُؤكَّد السعر معك.</span>`;
       shipEls.total.textContent = formatCurrency(base.total, currency);
       return;
     }
@@ -1219,7 +1225,7 @@ function openCheckoutModal(container, ctx) {
         ${eta ? `<br /><span class="text-muted">${escapeHtml(eta)} (تقديرية من إعدادات الدار)</span>` : ""}`;
       shipEls.total.textContent = formatCurrency(calculateCartTotals(effectiveCoupon).total, currency);
     } else {
-      shipEls.box.innerHTML = `<span style="color:var(--danger);font-weight:700;">${escapeHtml(quote?.message || "الشحن غير متاح لهذه المنطقة حالياً.")}</span>`;
+      shipEls.box.innerHTML = `<span style="font-weight:700;">${escapeHtml(quote?.message || "يمكنك إتمام الطلب؛ سعر الشحن يُؤكَّد معك من الدار قبل الشحن.")}</span>`;
       shipEls.total.textContent = formatCurrency(base.total, currency);
     }
   };
@@ -1297,8 +1303,8 @@ function openCheckoutModal(container, ctx) {
       return showToast("يرجى إكمال الاسم ورقم الجوال الصحيح والعنوان التفصيلي.", "warning");
     }
     const shipSel = currentSelection();
-    if (!shipSel.country || !shipSel.region || !shipSel.city) {
-      return showToast("اختر الدولة والمحافظة/المنطقة والمدينة لحساب الشحن قبل اعتماد الطلب.", "warning");
+    if (!shipSel.country && !shipSel.region && !shipSel.city) {
+      return showToast("اكتب منطقتك أو اخترها من أي مكان بالعالم قبل اعتماد الطلب.", "warning");
     }
     saveShippingSelection(shipSel);
     const quoteBtnHtml = submitBtn.innerHTML;
@@ -1314,13 +1320,8 @@ function openCheckoutModal(container, ctx) {
       submitBtn.innerHTML = quoteBtnHtml;
       refreshIcons(submitBtn);
     }
-    // تعذر بنيوي (نقطة الشحن غير منشورة/شبكة) لا يعطّل البيع القائم:
-    // يبقى الشحن الثابت المضبوط سابقاً عند الجسر هو الحسم، ويُقال ذلك صراحة.
-    const quoteEndpointDown = !quote?.available &&
-      (quote?.errorStatus === 404 || quote?.errorStatus === 0) && hubState.shippingConfigError;
-    if (!quote?.available && !quoteEndpointDown) {
-      return showToast(quote?.message || "الشحن غير متاح لهذه المنطقة حالياً.", "warning");
-    }
+    // أمر أحمد: المناطق للسعر فقط؛ غياب السعر لا يمنع الطلب أبداً،
+    // يُؤكَّد سعر الشحن مع العميل من الدار قبل الشحن.
     if (mapsRaw && !mapsUrl) {
       return showToast("رابط الموقع لازم يكون رابط https صحيح، أو سيبه فاضي.", "warning");
     }
@@ -1379,6 +1380,8 @@ function openCheckoutModal(container, ctx) {
             subtotal: created.subtotal,
             discount: created.discount,
             shipping: created.shipping ?? quote?.price ?? 0,
+            shippingStatus: created.shippingStatus || (quote?.available ? "zone_priced" : "price_to_confirm"),
+            shippingPriced: created.shippingPriced ?? Boolean(quote?.available),
             shippingZone: created.shippingZone || quote?.zone || shipSel,
             shippingEtaDaysMin: created.shippingEtaDaysMin ?? quote?.etaDaysMin ?? null,
             shippingEtaDaysMax: created.shippingEtaDaysMax ?? quote?.etaDaysMax ?? null,

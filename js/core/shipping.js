@@ -1,6 +1,7 @@
 /* شحن المتجر: منطق نقي بلا DOM/Firebase — قابل للاختبار بـ Node.
  * الأسعار والمدة من الجسر فقط (GET /shipping/config وPOST /shipping/quote)؛
- * لا سعر يُخترع في المتصفح، والمنطقة غير المضبوطة/الممنوعة رسالتها واضحة. */
+ * لا سعر يُخترع في المتصفح. أمر أحمد: المناطق للسعر فقط؛ الطلب يمر من
+ * أي منطقة بالعالم، وغير المضبوطة سعرها يُؤكَّد لاحقاً لا يمنع الطلب. */
 
 const str = (v) => String(v ?? "").trim();
 const numOrNull = (v) => {
@@ -55,13 +56,12 @@ export function etaText(min, max) {
 export function normalizeQuote(data) {
   const q = data?.quote && typeof data.quote === "object" ? data.quote : (data || {});
   const price = numOrNull(q.price ?? q.shipping ?? q.amount);
-  const blocked = q.blocked === true || q.code === "shipping_blocked" || q.reason === "blocked";
-  const available = !blocked && q.available !== false && price !== null;
+  const blocked = q.blocked === true || q.code === "SHIPPING_ZONE_BLOCKED" || q.code === "shipping_blocked" || q.reason === "blocked";
+  const available = q.priced !== false && q.available !== false && price !== null;
   let message = str(q.message);
-  if (!message && blocked) message = "عذراً، الشحن غير متاح حالياً إلى هذه المنطقة.";
-  if (!message && !available) message = "عذراً، لا توجد منطقة شحن مضبوطة لعنوانك بعد؛ اختر دولة ومحافظة ومدينة أخرى أو تواصل مع الدار.";
+  if (!message && !available) message = "يمكنك إتمام الطلب من منطقتك؛ سعر الشحن غير مضبوط لها بعد وسيُؤكَّد معك من الدار قبل الشحن.";
   return {
-    available, blocked, price: available ? price : null,
+    available, priced: available, orderable: true, blocked, price: available ? price : null,
     currency: str(q.currency), zone: q.zone ? normalizeShippingZone(q.zone) : null,
     etaDaysMin: numOrNull(q.etaDaysMin ?? q.zone?.etaDaysMin),
     etaDaysMax: numOrNull(q.etaDaysMax ?? q.zone?.etaDaysMax),
@@ -72,10 +72,10 @@ export function normalizeQuote(data) {
 /** رسالة خطأ عربية لرد quote فاشل (403/404/422…) بلا ادعاء سعر. */
 export function quoteErrorMessage(err) {
   const code = err?.code || err?.data?.code || "";
-  if (code === "shipping_blocked" || err?.status === 403)
-    return "عذراً، الشحن ممنوع حالياً إلى هذه المنطقة؛ جرّب عنواناً آخر أو تواصل مع الدار.";
-  if (["no_shipping_zone", "shipping_unconfigured", "zone_not_found"].includes(code) || err?.status === 422)
-    return "عذراً، لا توجد منطقة شحن مضبوطة لعنوانك بعد؛ اختر دولة ومحافظة ومدينة أخرى أو تواصل مع الدار.";
+  if (["SHIPPING_ZONE_BLOCKED", "SHIPPING_ZONE_NOT_FOUND", "SHIPPING_NOT_CONFIGURED",
+       "shipping_blocked", "no_shipping_zone", "shipping_unconfigured", "zone_not_found"].includes(code)
+      || err?.status === 403 || err?.status === 422)
+    return "يمكنك إتمام الطلب من منطقتك؛ سعر الشحن يُؤكَّد معك من الدار قبل الشحن.";
   return err?.message || "تعذر حساب الشحن الآن؛ تحقق من اختيار الدولة والمحافظة والمدينة ثم أعد المحاولة.";
 }
 
