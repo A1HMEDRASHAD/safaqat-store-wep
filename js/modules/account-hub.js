@@ -2844,7 +2844,7 @@ function renderSettingsTab() {
         <p class="text-muted" style="font-size:.88rem">صورة واحدة لحسابك تنعكس فوراً في المتجر والكنترول والتطبيق والمساعد.</p>
         <input type="file" id="input-my-photo" accept="image/*" hidden />
       </section>` : ""}
-      <section class="glass-card section-card settings-card-assistant" aria-label="إعدادات المساعد الشخصي">
+      ${(window.__assistantAccessAllowed ?? (feature("assistant.mai") && feature("assistant.surface.store") && (Store.user ? (feature("assistant.audience.accounts") || feature("assistant.audience.authors") || feature("assistant.audience.employees")) : feature("assistant.audience.public")))) ? `<section class="glass-card section-card settings-card-assistant" aria-label="إعدادات المساعد الشخصي">
         <h2 class="section-title">
           <i data-lucide="messages-square"></i>
           <span>إعدادات المساعد الشخصي</span>
@@ -2873,7 +2873,7 @@ function renderSettingsTab() {
             <span>تسجيل الدخول أو إنشاء حساب</span>
           </button>
         `}
-      </section>
+      </section>` : ""}
       <section class="glass-card section-card settings-card-subscription ${vip ? "vip-shimmer-card" : ""}">
         <h2 class="section-title">
           <i data-lucide="crown" class="icon-pulse"></i>

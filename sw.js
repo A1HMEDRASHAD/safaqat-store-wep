@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v43-logo1";
+const CACHE_NAME = "safaqat-store-v42-aa1";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
@@ -15,15 +15,15 @@ const SHELL_FILES = [
   "./terms.html",
   "./delete-account.html",
   "./manifest.json?v=20261216qa1",
-  "./css/sfq-tokens.css?v=20261220btn1",
-  "./css/variables.css?v=20261220btn1",
-  "./css/layout.css?v=20261220btn1",
-  "./css/components.css?v=20261220btn1",
-  "./css/assistant-and-quote.css?v=20261220btn1",
-  "./css/editorial-sanctuary.css?v=20261220btn1",
-  "./css/store-redesign.css?v=20261220btn1",
-  "./css/smart-banner.css?v=20261220logo1",
-  "./js/smart-banner.js?v=20261220btn1"
+  "./css/sfq-tokens.css?v=20261220aa1",
+  "./css/variables.css?v=20261220aa1",
+  "./css/layout.css?v=20261220aa1",
+  "./css/components.css?v=20261220aa1",
+  "./css/assistant-and-quote.css?v=20261220aa1",
+  "./css/editorial-sanctuary.css?v=20261220aa1",
+  "./css/store-redesign.css?v=20261220aa1",
+  "./css/smart-banner.css?v=20261220aa1",
+  "./js/smart-banner.js?v=20261220aa1"
 ];
 
 /* مسارات يجب تجاوز الكاش فيها دائماً لضمان سلامة الربط والفهرسة */

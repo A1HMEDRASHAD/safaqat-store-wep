@@ -212,7 +212,22 @@ function promptAssistantLogin() {
 
 function maiEnabled() { return assistantBooted ? assistantMaiOn : feature("assistant.mai"); }
 /* إظهار المساعد كلياً: مفتاح الدار assistant.mai + تفضيل المستخدم في حسابه (إخفاؤه يخفي صورة الشريط والمحادثة معاً) */
-function assistantVisible() { return maiEnabled() && assistantPrefs.visible; }
+let assistantAccessAllowed = null;
+function localAssistantAccess() {
+  if (!feature("assistant.surface.store")) return false;
+  if (!isRegisteredUser()) return feature("assistant.audience.public");
+  return feature("assistant.audience.accounts") || feature("assistant.audience.authors") || feature("assistant.audience.employees");
+}
+async function refreshAssistantAccess() {
+  try {
+    const { fetchAssistantAccess } = await import("./core/bridge-client.js");
+    assistantAccessAllowed = await fetchAssistantAccess("store");
+  } catch (_) { assistantAccessAllowed = localAssistantAccess(); }
+  window.__assistantAccessAllowed = assistantAccessAllowed;
+  applyAssistantVisibility();
+  if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
+}
+function assistantVisible() { return maiEnabled() && assistantPrefs.visible && (assistantAccessAllowed ?? localAssistantAccess()); }
 function quotesEnabled() { return assistantBooted ? assistantQuotesOn : feature("assistant.quotes"); }
 
 /* فتح المحادثة من صورة الشخصية في الشريط السفلي — بوابة المسجلين ثابتة */
@@ -315,6 +330,7 @@ async function loadVerifiedQuotes() {
 async function pollFeatures() {
   const { ok, changed, changedKeys } = await refreshFeatures();
   if (!ok || !changed) return;
+  if (changedKeys.some((k) => k.startsWith("assistant."))) refreshAssistantAccess();
   const nextMai = feature("assistant.mai");
   const nextQuotes = feature("assistant.quotes");
   if (nextMai !== assistantMaiOn) {
@@ -332,7 +348,7 @@ async function pollFeatures() {
      كتابة/نافذة مفتوحة حتى لا يضيع ما بيد المستخدم */
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
   const modalOpen = document.body.classList.contains("modal-open");
-  const onlyAssistant = changedKeys.every((k) => k === "assistant.mai" || k === "assistant.quotes");
+  const onlyAssistant = changedKeys.every((k) => k.startsWith("assistant."));
   if (!onlyAssistant && !typing && !modalOpen) renderRoute();
 }
 
@@ -358,6 +374,7 @@ function startAssistantSystems() {
   assistantMaiOn = feature("assistant.mai");
   assistantQuotesOn = feature("assistant.quotes");
   assistantBooted = true;
+  refreshAssistantAccess();
   applyAssistantVisibility();
   syncQuotePlacement(parseCurrentRoute().page === "assistant" ? "home" : parseCurrentRoute().page, true);
   loadVerifiedQuotes();
@@ -1717,6 +1734,7 @@ async function bootstrap() {
     if (nextUid) completePaypalReturnOnce();
     syncStaffEntryVisibility(user).catch(() => {});
     syncHeaderAccountUI();
+    if (assistantBooted) refreshAssistantAccess();
     if (nextUid) loadRemoteAssistantPrefs(nextUid);
 
     // عند تسجيل الخروج تُغلق محادثة المساعد فوراً (للمسجلين فقط)

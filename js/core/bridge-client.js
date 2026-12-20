@@ -284,3 +284,14 @@ export async function quoteShipping({ country = "", region = "", city = "", item
   }
   return data;
 }
+
+/** حسم وصول المساعد خادمياً حسب جمهور المستخدم وسطحه (إخفاء كلي عن المحجوب). */
+export async function fetchAssistantAccess(surface = "store") {
+  const token = await getFreshIdToken().catch(() => null);
+  const res = await fetch(`${BRIDGE_BASE_URL}/assistant/access?surface=${encodeURIComponent(surface)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store"
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error("assistant access");
+  return data.allowed === true;
+}
