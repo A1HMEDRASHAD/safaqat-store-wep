@@ -821,7 +821,7 @@ function renderCartTab() {
             <i data-lucide="ticket-percent"></i>
             <span>كوبون خصم (كوبون واحد لكل طلب)</span>
           </label>
-          <div style="display:flex;gap:8px;">
+          <div class="input-action-row">
             <input type="text" id="cart-cp-inp" class="form-control ltr-text" placeholder="اكتب رمز الكوبون..." />
             <button type="button" id="btn-cart-cp-go" class="btn btn-dark">
               <i data-lucide="check"></i>
@@ -1144,8 +1144,8 @@ function openCheckoutModal(container, ctx) {
             <i data-lucide="map-pin"></i>
             <span>موقع التوصيل على الخريطة (اختياري)</span>
           </label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input type="url" id="chk-maps-link" class="form-control ltr-text" style="flex:1;min-width:190px;" placeholder="الصق رابط الموقع هنا أو اضغط تحديد تلقائي..." />
+          <div class="input-action-row is-wrap">
+            <input type="url" id="chk-maps-link" class="form-control ltr-text" placeholder="الصق رابط الموقع هنا أو اضغط تحديد تلقائي..." />
             <button type="button" id="btn-auto-gps" class="btn btn-ghost">
               <i data-lucide="locate-fixed"></i>
               <span>تحديد موقعي</span>

@@ -15,13 +15,13 @@ const SHELL_FILES = [
   "./terms.html",
   "./delete-account.html",
   "./manifest.json?v=20261216qa1",
-  "./css/sfq-tokens.css?v=20261220p8",
-  "./css/variables.css?v=20261220p8",
-  "./css/layout.css?v=20261220p8",
-  "./css/components.css?v=20261220p8",
-  "./css/assistant-and-quote.css?v=20261220p8",
-  "./css/editorial-sanctuary.css?v=20261220p8",
-  "./css/store-redesign.css?v=20261220p8"
+  "./css/sfq-tokens.css?v=20261220p9",
+  "./css/variables.css?v=20261220p9",
+  "./css/layout.css?v=20261220p9",
+  "./css/components.css?v=20261220p9",
+  "./css/assistant-and-quote.css?v=20261220p9",
+  "./css/editorial-sanctuary.css?v=20261220p9",
+  "./css/store-redesign.css?v=20261220p9"
 ];
 
 /* مسارات يجب تجاوز الكاش فيها دائماً لضمان سلامة الربط والفهرسة */

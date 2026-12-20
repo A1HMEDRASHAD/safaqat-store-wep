@@ -789,7 +789,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
             <i data-lucide="ticket-percent"></i>
             <span>كوبون خصم (اختياري)</span>
           </label>
-          <div style="display:flex;gap:8px;">
+          <div class="input-action-row">
             <input type="text" id="sub-cp-input" class="form-control ltr-text" placeholder="اكتب رمز الكوبون هنا..." />
             <button type="button" id="btn-sub-cp-apply" class="btn btn-dark">
               <i data-lucide="check"></i>

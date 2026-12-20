@@ -653,7 +653,7 @@ export async function renderDistribution(container, ctx) {
                   <i data-lucide="phone"></i>
                   <div style="flex:1;">
                     <small>رقم التواصل</small>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <div class="value-action-row">
                       <strong class="ltr-text">${escapeHtml(dp.phone)}</strong>
                       <button type="button" class="btn btn-ghost btn-sm" data-copy-dp-phone="${escapeHtml(dp.phone)}">
                         <i data-lucide="copy"></i>
