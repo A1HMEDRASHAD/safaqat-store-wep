@@ -2442,3 +2442,15 @@ button.is-loading {
 .search-result-count{margin-inline-start:auto}
 :root[data-sfq-theme="dark"] .search-page .search-overlay-input{background:#1F1619;color:#F5ECE6}
 :root[data-sfq-theme="dark"] .search-page .search-overlay-bar .icon-only-btn{color:#F5ECE6;background:#2A1D21}
+
+/* تصميم بحث Gemini Neon مرتفع 2026-12-20 — تنفيذ مواصفاته */
+.search-page,.search-overlay{width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;box-shadow:none}
+.search-page-bar,.search-overlay-bar,.search-bar-row{min-height:52px;display:flex;align-items:center;gap:8px;padding:8px 16px}
+.search-field-shell,.search-overlay-input{height:52px;min-height:52px;border-radius:9999px;display:flex;align-items:center;gap:8px;padding-inline:16px;flex:1 1 auto;min-width:0}
+.search-input{height:100%;min-width:0;flex:1 1 auto;background:transparent;border:0;outline:none}
+.search-chips-scroll,.search-filter-row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 16px;-webkit-overflow-scrolling:touch}
+.search-chips-scroll::-webkit-scrollbar,.search-filter-row::-webkit-scrollbar{display:none}
+.search-filter-chip,.search-recent-chip,.search-tag-chip,.search-tag-pill{height:36px;min-height:36px;flex:0 0 auto;white-space:nowrap;border-radius:9999px;display:inline-flex;align-items:center;gap:6px;padding-inline:14px}
+.search-page-results,.search-results,.search-overlay-results{padding:16px;display:grid;gap:16px}
+.search-page-card{border:0;box-shadow:none;background:transparent;border-radius:0}
+.search-page-card img{aspect-ratio:2/3;object-fit:cover;border-radius:12px;width:100%}
