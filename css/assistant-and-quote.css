@@ -895,3 +895,15 @@ transition: opacity 0.34s ease;
  box-shadow:0 0 10px rgba(203,213,225,.22),inset 0 0 8px rgba(226,232,240,.14)!important}
 .vip-ring::after{content:none!important;display:none!important;background:none!important;animation:none!important}
 .vip-crown{filter:drop-shadow(0 2px 3px rgba(71,85,105,.45))!important}
+
+/* اقتباسات أفقية أحمد 2026-12-20: النص بعرض البطاقة كاملاً ومتكيف مع الجهاز،
+   لا عمود ضيق ولا أسطر متراكبة؛ المؤلف بجانب النص متى اتسع، وارتفاع أقل. */
+.quote-ribbon-inner{padding:8px 12px;gap:6px;min-height:0}
+.quote-ribbon-icon{width:22px;height:22px}
+.quote-ribbon-content,.hero-quote-content{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:0 8px;width:100%;min-width:0;text-align:center}
+.quote-ribbon-line,.hero-quote-line{display:contents}
+.quote-ribbon-text,.hero-quote-text{flex:1 1 240px;min-width:0;width:auto;margin:0;text-align:center;text-wrap:balance;overflow-wrap:break-word;font-size:clamp(.92rem,4vw,1.05rem)!important;line-height:1.55!important}
+.quote-ribbon-mark,.hero-quote-mark{flex:0 0 auto;font-size:.95em}
+.quote-ribbon-author,.hero-quote-author{display:inline-block;width:auto;margin:0;font-size:.82rem;line-height:1.5;white-space:nowrap}
+.hero-quote-host{margin-bottom:12px}
+@media (max-width:560px){.quote-ribbon-pause-dot{display:none}}
