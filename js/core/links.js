@@ -98,6 +98,9 @@ export const saadAutoBundlePath = (ids) =>
   `bundle/${parseBundleIds(ids).map((id) => encodeURIComponent(id)).join(",")}`;
 export const saadPackagePath = (id) => `package/${encodeURIComponent(id)}`;
 export const saadSubscriptionsPath = () => "subscriptions";
+export const saadPodcastPath = (id) => `podcast/${encodeURIComponent(id)}`;
+export const saadEpisodePath = (id, podcastId="") => `episode/${encodeURIComponent(id)}${podcastId?`?podcast=${encodeURIComponent(podcastId)}`:""}`;
+export const saadShareUrl = (path) => `${SAAD_APP_PAGE_URL}${String(path||"").replace(/^\/+/, "")}`;
 
 /** تطبيع مخطط التطبيق من الإعدادات: saad فقط عملياً، وأي مخطط خطر/قديم
  * (safaqat:// لا يطابق التطبيق) يعود لـ saad. */
@@ -122,7 +125,10 @@ export function saadDeepLinkUrl(path, { isAndroid = false, fallbackUrl = SAAD_AP
 /** رابط «افتح في SAAD» جاهز للواجهة من إعدادات appLinks الحالية. */
 export function saadOpenInAppUrl(path, appLinks = {}, userAgent = "") {
   const rawFallback =
-    appLinks.directApkEnabled && appLinks.directApkUrl ? String(appLinks.directApkUrl) : "";
+    (appLinks.googlePlayEnabled && appLinks.googlePlayUrl) ||
+    (appLinks.galaxyStoreEnabled && appLinks.galaxyStoreUrl) ||
+    (appLinks.appGalleryEnabled && appLinks.appGalleryUrl) ||
+    (appLinks.directApkEnabled && appLinks.directApkUrl) || "";
   const fallbackUrl = /^https?:\/\//i.test(rawFallback) ? rawFallback : SAAD_APP_PAGE_URL;
   return saadDeepLinkUrl(path, {
     isAndroid: /Android/i.test(userAgent || ""),

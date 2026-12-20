@@ -95,3 +95,10 @@ test("saad deep link url uses intent with fallback on Android, scheme elsewhere"
     /^intent:\/\/package\/p1#Intent;scheme=saad;/
   );
 });
+
+test("podcast/episode share + store fallback priority", async () => {
+  const m = await import("../js/core/links.js");
+  assert.equal(m.saadShareUrl(m.saadPodcastPath("p 1")), "https://app.safaqatkitabiya.com/podcast/p%201");
+  assert.ok(m.saadOpenInAppUrl("episode/e", {googlePlayEnabled:true,googlePlayUrl:"https://play.example/app",galaxyStoreEnabled:true,galaxyStoreUrl:"https://galaxy.example/app"}, "Android").includes(encodeURIComponent("https://play.example/app")));
+  assert.ok(m.saadOpenInAppUrl("episode/e", {galaxyStoreEnabled:true,galaxyStoreUrl:"https://galaxy.example/app"}, "Android").includes(encodeURIComponent("https://galaxy.example/app")));
+});
