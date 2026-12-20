@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v33-cardfix";
+const CACHE_NAME = "safaqat-store-v34-p3garnet";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
@@ -14,12 +14,14 @@ const SHELL_FILES = [
   "./returns.html",
   "./terms.html",
   "./delete-account.html",
-  "./manifest.json",
-  "./css/variables.css?v=20261217zonesearch1",
-  "./css/layout.css?v=20261217zonesearch1",
-  "./css/components.css?v=20261217ytsearch",
-  "./css/assistant-and-quote.css?v=20261216search2",
-  "./css/editorial-sanctuary.css?v=3"
+  "./manifest.json?v=20261216qa1",
+  "./css/sfq-tokens.css?v=20261220p3",
+  "./css/variables.css?v=20261220p3",
+  "./css/layout.css?v=20261220p3",
+  "./css/components.css?v=20261220p3",
+  "./css/assistant-and-quote.css?v=20261220p3",
+  "./css/editorial-sanctuary.css?v=20261220p3",
+  "./css/store-redesign.css?v=20261220p3"
 ];
 
 /* مسارات يجب تجاوز الكاش فيها دائماً لضمان سلامة الربط والفهرسة */

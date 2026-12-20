@@ -1,0 +1,850 @@
+/* ============================================================================
+ * Safaqat Kitabiya Store — Phase 3 Redesign Layer (One UI × Apple × Garnet)
+ * Warm Editorial Paper (default light) + Warm Dark Mode (user toggleable)
+ * Loaded LAST after sfq-tokens.css and legacy stylesheets.
+ *
+ * Principles:
+ * - Garnet brand (#9E1B32 / #7E1428 / #C13A52), warm paper (#FBF7F2), ink (#211417)
+ * - Warm dark (#140E10 / #1F1619 / #2B1E24), cream ink (#F5ECE6), soft garnet (#E0586F)
+ * - Solid crisp cards (zero backdrop-filter on scrolling cards); glass ONLY on floating chrome
+ * - Moderate radii: 6px media, 8px controls, 10px cards, 16px floating/sheets
+ * - Logical CSS properties for native RTL, zero Arabic letter-spacing, tabular numerals
+ * - >= 44x44px touch targets, all 9 interactive states, prefers-reduced-motion
+ * - Fonts: IBM Plex Sans Arabic (UI), Tajawal (large headings), Amiri (literary quotes)
+ * ========================================================================== */
+
+/* Loaded unlayered LAST after legacy CSS so Garnet + Dark Mode tokens always win the cascade. */
+  :root {
+    --brand-500: var(--sfq-garnet-500, #9E1B32);
+    --brand-600: var(--sfq-garnet-600, #7E1428);
+    --brand-400: var(--sfq-garnet-400, #C13A52);
+    --brand-soft: rgba(158, 27, 50, 0.10);
+    --brand-glow: rgba(158, 27, 50, 0.24);
+    --brand-surface: rgba(158, 27, 50, 0.055);
+    --brand-border: rgba(158, 27, 50, 0.22);
+    --brand-halo: rgba(158, 27, 50, 0.22);
+    --brand-halo-strong: rgba(158, 27, 50, 0.34);
+    --crimson-badge: #9E1B32;
+    --danger: #8C1D18;
+    --danger-soft: rgba(140, 29, 24, 0.10);
+    --success: #15803D;
+    --success-soft: rgba(21, 128, 61, 0.10);
+    --warning: #B45309;
+    --warning-soft: rgba(180, 83, 9, 0.10);
+
+    --bg-paper: var(--sfq-bg, #FBF7F2);
+    --bg-paper-alt: var(--sfq-bg-alt, #F4ECE4);
+    --bg-elevated: var(--sfq-surface, #FFFFFF);
+    --card-solid: var(--sfq-surface, #FFFFFF);
+    --card-border: rgba(33, 20, 23, 0.10);
+    --glass-bg: rgba(251, 247, 242, 0.86);
+    --glass-bg-strong: rgba(255, 253, 251, 0.96);
+    --glass-dock: rgba(251, 247, 242, 0.86);
+    --glass-border: rgba(33, 20, 23, 0.10);
+    --glass-border-strong: rgba(33, 20, 23, 0.16);
+    --glass-highlight: rgba(255, 255, 255, 0.82);
+
+    --ink-900: var(--sfq-ink, #211417);
+    --ink-800: #332227;
+    --text-primary: var(--sfq-ink, #211417);
+    --text-secondary: var(--sfq-text-secondary, #5E4A4F);
+    --text-muted: var(--sfq-text-muted, #7A6268);
+
+    --font-sans: var(--sfq-font-ui, "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif);
+    --font-display: var(--sfq-font-heading, "Tajawal", "IBM Plex Sans Arabic", sans-serif);
+    --font-literary: var(--sfq-font-literary, "Amiri", Georgia, serif);
+
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --radius-xl: 16px;
+    --radius-cover: 6px;
+    --r-card: 10px;
+    --r-card-sm: 8px;
+    --r-media: 6px;
+    --r-control: 8px;
+    --r-prominent: 16px;
+
+    --shadow-card: 0 1px 2px rgba(33, 20, 23, 0.04), 0 6px 20px rgba(33, 20, 23, 0.05);
+    --shadow-floating: 0 14px 38px rgba(33, 20, 23, 0.14), 0 2px 6px rgba(33, 20, 23, 0.06);
+    --surface-promo-bg: linear-gradient(135deg, #FFFFFF 0%, #F8EEEA 100%);
+    --surface-banner-sub: linear-gradient(135deg, #7E1428 0%, #5B0F1E 52%, #2B1419 100%);
+    --glass-frame-gradient: linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.30) 45%, rgba(158, 27, 50, 0.18));
+    --sfq-glass-blur: 16px;
+    --store-scroll-pad: calc(92px + var(--safe-bottom));
+  }
+
+  /* Warm Dark Theme — Optional toggle on Store (calm evening library) */
+  :root[data-sfq-theme="dark"] {
+    color-scheme: dark;
+    --brand-500: #E0586F;
+    --brand-600: #C13A52;
+    --brand-400: #E87A8D;
+    --brand-soft: rgba(224, 88, 111, 0.16);
+    --brand-glow: rgba(224, 88, 111, 0.28);
+    --brand-surface: rgba(224, 88, 111, 0.09);
+    --brand-border: rgba(224, 88, 111, 0.30);
+    --brand-halo: rgba(224, 88, 111, 0.22);
+    --brand-halo-strong: rgba(224, 88, 111, 0.36);
+    --crimson-badge: #C13A52;
+    --danger: #F87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --success: #4ADE80;
+    --success-soft: rgba(74, 222, 128, 0.14);
+    --warning: #FBBF24;
+    --warning-soft: rgba(251, 191, 36, 0.14);
+
+    --bg-paper: #140E10;
+    --bg-paper-alt: #1A1215;
+    --bg-elevated: #1F1619;
+    --card-solid: #1F1619;
+    --card-border: rgba(245, 236, 230, 0.11);
+    --glass-bg: rgba(26, 18, 21, 0.86);
+    --glass-bg-strong: rgba(31, 22, 25, 0.96);
+    --glass-dock: rgba(26, 18, 21, 0.86);
+    --glass-border: rgba(245, 236, 230, 0.12);
+    --glass-border-strong: rgba(245, 236, 230, 0.18);
+    --glass-highlight: rgba(245, 236, 230, 0.08);
+
+    --ink-900: #F5ECE6;
+    --ink-800: #EADCD3;
+    --text-primary: #F5ECE6;
+    --text-secondary: #C9B3B8;
+    --text-muted: #A38B91;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.34), 0 8px 24px rgba(0, 0, 0, 0.28);
+    --shadow-floating: 0 16px 42px rgba(0, 0, 0, 0.50), 0 2px 8px rgba(0, 0, 0, 0.35);
+    --surface-promo-bg: linear-gradient(135deg, #24191D 0%, #1C1316 100%);
+    --surface-banner-sub: linear-gradient(135deg, #5B1221 0%, #3E0D18 55%, #1E0F13 100%);
+  }
+
+/* ---------- 1. Global Editorial Paper Canvas & Typography ---------- */
+html, body {
+  background-color: var(--bg-paper);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+
+body {
+  padding-bottom: var(--store-scroll-pad);
+}
+
+/* Calm subtle ambient backdrop (no heavy repaint / glare) */
+.ambient-bg {
+  opacity: 0.42;
+}
+:root[data-sfq-theme="dark"] .ambient-bg {
+  opacity: 0.22;
+}
+.aether-waves, .space-motif {
+  filter: none;
+}
+
+/* Two-font discipline: Tajawal for display headings, IBM Plex Sans Arabic for UI, Amiri for literary quotes */
+h1, h2, .hero-title-one-line, .section-title {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+  color: var(--ink-900);
+}
+h3, h4, button, input, select, textarea, .btn, .pill-btn, .badge, p, span, small, label {
+  letter-spacing: 0;
+}
+.quote-ribbon-text,
+.hero-quote-text,
+.hero-quote-box blockquote,
+#hero-quote-root blockquote,
+#hero-quote-root p {
+  font-family: var(--font-literary);
+  font-size: clamp(0.95rem, 1.5vw, 1.12rem);
+  line-height: 1.78;
+  letter-spacing: 0;
+}
+
+/* Tabular isolated Latin numerals inside RTL */
+.tabular-nums, .price-tag, .price-old, .badge-dot, .sub-showcase-price, .book-bundle-price {
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+/* ---------- 2. Sticky Floating Header (One UI × Apple Clarity) ---------- */
+.site-banner {
+  background: transparent;
+  padding-inline: 12px;
+  padding-block: 8px 4px;
+}
+
+.site-banner .banner-inner {
+  background: var(--glass-dock);
+  backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.35);
+  -webkit-backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.35);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-prominent);
+  box-shadow: var(--shadow-card);
+  padding-inline: 14px;
+  padding-block: 8px;
+  min-block-size: 60px;
+}
+
+.banner-logo-fallback {
+  color: var(--brand-500);
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.banner-circle-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--card-border);
+  color: var(--ink-900);
+  box-shadow: none;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, border-color 140ms ease;
+}
+.banner-circle-btn:hover {
+  border-color: var(--brand-border);
+  color: var(--brand-500);
+  background: var(--brand-surface);
+}
+.banner-circle-btn:active {
+  transform: scale(0.95);
+}
+
+/* Announcement Bar */
+.announcement-bar {
+  background: linear-gradient(135deg, var(--sfq-garnet-500, #9E1B32), var(--sfq-garnet-600, #7E1428));
+  color: #FFF8F4;
+}
+.announcement-inner {
+  min-block-size: 44px;
+  color: #FFF8F4;
+}
+
+/* ---------- 3. Solid Crisp Scrolling Cards (NO backdrop-filter!) ---------- */
+.glass-card,
+.book-card,
+.section-card,
+.contract-card,
+.contract-detail,
+.hero-card,
+.plan-card,
+.package-card,
+.order-card,
+.account-profile-card,
+.settings-card-appearance,
+.settings-card-assistant,
+.settings-card-subscription,
+.settings-card-policies,
+.settings-card-notifications,
+.maintenance-card,
+.nudge-card,
+.sub-showcase-card,
+.vip-shimmer-card,
+.book-bundle,
+.footer-inner {
+  background: var(--card-solid);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+}
+
+/* Override glass-v2 blur on scrolling cards to honor performance & crisp paper rule */
+body.glass-v2 .glass-card,
+body.glass-v2 .contract-card,
+body.glass-v2 .contract-detail,
+body.glass-v2 .book-card {
+  background: var(--card-solid);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+}
+
+.app-promo-card {
+  background: var(--surface-promo-bg) !important;
+}
+
+.hero-card {
+  padding: clamp(18px, 3vw, 28px);
+}
+.hero-title-one-line {
+  font-size: clamp(1.38rem, 2.8vw, 2.05rem);
+  font-weight: 800;
+  line-height: 1.32;
+}
+
+/* Book Cards & Reserved Cover Ratio (CLS <= 0.01) */
+.book-card {
+  padding: 10px;
+  gap: 10px;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
+}
+.book-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand-border);
+}
+.book-card:active {
+  transform: scale(0.99);
+}
+
+.book-cover-wrap {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--r-media);
+  overflow: hidden;
+  background: var(--bg-paper-alt);
+}
+.book-cover-img {
+  border-radius: var(--r-media);
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  display: block;
+}
+.book-cover-placeholder {
+  background: var(--bg-paper-alt);
+  color: var(--brand-500);
+}
+
+.book-card-title a {
+  color: var(--ink-900);
+  font-weight: 700;
+}
+.book-card-title a:hover {
+  color: var(--brand-500);
+}
+.book-card-author {
+  color: var(--text-secondary);
+}
+.price-tag {
+  color: var(--brand-500);
+  font-weight: 800;
+}
+.price-old {
+  color: var(--text-muted);
+}
+
+/* Subscription Showcase Banner */
+.sub-showcase-banner {
+  background: var(--surface-banner-sub);
+  border-radius: var(--r-prominent);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--shadow-floating);
+}
+.sub-showcase-card {
+  background: rgba(255, 255, 255, 0.10) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: var(--r-card) !important;
+  color: #FFF8F4 !important;
+}
+.sub-showcase-btn {
+  background: #FFF8F4 !important;
+  color: #7E1428 !important;
+  border-radius: var(--r-control) !important;
+  font-weight: 700;
+}
+.sub-showcase-btn:hover {
+  background: #FFFFFF !important;
+}
+
+/* Book Bundle Card */
+.book-bundle-emblem {
+  background: var(--card-solid);
+  border: 1px solid var(--card-border);
+  color: var(--ink-900);
+  box-shadow: var(--shadow-card);
+}
+.book-bundle-cover {
+  border-radius: var(--r-media);
+}
+.book-bundle-total strong {
+  color: var(--brand-500);
+}
+
+/* Contracts Cards (Luxury Editorial Framing) */
+.contract-card {
+  overflow: hidden;
+  border-radius: var(--r-card);
+  border: 1px solid var(--card-border);
+}
+.contract-card-media,
+.contract-detail-media {
+  border-radius: var(--r-media);
+  background: var(--bg-paper-alt);
+}
+.contract-chip {
+  background: var(--bg-paper-alt);
+  border: 1px solid var(--card-border);
+  color: var(--text-primary);
+  min-block-size: 36px;
+}
+.contract-chip:hover {
+  border-color: var(--brand-border);
+  color: var(--brand-500);
+}
+
+/* ---------- 4. Quote Ribbon (Crisp Paper/Dark Bar, Amiri Serif) ---------- */
+.quote-ribbon-host {
+  background: var(--bg-paper-alt) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--card-border) !important;
+  box-shadow: none !important;
+}
+.quote-ribbon-text {
+  color: var(--ink-900) !important;
+}
+.quote-ribbon-author {
+  color: var(--brand-500) !important;
+}
+.quote-ribbon-icon {
+  background: var(--brand-soft) !important;
+  color: var(--brand-500) !important;
+}
+.quote-ribbon-controls button {
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  border-radius: var(--r-control);
+}
+
+/* ---------- 5. Controls, Pills, Badges & All 9 States ---------- */
+.btn {
+  border-radius: var(--r-control);
+  min-block-size: 44px;
+  font-weight: 600;
+  letter-spacing: 0;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+.btn-sm {
+  min-block-size: 40px;
+  padding-inline: 12px;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--sfq-garnet-500, #9E1B32), var(--sfq-garnet-600, #7E1428));
+  color: #FFF8F4;
+  border: 1px solid transparent;
+  box-shadow: 0 4px 12px var(--brand-glow);
+}
+.btn-primary:hover {
+  background: linear-gradient(135deg, var(--sfq-garnet-400, #C13A52), var(--sfq-garnet-500, #9E1B32));
+}
+.btn-ghost {
+  background: var(--bg-paper-alt);
+  color: var(--ink-900);
+  border: 1px solid var(--card-border);
+}
+.btn-ghost:hover {
+  background: var(--brand-surface);
+  border-color: var(--brand-border);
+  color: var(--brand-500);
+}
+.btn-library {
+  background: transparent !important;
+  color: var(--brand-500) !important;
+  border: 1.5px solid var(--brand-border) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  min-block-size: 44px;
+}
+.btn-library i, .btn-library svg {
+  color: var(--brand-500) !important;
+}
+.btn-library:hover {
+  background: var(--brand-surface) !important;
+}
+
+/* Pressed */
+.btn:active, .pill-btn:active, .icon-only-btn:active, .cart-add-pill:active, .hashtag-btn:active {
+  transform: scale(0.96);
+}
+/* Disabled */
+.btn:disabled, .btn[aria-disabled="true"], .pill-btn:disabled, .icon-only-btn:disabled,
+input:disabled, select:disabled, textarea:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  transform: none !important;
+}
+/* Loading */
+.btn.is-loading, .icon-only-btn.is-loading, .cart-add-pill.is-loading {
+  opacity: 0.85;
+  pointer-events: none;
+}
+/* Success */
+.btn.is-done, .icon-only-btn.is-done, .cart-add-pill.is-done {
+  background: var(--success) !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+}
+/* Error */
+.form-control.is-error, .form-control[aria-invalid="true"] {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px var(--danger-soft) !important;
+}
+/* Focus Visible */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: none !important;
+  box-shadow: var(--sfq-focus-ring, 0 0 0 3px rgba(158, 27, 50, 0.28)) !important;
+}
+/* Empty State */
+.empty-state {
+  color: var(--text-muted);
+  border-style: dashed;
+  border-color: var(--card-border);
+}
+
+/* Touch Targets >= 44px */
+.icon-only-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  background: var(--bg-paper-alt);
+  border: 1px solid var(--card-border);
+  color: var(--ink-900);
+  border-radius: var(--r-control);
+}
+.icon-only-btn:hover, .icon-only-btn.active {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand-500);
+}
+.book-card-fav {
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  border-radius: 50%;
+  background: rgba(251, 247, 242, 0.90);
+  color: #211417;
+  border: 1px solid rgba(33, 20, 23, 0.10);
+}
+:root[data-sfq-theme="dark"] .book-card-fav {
+  background: rgba(20, 14, 16, 0.84);
+  color: #F5ECE6;
+  border-color: rgba(245, 236, 230, 0.18);
+}
+.book-card-fav.active {
+  background: var(--sfq-garnet-500, #9E1B32) !important;
+  color: #FFF8F4 !important;
+  border-color: transparent !important;
+}
+.cart-add-pill {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border-radius: var(--r-control);
+  background: var(--sfq-garnet-500, #9E1B32);
+  color: #FFF8F4;
+}
+.cart-add-pill:hover {
+  background: var(--sfq-garnet-600, #7E1428);
+}
+
+.pill-btn {
+  min-block-size: 40px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  background: var(--card-solid);
+  border: 1px solid var(--card-border);
+  color: var(--text-primary);
+}
+.pill-btn:hover {
+  border-color: var(--brand-border);
+  color: var(--brand-500);
+}
+.pill-btn.active, .pill-btn[aria-selected="true"] {
+  background: linear-gradient(135deg, var(--sfq-garnet-500, #9E1B32), var(--sfq-garnet-600, #7E1428));
+  color: #FFF8F4;
+  border-color: transparent;
+}
+.pill-btn.active i, .pill-btn.active svg {
+  color: #FFF8F4;
+}
+
+.hashtag-btn {
+  background: var(--bg-paper-alt);
+  border: 1px solid var(--card-border);
+  color: var(--text-primary);
+  min-block-size: 36px;
+}
+.hashtag-btn:hover {
+  border-color: var(--brand-border);
+  color: var(--brand-500);
+}
+
+.badge-brand {
+  background: var(--brand-soft);
+  color: var(--brand-500);
+  border: 1px solid var(--brand-border);
+}
+.badge-solid {
+  background: var(--sfq-garnet-500, #9E1B32);
+  color: #FFF8F4;
+}
+.badge-neutral {
+  background: var(--bg-paper-alt);
+  color: var(--text-secondary);
+  border: 1px solid var(--card-border);
+}
+.verified-crimson {
+  color: var(--brand-500);
+}
+
+/* Forms & Zone Search */
+.form-control,
+.search-overlay-input,
+.sa-input-field {
+  background: var(--bg-elevated) !important;
+  color: var(--ink-900) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: var(--r-control) !important;
+  min-block-size: 44px;
+}
+.form-control::placeholder,
+.search-overlay-input::placeholder,
+.sa-input-field::placeholder {
+  color: var(--text-muted) !important;
+}
+.zone-search-input {
+  background: var(--bg-elevated) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-radius: var(--r-control) !important;
+  box-shadow: none !important;
+}
+.zone-search-clear {
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  background: var(--brand-soft);
+  color: var(--brand-500);
+}
+/* Dropdown menu IS floating -> glass allowed */
+.zone-search-list {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.35) !important;
+  -webkit-backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.35) !important;
+  border: 1px solid var(--glass-border-strong) !important;
+  border-radius: var(--r-prominent) !important;
+  box-shadow: var(--shadow-floating) !important;
+  color: var(--ink-900);
+}
+.zone-search-option[aria-selected="true"],
+.zone-search-option:hover {
+  background: var(--brand-soft) !important;
+  outline: 1px solid var(--brand-border);
+}
+
+/* ---------- 6. Floating Glass Surfaces Only ---------- */
+.store-dock {
+  background: var(--glass-dock) !important;
+  backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.4) !important;
+  border: 1px solid var(--glass-border-strong) !important;
+  border-radius: var(--r-prominent) !important;
+  box-shadow: var(--shadow-floating) !important;
+  padding: 6px;
+}
+
+.store-dock .dock-icon-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border-radius: 10px;
+  color: var(--text-secondary);
+}
+.store-dock .dock-icon-btn:hover {
+  background: var(--brand-surface);
+  color: var(--brand-500);
+}
+.store-dock .dock-icon-btn.active,
+.store-dock .dock-icon-btn[aria-current="page"],
+.store-dock .dock-icon-btn[aria-selected="true"],
+.store-dock .dock-icon-btn:active {
+  background: linear-gradient(135deg, var(--sfq-garnet-500, #9E1B32), var(--sfq-garnet-600, #7E1428)) !important;
+  color: #FFF8F4 !important;
+  box-shadow: 0 6px 16px var(--brand-glow) !important;
+}
+.store-dock .dock-icon-btn.active svg,
+.store-dock .dock-icon-btn.active i,
+.store-dock .dock-icon-btn.active span,
+.store-dock .dock-icon-btn:active svg,
+.store-dock .dock-icon-btn:active i,
+.store-dock .dock-icon-btn:active span {
+  color: #FFF8F4 !important;
+}
+.store-dock .dock-pill-indicator {
+  opacity: 0 !important;
+}
+
+.modal-backdrop {
+  background: rgba(20, 14, 16, 0.56);
+}
+.modal-dialog,
+.confirm-dialog,
+.search-overlay-card {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.35) !important;
+  -webkit-backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.35) !important;
+  border: 1px solid var(--glass-border-strong) !important;
+  border-radius: var(--r-prominent) !important;
+  box-shadow: var(--shadow-floating) !important;
+  color: var(--ink-900);
+}
+.modal-header, .modal-footer, .search-overlay-bar {
+  border-color: var(--card-border) !important;
+}
+.smart-item:hover, .ss-term:hover, .ss-active {
+  background: var(--brand-surface) !important;
+  border-color: var(--brand-border) !important;
+}
+.ss-author-card, .ss-book-card {
+  background: var(--card-solid) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: var(--r-card) !important;
+  color: var(--ink-900) !important;
+}
+
+.toast-item {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.35) !important;
+  -webkit-backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.35) !important;
+  border: 1px solid var(--glass-border-strong) !important;
+  border-radius: var(--r-prominent) !important;
+  box-shadow: var(--shadow-floating) !important;
+  color: var(--ink-900) !important;
+}
+
+/* ---------- 7. Assistant Panel (Preserving Original Portraits) ---------- */
+.sa-panel {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.4) !important;
+  border: 1px solid var(--glass-border-strong) !important;
+  border-radius: var(--r-prominent) !important;
+  box-shadow: var(--shadow-floating) !important;
+  color: var(--ink-900) !important;
+}
+.sa-panel-header, .sa-input-form, .sa-quick-chips {
+  border-color: var(--card-border) !important;
+  background: transparent !important;
+}
+.sa-bubble {
+  border-radius: var(--r-card);
+}
+.sa-msg-row.assistant .sa-bubble {
+  background: var(--bg-paper-alt) !important;
+  color: var(--ink-900) !important;
+  border: 1px solid var(--card-border) !important;
+}
+.sa-msg-row.user .sa-bubble {
+  background: linear-gradient(135deg, var(--sfq-garnet-500, #9E1B32), var(--sfq-garnet-600, #7E1428)) !important;
+  color: #FFF8F4 !important;
+}
+.sa-quick-chip, .sa-msg-link-chip {
+  background: var(--bg-paper-alt) !important;
+  border: 1px solid var(--card-border) !important;
+  color: var(--brand-500) !important;
+  min-block-size: 36px;
+}
+.sa-quick-chip:hover, .sa-msg-link-chip:hover {
+  background: var(--sfq-garnet-500, #9E1B32) !important;
+  color: #FFF8F4 !important;
+  border-color: transparent !important;
+}
+.sa-send-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border-radius: var(--r-control) !important;
+  background: linear-gradient(135deg, var(--sfq-garnet-500, #9E1B32), var(--sfq-garnet-600, #7E1428)) !important;
+  color: #FFF8F4 !important;
+}
+
+/* ---------- 8. Orders, Account Hub & Dark Mode Consistency ---------- */
+.order-line-row,
+.order-summary-strip,
+.ticket-reply-box,
+.detail-meta-item,
+.sa-setting-row {
+  background: var(--bg-paper-alt);
+  border-color: var(--card-border);
+  border-radius: var(--r-control);
+  color: var(--text-primary);
+}
+:root[data-sfq-theme="dark"] .site-footer .footer-links .link-btn,
+:root[data-sfq-theme="dark"] .footer-brand strong,
+:root[data-sfq-theme="dark"] .dev-credit-pill {
+  color: var(--ink-900);
+}
+:root[data-sfq-theme="dark"] .dev-credit-pill {
+  background: var(--bg-paper-alt);
+  border-color: var(--card-border);
+}
+:root[data-sfq-theme="dark"] .order-line-row strong,
+:root[data-sfq-theme="dark"] .order-summary-strip strong {
+  color: var(--ink-900);
+}
+:root[data-sfq-theme="dark"] .skeleton-block {
+  background: linear-gradient(90deg, #24191D 25%, #302127 50%, #24191D 75%);
+  background-size: 200% 100%;
+}
+:root[data-sfq-theme="dark"] table,
+:root[data-sfq-theme="dark"] th,
+:root[data-sfq-theme="dark"] td {
+  border-color: var(--card-border);
+  color: var(--text-primary);
+}
+
+.sfq-theme-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Smooth Theme Switcher Icon */
+.banner-circle-btn[data-theme-toggle] svg {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.banner-circle-btn[data-theme-toggle]:active svg {
+  transform: rotate(22deg) scale(0.92);
+}
+
+/* ---------- 9. Skeletons Matching Content Geometry (Zero Layout Shift) ---------- */
+.skeleton-card {
+  aspect-ratio: 2 / 3.45;
+  border-radius: var(--r-card);
+}
+.skeleton-hero {
+  min-block-size: 260px;
+  border-radius: var(--r-card);
+}
+
+/* ---------- 10. Print Invoice Isolation ---------- */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #211417 !important;
+    padding-bottom: 0 !important;
+  }
+}
+
+/* ---------- 11. Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .book-card:hover {
+    transform: none !important;
+  }
+}

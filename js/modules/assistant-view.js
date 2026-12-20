@@ -9,7 +9,7 @@
  * ========================================================================== */
 
 import { Store, addToCart, getCartTotalCount, isVipSubscriber, ensureAllAuthors } from "../core/store.js";
-import { auth, db, collection, doc, getDoc, getDocs, addDoc, query, where, serverTimestamp } from "../core/firebase-client.js";
+import { auth, db, collection, doc, getDoc, getDocs, addDoc, query, where, limit, serverTimestamp, getFreshIdToken } from "../core/firebase-client.js";
 import { refreshIcons, escapeHtml, updateSeoMeta, formatCurrency } from "../core/ui.js";
 import { orderCurrencySymbol } from "../core/currency.js";
 import {
@@ -22,7 +22,7 @@ import {
 
 const QUICK_SUGGESTIONS = [
   { label: "رشّح لي كتاباً", prompt: "رشّح لي كتاباً مميزاً من المتجر", icon: "sparkles" },
-  { label: "باقات الاشتراك", prompt: "كيف أشترك في تطبيق ص؟", icon: "crown" },
+  { label: "باقات الاشتراك", prompt: "كيف أشترك في تطبيق SAAD؟", icon: "crown" },
   { label: "العروض والباكجات", prompt: "ما هي العروض والباكجات المتاحة؟", icon: "gift" },
   { label: "سلة المشتريات", prompt: "اعرض لي حالة سلتي", icon: "shopping-bag" }
 ];
@@ -87,7 +87,7 @@ function ensureInitialGreeting() {
     text: meta.shortGreeting,
     links: [
       { label: "تصفح المكتبة", route: "catalog", icon: "book-open" },
-      { label: "باقات تطبيق ص", route: "subscriptions", icon: "crown" }
+      { label: "باقات تطبيق SAAD", route: "subscriptions", icon: "crown" }
     ]
   });
 }
@@ -124,7 +124,7 @@ function switchPersona(nextPersona, { dispatch = true } = {}) {
         text: meta.shortGreeting,
         links: [
           { label: "تصفح المكتبة", route: "catalog", icon: "book-open" },
-          { label: "باقات تطبيق ص", route: "subscriptions", icon: "crown" }
+          { label: "باقات تطبيق SAAD", route: "subscriptions", icon: "crown" }
         ]
       }
     ];
@@ -165,6 +165,28 @@ if (typeof window !== "undefined") {
 const API_BASE = "https://api.safaqatkitabiya.com";
 const CONSENT_KEY = "safaqat_assistant_consent_v1";
 const GUEST_ACTIONS_KEY = "safaqat_assistant_guest_actions_v1";
+function consentKeyForUser() {
+  const uid = Store.user?.uid;
+  return uid ? `${CONSENT_KEY}:${uid}` : `${CONSENT_KEY}:guest`;
+}
+/** مسح حالة المساعد عند تسجيل الخروج لحماية الخصوصية على الأجهزة المشتركة. */
+export function resetAssistantSessionState() {
+  AssistantState.widgetOpen = false;
+  AssistantState.messages = [];
+  AssistantState.pending = null;
+  AssistantState.busy = false;
+  AssistantState.consentUid = null;
+  AssistantState.consentGranted = false;
+  AssistantState.userMsgCount = 0;
+  AssistantState.longChatNoted = false;
+  lastPicks = [];
+  try {
+    Object.keys(localStorage).forEach((k) => {
+      if (k === CONSENT_KEY || k.startsWith(`${CONSENT_KEY}:`)) localStorage.removeItem(k);
+    });
+  } catch (_) {}
+  notifyViews();
+}
 let lastCtx = {};
 let lastPicks = [];
 
@@ -268,7 +290,7 @@ async function recordAction(action, result) {
 }
 
 async function writeConsentRecord(granted) {
-  try { if (granted) localStorage.setItem(CONSENT_KEY, new Date().toISOString()); } catch (_) {}
+  try { if (granted) localStorage.setItem(consentKeyForUser(), new Date().toISOString()); } catch (_) {}
   if (Store.user) {
     try {
       await addDoc(collection(db, "users", Store.user.uid, "assistant_consents"), {
@@ -276,6 +298,7 @@ async function writeConsentRecord(granted) {
         persona: AssistantState.persona, at: serverTimestamp()
       });
       AssistantState.consentUid = Store.user.uid;
+      AssistantState.consentGranted = Boolean(granted);
     } catch (_) {}
   }
   recordAudit("consent", { granted });
@@ -283,7 +306,7 @@ async function writeConsentRecord(granted) {
 
 async function hasConsent() {
   let local = false;
-  try { local = Boolean(localStorage.getItem(CONSENT_KEY)); } catch (_) {}
+  try { local = Boolean(localStorage.getItem(consentKeyForUser())); } catch (_) {}
   if (local) {
     if (Store.user && AssistantState.consentUid !== Store.user.uid) writeConsentRecord(true);
     return true;
@@ -291,12 +314,12 @@ async function hasConsent() {
   if (Store.user) {
     if (AssistantState.consentUid === Store.user.uid && AssistantState.consentGranted) return true;
     try {
-      const snap = await getDocs(collection(db, "users", Store.user.uid, "assistant_consents"));
+      const snap = await getDocs(query(collection(db, "users", Store.user.uid, "assistant_consents"), limit(20)));
       const granted = snap.docs.some((d) => d.data()?.granted === true);
       if (granted) {
         AssistantState.consentUid = Store.user.uid;
         AssistantState.consentGranted = true;
-        try { localStorage.setItem(CONSENT_KEY, new Date().toISOString()); } catch (_) {}
+        try { localStorage.setItem(consentKeyForUser(), new Date().toISOString()); } catch (_) {}
         return true;
       }
     } catch (_) {}
@@ -399,7 +422,7 @@ async function executeAction(action, ctx) {
     }
     if (action.type === "orders") {
       if (!Store.user) { pushAssistant("سجّل دخولك أولاً لأعرض طلباتك وفواتيرك من حسابك.", [], [{ label: "تسجيل الدخول", kind: "login", icon: "log-in" }]); return; }
-      const snap = await getDocs(query(collection(db, "orders"), where("userId", "==", Store.user.uid)));
+      const snap = await getDocs(query(collection(db, "orders"), where("userId", "==", Store.user.uid), limit(50)));
       const orders = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
         .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       recordAction(action, "done");
@@ -632,9 +655,12 @@ async function askAiModel(text) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30000);
   try {
+    const token = await getFreshIdToken().catch(() => null);
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`${API_BASE}/ai/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ message: text, context: ("أسلوب الرد: " + (AssistantState.persona === "mai" ? "ودود دافئ بعبارات مثل أهلاً بيك وتحب ودلوقتي، بلا مبالغة" : "ودود راقٍ بعبارات مثل حيّاك وش تدوّر والحين، بلا مبالغة") + "\nالشخصية: " + AssistantState.persona + "\nالفئات: " + categories.join("، ") + "\nعناوين من كتالوج الدار: " + catalogTitles.join("، ")).slice(0, 3500) }),
       signal: controller.signal
     });
@@ -651,7 +677,7 @@ async function askAiModel(text) {
 
 function buildSmartStoreReply(userText) {
   const q = normalizeAr(userText);
-  const appName = Store.labels.appName || "ص";
+  const appName = Store.labels.appName || "SAAD";
   const isMai = AssistantState.persona === "mai";
 
   const book = findBookInText(userText);
@@ -663,7 +689,7 @@ function buildSmartStoreReply(userText) {
       actions: [{ label: `أضف «${book.title}» للسلة`, kind: "add-cart", bookId: book.id, icon: "shopping-bag" }]
     };
   }
-  if (/اشتراك|باقه|باقات|تطبيق|صاد|vip/.test(q)) {
+  if (/اشتراك|باقه|باقات|تطبيق|saad|vip/.test(q)) {
     return {
       text: isVipSubscriber()
         ? `اشتراكك في تطبيق «${appName}» مفعّل. قل «اشتراكي» وأعرض تفاصيله، أو «وديني للاشتراكات» وأنقلك فوراً.`
@@ -698,7 +724,7 @@ function buildSmartStoreReply(userText) {
       : "جرّب أن تقول: «وديني للمكتبة»، «رشّح لي رواية تشويق»، «طلباتي»، أو اكتب اسم كتاب أو مؤلف.",
     links: [
       { label: "تصفح الكتب", route: "catalog", icon: "book-open" },
-      { label: "باقات تطبيق ص", route: "subscriptions", icon: "crown" }
+      { label: "باقات تطبيق SAAD", route: "subscriptions", icon: "crown" }
     ]
   };
 }
@@ -910,7 +936,7 @@ export function mountAssistantWidget(ctx = {}) {
         id: `m_${Date.now()}`, role: "assistant", text: m.shortGreeting,
         links: [
           { label: "تصفح المكتبة", route: "catalog", icon: "book-open" },
-          { label: "باقات تطبيق ص", route: "subscriptions", icon: "crown" }
+          { label: "باقات تطبيق SAAD", route: "subscriptions", icon: "crown" }
         ]
       }];
       setVisualState("welcome", 2200);
@@ -960,7 +986,6 @@ export function mountAssistantWidget(ctx = {}) {
     if (labelEl && labelEl.textContent !== st.label) labelEl.textContent = st.label;
     const sendBtn = host.querySelector("#sa-send-btn");
     if (sendBtn) sendBtn.disabled = AssistantState.busy;
-    applyLifeToStage();
 
     const sig = `${AssistantState.messages.length}:${AssistantState.messages.at(-1)?.id || ""}:${AssistantState.busy ? st.label : ""}`;
     if (sig !== renderedMessagesSig) {

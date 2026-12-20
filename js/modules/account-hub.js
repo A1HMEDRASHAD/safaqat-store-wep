@@ -11,6 +11,7 @@ import {
   onSnapshot,
   query,
   where,
+  limit,
   increment,
   serverTimestamp,
   loginWithGoogle,
@@ -18,8 +19,10 @@ import {
 } from "../core/firebase-client.js";
 import {
   uploadAuthorMedia, deleteFromBridge, requestInvoiceEmail, createOnlinePaymentSession,
-  createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig, getShippingConfig, quoteShipping
+  createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig, getShippingConfig, quoteShipping,
+  clearPendingPaymentSession
 } from "../core/bridge-client.js";
+import { resetAssistantSessionState } from "./assistant-view.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
 import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
@@ -186,7 +189,7 @@ export async function render(container, ctx) {
 async function loadTickets() {
   if (!Store.user) return;
   const snap = await getDocs(
-    query(collection(db, "support_tickets"), where("userId", "==", Store.user.uid))
+    query(collection(db, "support_tickets"), where("userId", "==", Store.user.uid), limit(50))
   ).catch(() => ({ docs: [] }));
   hubState.tickets = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
@@ -196,7 +199,7 @@ async function loadTickets() {
 async function loadMySnippets() {
   if (!Store.linkedAuthor) return;
   const snap = await getDocs(
-    query(collection(db, "author_snippets"), where("authorId", "==", Store.linkedAuthor.id))
+    query(collection(db, "author_snippets"), where("authorId", "==", Store.linkedAuthor.id), limit(60))
   ).catch(() => ({ docs: [] }));
   hubState.mySnippets = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
@@ -308,7 +311,14 @@ function bindZoneSearch(scope, id, onPick) {
   wrap.querySelector("[data-zone-clear]")?.addEventListener("click", async () => {
     input.value = ""; close(); await onPick({}, null); input.focus();
   });
-  document.addEventListener("pointerdown", (e) => { if (!wrap.contains(e.target)) close(); }, { once: true });
+  const onOutsidePointerDown = (e) => {
+    if (!wrap.isConnected) {
+      document.removeEventListener("pointerdown", onOutsidePointerDown);
+      return;
+    }
+    if (!wrap.contains(e.target)) close();
+  };
+  document.addEventListener("pointerdown", onOutsidePointerDown);
 }
 function paymentInfoLabel(ord) {
   const mode = String(ord?.paymentMode || ord?.paymentMethod || "").toLowerCase();
@@ -402,7 +412,7 @@ function renderHub(container, ctx) {
       <button type="button" data-hub-tab="cart"><i data-lucide="shopping-bag"></i><strong>${cartCount}</strong><span>في السلة</span></button>
       <button type="button" data-hub-tab="orders"><i data-lucide="receipt"></i><strong>${hubState.orders.length}</strong><span>طلباتي</span></button>
       <button type="button" data-hub-tab="favorites"><i data-lucide="heart"></i><strong>${Store.favorites?.size || 0}</strong><span>المفضلة</span></button>
-      <button type="button" id="btn-account-subscription"><i data-lucide="crown"></i><strong>${vip ? "مميز" : "اشترك"}</strong><span>${vip ? "اشتراكك نشط" : "باقات صاد"}</span></button>
+      <button type="button" id="btn-account-subscription"><i data-lucide="crown"></i><strong>${vip ? "مميز" : "اشترك"}</strong><span>${vip ? "اشتراكك نشط" : "باقات SAAD"}</span></button>
     </nav>
     <!-- تبويبات الحساب الأفقية -->
     <div class="pills-strip" role="tablist" aria-label="أقسام الحساب">
@@ -494,6 +504,14 @@ function renderHub(container, ctx) {
       logoutBtn,
       async () => {
         hubState.manualCoupon = null;
+        hubState.shippingSelection = {};
+        hubState.shippingQuote = null;
+        try {
+          localStorage.removeItem("safaqat_shipping_selection");
+          localStorage.removeItem("safaqat_recent_searches");
+        } catch (_) {}
+        clearPendingPaymentSession();
+        resetAssistantSessionState();
         await logoutUser();
         showToast("تم تسجيل الخروج.", "info");
         return true;
@@ -1474,7 +1492,7 @@ function renderOrdersTab() {
               }).join("")}
             </div>
 
-            <!-- ملخص المبالغ والخصم -->
+            <!-- ملخص المبالغ والخصم والشحن -->
             <div class="order-summary-strip">
               <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
                 <span class="text-muted">المجموع الفرعي: <strong class="tabular-nums" style="color:var(--ink-900);">${formatCurrency(ord.subtotal || ord.total || 0, currency)}</strong></span>
@@ -1482,9 +1500,9 @@ function renderOrdersTab() {
                   <span class="text-success" style="display:inline-flex;align-items:center;gap:4px;">
                     <i data-lucide="ticket-percent" style="width:14px;height:14px;"></i>
                     <span>خصم (${escapeHtml(ord.couponCode || "تلقائي")}): <strong class="tabular-nums">- ${formatCurrency(ord.discount, currency)}</strong></span>
-                    <span>الشحن: <strong class="tabular-nums">${formatCurrency(Number(ord.shipping) || 0, currency)}</strong></span>
                   </span>
                 ` : ""}
+                <span class="text-muted">الشحن: <strong class="tabular-nums" style="color:var(--ink-900);">${formatCurrency(Number(ord.shipping) || 0, currency)}</strong></span>
               </div>
               <strong class="text-brand tabular-nums" style="font-size:1.08rem;">الإجمالي: ${formatCurrency(ord.total || 0, currency)}</strong>
             </div>
@@ -2196,7 +2214,7 @@ function bindSupportEvents(container, ctx) {
 
 function renderSettingsTab() {
   const vip = isVipSubscriber();
-  const appName = Store.labels.appName || "ص";
+  const appName = Store.labels.appName || "SAAD";
   const persona = getSavedPersona();
   const personaMeta = getPersonaMeta(persona);
   const aPrefs = getAssistantPrefs();
@@ -2208,8 +2226,23 @@ function renderSettingsTab() {
         <span class="sa-switch-track" aria-hidden="true"></span>
       </label>
     </div>`;
+  const currentTheme = document.documentElement.getAttribute("data-sfq-theme") === "dark" ? "dark" : "light";
   return `
     <div class="two-col-grid account-settings-grid">
+      <section class="glass-card section-card settings-card-appearance" aria-label="المظهر">
+        <h2 class="section-title"><i data-lucide="${currentTheme === "dark" ? "moon" : "sun"}"></i><span>المظهر والألوان</span></h2>
+        <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
+          اختر مظهرك المريح: الورقي الفاتح الدافئ (الافتراضي للمتجر) أو الداكن الدافئ المريح للعين ليلاً.
+        </p>
+        <div class="sfq-theme-seg" role="radiogroup" aria-label="اختيار مظهر المتجر">
+          <button type="button" class="btn btn-sm ${currentTheme === "light" ? "btn-primary" : "btn-ghost"}" data-set-store-theme="light" role="radio" aria-checked="${currentTheme === "light"}">
+            <i data-lucide="sun"></i><span>فاتح ورقي</span>
+          </button>
+          <button type="button" class="btn btn-sm ${currentTheme === "dark" ? "btn-primary" : "btn-ghost"}" data-set-store-theme="dark" role="radio" aria-checked="${currentTheme === "dark"}">
+            <i data-lucide="moon"></i><span>داكن دافئ</span>
+          </button>
+        </div>
+      </section>
       ${Store.user ? `<section class="glass-card section-card" aria-label="منطقة الشحن">
         <h2 class="section-title"><i data-lucide="map-pin"></i><span>منطقتي للشحن</span></h2>
         <p class="form-hint">بلدك ومحافظتك ومدينتك الحقيقية لازمة لحساب الشحن وتوصيل الكتب الورقية، وتُستخدم افتراضياً في طلباتك مع إمكان تغيير عنوان طلب بعينه عند إتمامه.</p>
@@ -2317,6 +2350,14 @@ function renderSettingsTab() {
 }
 
 function bindSettingsEvents(container, ctx) {
+  container.querySelectorAll("[data-set-store-theme]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.getAttribute("data-set-store-theme") === "dark" ? "dark" : "light";
+      window.SafaqatSetStoreTheme?.(next);
+      showToast(next === "dark" ? "تم تفعيل الوضع الداكن الدافئ." : "تم تفعيل الوضع الفاتح الورقي.", "success", 2200);
+      renderHub(container, ctx);
+    });
+  });
   bindZoneSearch(container, "settings-zone", async (sel) => {
     if (!sel.country) return;
     await saveProfileRegion(sel); showToast("حُفظت منطقتك في حسابك.", "success"); renderHub(container, ctx);
@@ -2439,8 +2480,8 @@ function bindSettingsEvents(container, ctx) {
 function buildClientOrderPdfHtml(order) {
   const currency = orderCurrencySymbol(order, Store.settings.currency || "ج.م");
   const siteName = Store.labels.siteName || "دار صفقات كتابية للنشر والتوزيع";
-  const brandColor = Store.branding.primaryColor || "#C62828";
-  const brandDark = Store.branding.primaryDark || "#991B1B";
+  const brandColor = Store.branding.primaryColor || "#9E1B32";
+  const brandDark = Store.branding.primaryDark || "#7E1428";
   const logoUrl = Store.branding.logoUrl || "";
   const code = String(order.orderNumber || order.id.slice(0, 12)).replace(/^#/, "");
   const st = ORDER_STATUS_META[order.status] || { label: order.status || "جديد" };

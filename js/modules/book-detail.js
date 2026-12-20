@@ -9,6 +9,7 @@ import {
   deleteDoc,
   query,
   where,
+  limit,
   increment,
   arrayUnion,
   arrayRemove,
@@ -58,7 +59,7 @@ function triggerSmartDeepLink(book) {
   // رابط عميق موحّد من links.js (saad://، وعلى أندرويد intent بالحزمة
   // مع احتياط لصفحة التطبيق إن لم يكن مثبتاً).
   const deepUrl = saadOpenInAppUrl(saadBookPath(book.id), links, navigator.userAgent || "");
-  const appName = Store.labels.appName || "ص";
+  const appName = Store.labels.appName || "SAAD";
 
   const showInstallModal = () => {
     const btns = [];
@@ -160,7 +161,7 @@ export async function render(container, ctx) {
   }
 
   const currency = Store.settings.currency || "ج.م";
-  const appName = Store.labels.appName || "ص";
+  const appName = Store.labels.appName || "SAAD";
   const canBuyPaper =
     feature("store.section.paperBooks") &&
     (book.availability === "both" || book.availability === "paper_only" || !book.availability) &&
@@ -222,10 +223,10 @@ export async function render(container, ctx) {
     }
   });
 
-  // جلب التقييمات والتعليقات عند فتح الكتاب فقط
+  // جلب التقييمات والتعليقات عند فتح الكتاب فقط (محددة بسقف لحماية حصة القراءة)
   const [revSnap, comSnap] = await Promise.all([
-    getDocs(query(collection(db, "reviews"), where("bookId", "==", book.id))).catch(() => ({ docs: [] })),
-    getDocs(query(collection(db, "comments"), where("bookId", "==", book.id))).catch(() => ({ docs: [] }))
+    getDocs(query(collection(db, "reviews"), where("bookId", "==", book.id), limit(50))).catch(() => ({ docs: [] })),
+    getDocs(query(collection(db, "comments"), where("bookId", "==", book.id), limit(50))).catch(() => ({ docs: [] }))
   ]);
   if (ctx.isStale?.()) return;
 
@@ -337,8 +338,7 @@ export async function render(container, ctx) {
           const added = Boolean(res?.added);
           btn.classList.toggle("ctx-liked", added);
           if (added) {
-            triggerActionBurst(btn, "#C62828");
-            if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
+            triggerActionBurst(btn, "#9E1B32");
             showToast("تم حفظ الكتاب في المفضلة.", "success", 2400);
           } else {
             showToast("تمت إزالة الكتاب من المفضلة.", "info", 2200);

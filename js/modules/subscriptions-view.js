@@ -146,7 +146,7 @@ export async function render(container, ctx) {
   await ensurePaymentMethods();
   if (ctx.isStale?.() || !container.isConnected) return;
 
-  const appName = Store.labels.appName || "ص";
+  const appName = Store.labels.appName || "SAAD";
   const currency = Store.settings.currency || "ج.م";
   const salesOpen = feature("store.subscriptions");
   const extCenter = Store.branding.externalSubCenter || {};
@@ -361,7 +361,7 @@ export async function render(container, ctx) {
                   ${Number(pkg.trialDays) > 0 && !vip ? `<button type="button" class="btn btn-ghost btn-block" data-trial-pkg="${escapeHtml(pkg.id)}" style="margin-top:8px"><i data-lucide="gift"></i><span>ابدأ التجربة المجانية</span></button>` : ""}
                   <a class="btn btn-ghost btn-block" style="margin-top:8px" href="${escapeHtml(saadOpenInAppUrl(saadPackagePath(pkg.id), Store.settings.appLinks || {}, navigator.userAgent || ""))}">
                     <i data-lucide="smartphone"></i>
-                    <span>افتح الباقة في تطبيق صاد</span>
+                    <span>افتح الباقة في تطبيق SAAD</span>
                   </a>
                 </div>
               </article>
@@ -543,7 +543,6 @@ export async function render(container, ctx) {
                     <i data-lucide="printer"></i>
                     <span>فاتورة PDF</span>
                   </button>
-                  ${Number(pkg.trialDays) > 0 && !vip ? `<button type="button" class="btn btn-ghost btn-block" data-trial-pkg="${escapeHtml(pkg.id)}" style="margin-top:8px"><i data-lucide="gift"></i><span>ابدأ التجربة المجانية</span></button>` : ""}
                 </div>
               </article>
             `;
@@ -1236,9 +1235,9 @@ function openSubscriptionSuccessModal(ord, invoiceEmailResult = null) {
 function buildSubscriptionPdfHtml(ord) {
   const currency = orderCurrencySymbol(ord, Store.settings.currency || "ج.م");
   const siteName = Store.labels.siteName || "دار صفقات كتابية للنشر والتوزيع";
-  const appName = Store.labels.appName || "ص";
-  const brandColor = Store.branding.primaryColor || "#C62828";
-  const brandDark = Store.branding.primaryDark || "#991B1B";
+  const appName = Store.labels.appName || "SAAD";
+  const brandColor = Store.branding.primaryColor || "#9E1B32";
+  const brandDark = Store.branding.primaryDark || "#7E1428";
   const logoUrl = Store.branding.logoUrl || "";
   const code = String(ord.ticketCode || ord.id.slice(0, 12)).replace(/^#/, "");
   const st = SUB_ORDER_META[ord.status] || { label: ord.status || "قيد المراجعة" };

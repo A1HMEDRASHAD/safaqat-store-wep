@@ -61,14 +61,19 @@ import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITER
 hydrateFromCache();
 initPhysics();
 
-// 2. تسجيل Service Worker لتطبيق الويب PWA وتفعيله بسلاسة
+// 2. تسجيل وحيد ونظيف لـ Service Worker لتطبيق الويب PWA وتفعيله بسلاسة (بلا تكرار)
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=20261216staffhide1", { updateViaCache: "none" }).then((reg) => {
-        reg.update().catch(() => {});
-      if (reg.waiting) {
-        reg.waiting.postMessage({ type: "SKIP_WAITING" });
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !sessionStorage.getItem("safaqat_sw_reloaded_v34")) {
+        sessionStorage.setItem("safaqat_sw_reloaded_v34", "1");
+        window.location.reload();
       }
+    });
+    navigator.serviceWorker.register("./sw.js?v=20261220p3", { updateViaCache: "none" }).then((reg) => {
+      reg.update().catch(() => {});
+      if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
       reg.addEventListener("updatefound", () => {
         const nextWorker = reg.installing;
         if (!nextWorker) return;
@@ -81,6 +86,41 @@ if ("serviceWorker" in navigator) {
     }).catch(() => {});
   });
 }
+
+// 3. نظام تبديل المظهر (فاتح ورقي افتراضي للمتجر / داكن دافئ اختياري)
+const STORE_THEME_KEY = "safaqat_store_theme_v1";
+function syncThemeToggleIcon(theme) {
+  const btn = document.getElementById("btn-store-theme");
+  const icon = document.getElementById("store-theme-icon");
+  const isDark = theme === "dark";
+  if (btn) {
+    btn.setAttribute("aria-label", isDark ? "التبديل إلى الوضع الفاتح الورقي" : "التبديل إلى الوضع الداكن الدافئ");
+    btn.setAttribute("title", isDark ? "وضع فاتح ورقي" : "وضع داكن دافئ");
+    btn.setAttribute("aria-pressed", String(isDark));
+  }
+  if (icon) {
+    const next = document.createElement("i");
+    next.id = "store-theme-icon";
+    next.setAttribute("data-lucide", isDark ? "sun" : "moon");
+    icon.replaceWith(next);
+    if (btn) refreshIcons(btn);
+  }
+}
+function setStoreTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  const root = document.documentElement;
+  root.setAttribute("data-sfq-surface", "store");
+  root.setAttribute("data-sfq-theme", next);
+  try { localStorage.setItem(STORE_THEME_KEY, next); } catch (_) {}
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    const brand = root.style.getPropertyValue("--brand-500").trim() || "#9E1B32";
+    metaTheme.setAttribute("content", next === "dark" ? "#140E10" : brand);
+  }
+  syncThemeToggleIcon(next);
+}
+window.SafaqatSetStoreTheme = setStoreTheme;
+syncThemeToggleIcon(document.documentElement.getAttribute("data-sfq-theme") === "dark" ? "dark" : "light");
 
 let deferredPwaPrompt = null;
 const isStandaloneMode =
@@ -253,7 +293,7 @@ function syncQuotePlacement(page, force = false) {
 
 async function loadVerifiedQuotes() {
   try {
-    const res = await fetch("https://api.safaqatkitabiya.com/catalog/quotes.json", { cache: "no-store" });
+    const res = await fetch("https://api.safaqatkitabiya.com/catalog/quotes.json");
     if (!res.ok) return;
     const data = await res.json();
     const verified = (Array.isArray(data?.quotes) ? data.quotes : [])
@@ -305,6 +345,9 @@ async function loadRemoteAssistantPrefs(uid) {
   } catch (_) {}
 }
 
+const FEATURE_POLL_INTERVAL_MS = 120000;
+let lastFeaturePollAt = 0;
+
 function startAssistantSystems() {
   assistantMaiOn = feature("assistant.mai");
   assistantQuotesOn = feature("assistant.quotes");
@@ -312,9 +355,22 @@ function startAssistantSystems() {
   applyAssistantVisibility();
   syncQuotePlacement(parseCurrentRoute().page === "assistant" ? "home" : parseCurrentRoute().page, true);
   loadVerifiedQuotes();
-  pollFeatures();
+  lastFeaturePollAt = Date.now();
   if (featurePollTimer) clearInterval(featurePollTimer);
-  featurePollTimer = setInterval(pollFeatures, 20000);
+  featurePollTimer = setInterval(() => {
+    if (document.hidden) return; // لا استطلاع للميزات في التبويبات الخلفية
+    lastFeaturePollAt = Date.now();
+    pollFeatures();
+  }, FEATURE_POLL_INTERVAL_MS);
+  if (!window.__safaqatFeatureVisBound) {
+    window.__safaqatFeatureVisBound = true;
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && Date.now() - lastFeaturePollAt >= 60000) {
+        lastFeaturePollAt = Date.now();
+        pollFeatures();
+      }
+    });
+  }
 }
 
 /**
@@ -710,7 +766,7 @@ function renderSmartSearchResults() {
           </button>
           ${hasSubs ? `
             <button type="button" class="pill-btn" data-sr-quick="subscriptions">
-              <i data-lucide="crown"></i><span>باقات تطبيق ${escapeHtml(Store.labels.appName || "ص")}</span>
+              <i data-lucide="crown"></i><span>باقات تطبيق ${escapeHtml(Store.labels.appName || "SAAD")}</span>
             </button>
           ` : ""}
           <button type="button" class="pill-btn" data-sr-quick="authors">
@@ -783,9 +839,9 @@ function renderSmartSearchResults() {
         route: "subscriptions",
         suggestions: [p.name, "باقات الاشتراك"],
         title: p.name || "باقة اشتراك",
-        subtitle: `اشتراك تطبيق ${Store.labels.appName || "ص"} • ${p.durationDays || 30} يوم`,
+        subtitle: `اشتراك تطبيق ${Store.labels.appName || "SAAD"} • ${p.durationDays || 30} يوم`,
         icon: "crown",
-        hay: `${p.name || ""} ${p.promoTagline || ""} اشتراك باقة باقات تطبيق ص vip`.toLowerCase()
+        hay: `${p.name || ""} ${p.promoTagline || ""} اشتراك باقة باقات تطبيق saad vip`.toLowerCase()
       });
     });
   }
@@ -873,7 +929,7 @@ function renderSmartSearchResults() {
   const rowHtml = ({ item, reasons }) => `
     <div class="smart-item ss-focusable" data-sr-i="${idxOf(item)}" role="button" tabindex="0">
       ${item.image
-        ? `<img class="smart-item-thumb" src="${escapeHtml(safeUrl(item.image))}" alt="" loading="lazy" />`
+        ? `<img class="smart-item-thumb" src="${escapeHtml(safeUrl(item.image))}" alt="" loading="lazy" decoding="async" />`
         : `<div class="smart-item-thumb"><i data-lucide="${escapeHtml(item.icon || "sparkles")}" style="width:18px;height:18px;"></i></div>`}
       <div class="smart-item-info">
         <strong>${escapeHtml(item.title)}</strong>
@@ -891,13 +947,13 @@ function renderSmartSearchResults() {
       </button>`).join("")}</div>` : ""}
     ${authors.length ? `<div class="ss-group-label">المؤلفون</div><div class="ss-authors">${authors.map(({ item }) => `
       <button type="button" class="ss-author-card ss-focusable" data-sr-i="${idxOf(item)}">
-        ${item.image ? `<img src="${escapeHtml(safeUrl(item.image))}" alt="" loading="lazy" />` : `<span class="ss-author-fallback">${escapeHtml((item.title || "ص").charAt(0))}</span>`}
+        ${item.image ? `<img src="${escapeHtml(safeUrl(item.image))}" alt="" loading="lazy" decoding="async" />` : `<span class="ss-author-fallback">${escapeHtml((item.title || "ص").charAt(0))}</span>`}
         <strong>${escapeHtml(item.title)}</strong>
         <small>مؤلف لدى الدار</small>
       </button>`).join("")}</div>` : ""}
     ${books.length ? `<div class="ss-group-label">الكتب</div><div class="ss-books">${books.map(({ item }) => `
       <button type="button" class="ss-book-card ss-focusable" data-sr-i="${idxOf(item)}">
-        ${item.image ? `<img src="${escapeHtml(safeUrl(item.image))}" alt="" loading="lazy" />` : `<span class="ss-book-fallback">${escapeHtml((item.title || "ص").charAt(0))}</span>`}
+        ${item.image ? `<img src="${escapeHtml(safeUrl(item.image))}" alt="" loading="lazy" decoding="async" />` : `<span class="ss-book-fallback">${escapeHtml((item.title || "ص").charAt(0))}</span>`}
         <strong>${escapeHtml(item.title)}</strong>
         <small>${escapeHtml(item.subtitle)}</small>
       </button>`).join("")}</div>` : ""}
@@ -1032,13 +1088,21 @@ els.bannerLogoLink?.addEventListener("click", (e) => {
   navigate("home");
 });
 
+document.getElementById("btn-store-theme")?.addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-sfq-theme") === "dark" ? "dark" : "light";
+  setStoreTheme(cur === "dark" ? "light" : "dark");
+});
 document.getElementById("btn-account-hub")?.addEventListener("click", () => navigate("account"));
 document.getElementById("btn-open-smart-search")?.addEventListener("click", openSmartSearch);
 document.getElementById("btn-close-smart-search")?.addEventListener("click", closeSmartSearch);
 els.searchOverlay?.addEventListener("click", (e) => {
   if (e.target === els.searchOverlay) closeSmartSearch();
 });
-els.searchInput?.addEventListener("input", renderSmartSearchResults);
+let searchDebounceTimer = null;
+els.searchInput?.addEventListener("input", () => {
+  clearTimeout(searchDebounceTimer);
+  searchDebounceTimer = setTimeout(renderSmartSearchResults, 90);
+});
 els.searchInput?.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     const items = [...els.searchResults.querySelectorAll(".ss-focusable")];

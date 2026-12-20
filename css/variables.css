@@ -5,25 +5,25 @@
 
 :root {
   /* 1. الهوية الديناميكية (تُحقن لحظياً عبر store.js) */
-  --brand-500: #C62828;
-  --brand-600: #A51D24;
-  --brand-400: #DA3E3E;
-  --brand-soft: rgba(198, 40, 40, 0.10);
-  --brand-glow: rgba(198, 40, 40, 0.28);
+  --brand-500: #9E1B32;
+  --brand-600: #7E1428;
+  --brand-400: #C13A52;
+  --brand-soft: rgba(158, 27, 50, 0.10);
+  --brand-glow: rgba(158, 27, 50, 0.28);
 
   /* متغيرات مشتقة احتياطية للمتصفحات القديمة (تتكيّف تلقائياً بالأسفل عند دعم color-mix) */
-  --brand-surface: rgba(198, 40, 40, 0.055);
-  --brand-border: rgba(198, 40, 40, 0.22);
-  --brand-halo: rgba(198, 40, 40, 0.24);
-  --brand-halo-strong: rgba(198, 40, 40, 0.38);
+  --brand-surface: rgba(158, 27, 50, 0.055);
+  --brand-border: rgba(158, 27, 50, 0.22);
+  --brand-halo: rgba(158, 27, 50, 0.24);
+  --brand-halo-strong: rgba(158, 27, 50, 0.38);
 
   /* 2. إعدادات الزجاجية وموجات الأثير الخلفية */
   --glass-blur: 22px;
   --glass-opacity: 0.78;
   --motif-opacity: 0.055;
-  --aether-wave-1: rgba(198, 40, 40, 0.11);
+  --aether-wave-1: rgba(158, 27, 50, 0.11);
   --aether-wave-2: rgba(217, 119, 6, 0.075);
-  --aether-wave-3: rgba(165, 29, 36, 0.08);
+  --aether-wave-3: rgba(126, 20, 40, 0.08);
 
   /* 3. الخلفيات النهارية والأسطح الزجاجية */
   --bg-paper: #FAF7F5;

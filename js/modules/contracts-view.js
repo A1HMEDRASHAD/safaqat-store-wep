@@ -56,7 +56,7 @@ export function buildContractCardHtml(c) {
     <article class="glass-card contract-card">
       <a class="contract-card-media glass-frame" href="${escapeHtml(contractHref(c.id))}" aria-label="${escapeHtml(c.title || "تعاقد")}">
         ${img
-          ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(c.imageAlt || c.title || "")}" loading="lazy" />`
+          ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(c.imageAlt || c.title || "")}" loading="lazy" decoding="async" />`
           : `<span class="contract-card-placeholder"><i data-lucide="file-signature"></i></span>`}
         <span class="contract-card-badges">
           <span class="badge badge-solid"><i data-lucide="${meta.icon}"></i><span>${meta.label}</span></span>
@@ -200,13 +200,13 @@ export async function renderDetail(container, ctx) {
         <div class="cards-grid">
           ${author ? `
             <a class="glass-card section-card contract-linked-card" href="${escapeHtml(authorHref(author.id))}">
-              <span class="glass-frame contract-linked-avatar"><img src="${escapeHtml(authorAvatarSrc(author))}" alt="${escapeHtml(author.name || "")}" loading="lazy" /></span>
+              <span class="glass-frame contract-linked-avatar"><img src="${escapeHtml(authorAvatarSrc(author))}" alt="${escapeHtml(author.name || "")}" loading="lazy" decoding="async" width="56" height="56" /></span>
               <span><small class="text-muted">المؤلف</small><strong>${escapeHtml(author.name || contract.authorName || "")}</strong></span>
               <i data-lucide="arrow-left"></i>
             </a>` : ""}
           ${book ? `
             <a class="glass-card section-card contract-linked-card" href="${escapeHtml(bookHref(book.id))}">
-              ${book.coverUrl ? `<span class="glass-frame contract-linked-cover"><img src="${escapeHtml(safeUrl(book.coverUrl))}" alt="${escapeHtml(book.title || "")}" loading="lazy" /></span>` : `<span class="contract-linked-icon"><i data-lucide="book-open"></i></span>`}
+              ${book.coverUrl ? `<span class="glass-frame contract-linked-cover"><img src="${escapeHtml(safeUrl(book.coverUrl))}" alt="${escapeHtml(book.title || "")}" loading="lazy" decoding="async" width="48" height="68" /></span>` : `<span class="contract-linked-icon"><i data-lucide="book-open"></i></span>`}
               <span><small class="text-muted">الكتاب</small><strong>${escapeHtml(book.title || contract.bookTitle || "")}</strong></span>
               <i data-lucide="arrow-left"></i>
             </a>` : ""}
