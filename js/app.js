@@ -58,7 +58,7 @@ import {
 } from "./modules/assistant-avatars.js";
 import { initPhysics } from "./core/physics.js";
 import { normalizeSearchText, rankSearchItems, buildSuggestions, buildSmartSuggestions } from "./core/search-logic.js";
-import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITERARY_QUOTES } from "./modules/quote-bar.js";
+import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITERARY_QUOTES, readCachedQuotes, refreshQuotes, buildTasteProfile } from "./modules/quote-bar.js";
 
 // 1. إقلاع فوري من التخزين المحلي بصفر انتظار
 hydrateFromCache();
@@ -74,7 +74,7 @@ if ("serviceWorker" in navigator) {
         window.location.reload();
       }
     });
-    navigator.serviceWorker.register("./sw.js?v=20261220p8", { updateViaCache: "none" }).then((reg) => {
+    navigator.serviceWorker.register("./sw.js?v=20261221aq2", { updateViaCache: "none" }).then((reg) => {
       reg.update().catch(() => {});
       if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
       reg.addEventListener("updatefound", () => {
@@ -196,7 +196,19 @@ let assistantPrefs = getAssistantPrefs(); // تفضيلات المستخدم م�
 let assistantQuotesOn = true;
 let assistantBooted = false;
 let assistantWidgetMounted = false;
-let mergedQuotes = LITERARY_QUOTES;
+/* اقتباسات: كاش محلي فوراً (يعمل دون اتصال) ثم تحديث دفعات سحابية دورياً */
+const cachedQuotes = readCachedQuotes();
+let mergedQuotes = cachedQuotes.quotes;
+let quotesRotationSeconds = cachedQuotes.rotationSeconds;
+let quotesRefreshTimer = null;
+function quoteTaste() {
+  /* ذوق محلي فقط: فئات/وسوم مفضلتك وسلتك — لا يغادر الجهاز أبداً */
+  try { return buildTasteProfile({ books: Store.books, favorites: Store.favorites, cart: Store.cart }); }
+  catch (_) { return null; }
+}
+function quoteMountOptions() {
+  return { quotes: mergedQuotes, rotationSeconds: quotesRotationSeconds, taste: quoteTaste() };
+}
 let mountedQuoteMode = null;
 let mountedQuoteHost = null;
 let featurePollTimer = null;
@@ -296,7 +308,7 @@ function syncQuotePlacement(page, force = false) {
     if (!heroHost) { cleanupHeroQuote(); mountedQuoteMode = null; mountedQuoteHost = null; return; }
     subtitle?.classList.add("hidden");
     if (force || mountedQuoteMode !== "hero" || mountedQuoteHost !== heroHost) {
-      mountHeroQuote(heroHost, { quotes: mergedQuotes });
+      mountHeroQuote(heroHost, quoteMountOptions());
       mountedQuoteMode = "hero";
       mountedQuoteHost = heroHost;
     }
@@ -306,25 +318,25 @@ function syncQuotePlacement(page, force = false) {
   if (!root) return;
   root.classList.remove("hidden");
   if (force || mountedQuoteMode !== "bar" || mountedQuoteHost !== root) {
-    mountQuoteBar(root, { quotes: mergedQuotes });
+    mountQuoteBar(root, quoteMountOptions());
     mountedQuoteMode = "bar";
     mountedQuoteHost = root;
   }
 }
 
 async function loadVerifiedQuotes() {
-  try {
-    const res = await fetch("https://api.safaqatkitabiya.com/catalog/quotes.json");
-    if (!res.ok) return;
-    const data = await res.json();
-    const verified = (Array.isArray(data?.quotes) ? data.quotes : [])
-      .filter((q) => q && q.verified === true && String(q.text || "").trim())
-      .map((q) => ({ text: String(q.text).trim(), author: String(q.author || "").trim() }));
-    if (!verified.length) return;
-    const seen = new Set(LITERARY_QUOTES.map((q) => q.text));
-    mergedQuotes = [...LITERARY_QUOTES, ...verified.filter((q) => !seen.has(q.text))];
+  const result = await refreshQuotes();
+  mergedQuotes = result.quotes;
+  quotesRotationSeconds = result.rotationSeconds;
+  if (result.changed) {
     syncQuotePlacement(parseCurrentRoute().page === "assistant" ? "home" : parseCurrentRoute().page, true);
-  } catch (_) {}
+  }
+  /* تحديث دفعات سحابية: كل 10 دقائق وعند عودة الاتصال، دون إزعاج التدوير
+     إن لم يتغير شيء (changed=false فلا إعادة تركيب). */
+  if (!quotesRefreshTimer) {
+    quotesRefreshTimer = setInterval(() => { if (!document.hidden) loadVerifiedQuotes(); }, 10 * 60 * 1000);
+    window.addEventListener("online", () => loadVerifiedQuotes());
+  }
 }
 
 async function pollFeatures() {

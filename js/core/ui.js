@@ -6,6 +6,7 @@
 
 import { safeUrl, safeCount } from "./safe.js";
 import { normalizeSiteUrl } from "./links.js";
+import { formatDate as i18nFormatDate, formatMoney } from "../i18n.js";
 export { safeUrl, safeCount };
 
 export function refreshIcons(root = document) {
@@ -269,7 +270,7 @@ export function moveDockIndicatorTo(btnEl) {
   indicator.classList.add("visible");
 }
 
-window.addEventListener("resize", () => {
+if (typeof window !== "undefined") window.addEventListener("resize", () => {
   if (currentDockMode === "main") {
     const activeBtn = document.querySelector("#dock-items-wrap .dock-icon-btn.active");
     if (activeBtn) moveDockIndicatorTo(activeBtn);
@@ -693,14 +694,14 @@ export function generateLongInvoiceCode(prefix = "SFQ") {
 }
 
 export function formatCurrency(amount, currency = "ج.م") {
-  return `${Number(amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`;
+  return formatMoney(amount, currency);
 }
 
 export function formatDateArabic(ts) {
   if (!ts) return "—";
   const d = typeof ts?.toDate === "function" ? ts.toDate() : new Date(ts);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("ar-EG", { year: "numeric", month: "short", day: "numeric" });
+  return i18nFormatDate(d);
 }
 
 export function normalizeWhatsAppNumber(raw) {
@@ -978,7 +979,7 @@ export function printInvoiceDocument(html) {
   });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-modal-close")?.addEventListener("click", closeModal);
   document.getElementById("modal-backdrop")?.addEventListener("click", (e) => {
     if (e.target === e.currentTarget) closeModal();

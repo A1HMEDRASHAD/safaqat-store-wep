@@ -14,6 +14,7 @@ import { addressFullLine, addressTitle, sortAddresses } from "../core/address-bo
 import { auth, db, collection, doc, getDoc, getDocs, addDoc, query, where, limit, serverTimestamp, getFreshIdToken } from "../core/firebase-client.js";
 import { refreshIcons, escapeHtml, updateSeoMeta, formatCurrency, confirmAction, showToast } from "../core/ui.js";
 import { orderCurrencySymbol } from "../core/currency.js";
+import { getLanguage, t, formatDate } from "../i18n.js";
 import {
   getSavedPersona,
   savePersona,
@@ -58,7 +59,7 @@ function requireRegistered(ctx) {
   if (isRegisteredUser()) return true;
   AssistantState.widgetOpen = false;
   notifyViews();
-  (ctx?.promptLogin || lastCtx.promptLogin)?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تتحدث مع مي أو راوي وتستفيد من مساعدتك الشخصية.");
+  (ctx?.promptLogin || lastCtx.promptLogin)?.(t("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تتحدث مع مي أو راوي وتستفيد من مساعدتك الشخصية."));
   return false;
 }
 
@@ -88,7 +89,7 @@ function ensureInitialGreeting() {
   AssistantState.messages.push({
     id: `m_${Date.now()}`,
     role: "assistant",
-    text: meta.shortGreeting,
+    text: t(meta.shortGreeting),
 links: []
   });
 }
@@ -122,7 +123,7 @@ function switchPersona(nextPersona, { dispatch = true } = {}) {
       {
         id: `m_${Date.now()}`,
         role: "assistant",
-        text: meta.shortGreeting,
+        text: t(meta.shortGreeting),
 links: []
       }
     ];
@@ -130,9 +131,9 @@ links: []
     AssistantState.messages.push({
       id: `m_${Date.now()}`,
       role: "assistant",
-      text: safe === "mai"
+      text: t(safe === "mai"
         ? "أهلاً بيك، معاك مي دلوقتي! نكمّل من حيث وقفنا؟"
-        : "حيّاك، معاك راوي الحين! جاهز نكمّل جولتنا بين الكتب.",
+        : "حيّاك، معاك راوي الحين! جاهز نكمّل جولتنا بين الكتب."),
       links: []
     });
   }
@@ -146,6 +147,7 @@ links: []
 
 /* اختيار الشخصية يأتي من إعدادات الحساب الشخصية فقط — نلتقطه هنا لتحديث المحادثة والدوك */
 if (typeof window !== "undefined") {
+  window.addEventListener("saad:language", () => notifyViews());
   window.addEventListener("safaqat:assistant-persona", (e) => {
     const next = e?.detail?.persona;
     if (next && next !== AssistantState.persona) switchPersona(next, { dispatch: false });
@@ -202,7 +204,10 @@ function normalizeAr(s) {
 }
 
 function pushAssistant(text, links = [], actions = [], cards = [], approval = null) {
-  AssistantState.messages.push({ id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, role: "assistant", text, links, actions, cards, approval });
+  /* النصوص المحلية تُترجم من القاموس؛ رد النموذج يصل بلغة المستخدم أصلاً ({raw:true}).
+     بطاقة الموافقة (approval) تبقى كما هي في النسخة الأحدث. */
+  const raw = approval?.raw === true;
+  AssistantState.messages.push({ id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, role: "assistant", text: raw ? text : t(text), links, actions, cards, approval: raw ? null : approval });
   notifyViews();
 }
 
@@ -404,7 +409,7 @@ const ORDER_STATUS_AR = {
 function fmtDate(v) {
   if (!v) return "";
   const d = v?.seconds ? new Date(v.seconds * 1000) : new Date(v);
-  return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" });
+  return Number.isNaN(d.getTime()) ? String(v) : formatDate(d, { year: "numeric", month: "long", day: "numeric" });
 }
 
 async function executeAction(action, ctx) {
@@ -787,7 +792,7 @@ async function askAiModel(text) {
     const res = await fetch(`${API_BASE}/ai/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ surface: "store", persona: AssistantState.persona, message: text, messages: AssistantState.messages.slice(-7, -1).map((m) => ({ role: m.role, content: m.text })), context: ("أسلوب الرد: " + (AssistantState.persona === "mai" ? "ودود دافئ بعبارات مثل أهلاً بيك وتحب ودلوقتي، بلا مبالغة" : "ودود راقٍ بعبارات مثل حيّاك وش تدوّر والحين، بلا مبالغة") + "\nالشخصية: " + AssistantState.persona + "\nالفئات: " + categories.join("، ") + "\nعناوين من كتالوج الدار: " + catalogTitles.join("، ")).slice(0, 3500) }),
+      body: JSON.stringify({ surface: "store", persona: AssistantState.persona, message: text, language: getLanguage(), messages: AssistantState.messages.slice(-7, -1).map((m) => ({ role: m.role, content: m.text })), context: ("Reply language: " + ({ ar: "Arabic", en: "English", tr: "Turkish" }[getLanguage()] || "Arabic") + " — reply only in this language (book/author names stay as-is).\nأسلوب الرد: " + (AssistantState.persona === "mai" ? "ودود دافئ بعبارات مثل أهلاً بيك وتحب ودلوقتي، بلا مبالغة" : "ودود راقٍ بعبارات مثل حيّاك وش تدوّر والحين، بلا مبالغة") + "\nالشخصية: " + AssistantState.persona + "\nالفئات: " + categories.join("، ") + "\nعناوين من كتالوج الدار: " + catalogTitles.join("، ")).slice(0, 3500) }),
       signal: controller.signal
     });
     let data = await res.json().catch(() => null);
@@ -872,7 +877,7 @@ async function handleUserMessage(rawText, ctx) {
     const handled = await tryDeterministic(text, ctx);
     if (!handled) {
       const aiReply = await askAiModel(text);
-      if (aiReply) { AssistantState.maintenance = null; pushAssistant(aiReply); }
+      if (aiReply) { AssistantState.maintenance = null; pushAssistant(aiReply, [], [], [], { raw: true }); }
       else if (AssistantState.maintenance) {
         const reset = AssistantState.maintenance.resetAt ? Date.parse(AssistantState.maintenance.resetAt) : 0;
         const mins = reset > Date.now() ? Math.max(1, Math.ceil((reset - Date.now()) / 60000)) : 0;
@@ -928,7 +933,7 @@ function renderMessagesHtml() {
         <button type="button" class="sa-rich-card" data-sa-route="${escapeHtml(c.route || "")}">
           ${c.cover ? `<img src="${escapeHtml(c.cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="sa-rich-ico"><i data-lucide="${c.kind === "invoice" ? "receipt" : c.kind === "author" ? "feather" : "book-open"}"></i></span>`}
           <span class="sa-rich-body">
-            <b>${escapeHtml(c.kind === "invoice" ? `فاتورة ${c.code}` : c.title || "")}</b>
+            <b>${escapeHtml(c.kind === "invoice" ? `${t("فاتورة ")}${c.code}` : c.title || "")}</b>
             ${c.author ? `<small>${escapeHtml(c.author)}</small>` : ""}
             ${c.meta ? `<small>${escapeHtml(c.meta)}</small>` : ""}
             ${c.kind === "invoice" ? `<small>${escapeHtml([c.status, c.date].filter(Boolean).join(" · "))}</small>${(c.items || []).map((i) => `<small>${escapeHtml(i)}</small>`).join("")}` : ""}
@@ -940,7 +945,7 @@ function renderMessagesHtml() {
           ${m.links.map((lk) => `
             <button type="button" class="sa-msg-link-chip" data-sa-route="${escapeHtml(lk.route)}">
               <i data-lucide="${escapeHtml(lk.icon || "arrow-left")}"></i>
-              <span>${escapeHtml(lk.label)}</span>
+              <span>${escapeHtml(t(lk.label))}</span>
             </button>
           `).join("")}
         </div>
@@ -950,7 +955,7 @@ function renderMessagesHtml() {
           ${m.actions.map((ac) => `
             <button type="button" class="sa-msg-link-chip" data-sa-action="${escapeHtml(ac.kind)}" data-sa-book="${escapeHtml(ac.bookId || "")}" data-sa-address="${escapeHtml(ac.addressId || "")}">
               <i data-lucide="${escapeHtml(ac.icon || "check")}"></i>
-              <span>${escapeHtml(ac.label)}</span>
+              <span>${escapeHtml(t(ac.label))}</span>
             </button>
           `).join("")}
         </div>
@@ -961,7 +966,7 @@ function renderMessagesHtml() {
   const busyHtml = AssistantState.busy
     ? `
       <div class="sa-typing-pill" role="status" aria-live="polite">
-        <span>${escapeHtml(stateInfo.label)}</span>
+        <span>${escapeHtml(t(stateInfo.label))}</span>
         <span class="sa-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
       </div>
     `
@@ -974,7 +979,7 @@ function renderQuickChipsHtml() {
   return QUICK_SUGGESTIONS.map((item) => `
     <button type="button" class="sa-quick-chip" data-sa-prompt="${escapeHtml(item.prompt)}">
       <i data-lucide="${escapeHtml(item.icon)}"></i>
-      <span>${escapeHtml(item.label)}</span>
+      <span>${escapeHtml(t(item.label))}</span>
     </button>
   `).join("");
 }
@@ -1057,9 +1062,9 @@ export function mountAssistantWidget(ctx = {}) {
           <button type="button" class="icon-only-btn sa-sidebar-toggle" id="sa-btn-sidebar" aria-label="إظهار سجل المحادثات" aria-expanded="false"><i data-lucide="panel-right"></i></button>
           <div class="sa-stage-slot">${buildAvatarHtml(AssistantState.persona, { variant: "chat", state: AssistantState.visualState })}</div>
           <div class="sa-persona-meta">
-            <h3 id="sa-persona-name">${escapeHtml(meta.name)}</h3>
-            <span class="sa-persona-role" id="sa-persona-role">${escapeHtml(meta.role)}</span>
-            <span class="sa-state-caption"><span class="sa-state-dot" aria-hidden="true"></span><span id="sa-state-label">${escapeHtml(st.label)}</span></span>
+            <h3 id="sa-persona-name">${escapeHtml(t(meta.name))}</h3>
+            <span class="sa-persona-role" id="sa-persona-role">${escapeHtml(t(meta.role))}</span>
+            <span class="sa-state-caption"><span class="sa-state-dot" aria-hidden="true"></span><span id="sa-state-label">${escapeHtml(t(st.label))}</span></span>
           </div>
           <div class="sa-panel-head-actions">
             <button type="button" class="icon-only-btn" id="sa-btn-reset-chat" aria-label="محادثة جديدة" title="محادثة جديدة">
@@ -1078,7 +1083,7 @@ export function mountAssistantWidget(ctx = {}) {
           <small id="sa-maintenance-note"></small>
         </div>
         <form class="sa-input-form" id="sa-widget-form">
-          <input type="text" id="sa-widget-input" class="sa-input-field" placeholder="اسأل ${escapeHtml(meta.name)} عن كتاب أو اشتراك..." autocomplete="off" aria-label="اكتب سؤالك للمساعد" />
+          <input type="text" id="sa-widget-input" class="sa-input-field" placeholder="${escapeHtml(t("اسأل"))} ${escapeHtml(t(meta.name))} ${escapeHtml(t("عن كتاب أو اشتراك..."))}" autocomplete="off" aria-label="اكتب سؤالك للمساعد" />
           <button type="submit" class="sa-send-btn" id="sa-send-btn" aria-label="إرسال الرسالة"><i data-lucide="send"></i></button>
         </form>
         <p class="sa-composer-note">لن أنفّذ شراءً أو إلغاءً إلا بعد بطاقة موافقة صريحة منك.</p>
@@ -1107,22 +1112,22 @@ export function mountAssistantWidget(ctx = {}) {
     host.querySelector("#sa-btn-reset-chat")?.addEventListener("click", async () => {
       if (AssistantState.messages.length > 1) {
         const ok = await confirmAction({
-          title: "بدء محادثة جديدة",
-          message: "هل أنت متأكد من مسح المحادثة الحالية وبدء محادثة جديدة؟",
-          confirmText: "نعم، محادثة جديدة",
-          cancelText: "تراجع",
+          title: t("بدء محادثة جديدة"),
+          message: t("هل أنت متأكد من مسح المحادثة الحالية وبدء محادثة جديدة؟"),
+          confirmText: t("نعم، محادثة جديدة"),
+          cancelText: t("تراجع"),
           danger: true
         });
         if (!ok) return;
       }
       const m = getPersonaMeta(AssistantState.persona);
       AssistantState.messages = [{
-        id: `m_${Date.now()}`, role: "assistant", text: m.shortGreeting,
+        id: `m_${Date.now()}`, role: "assistant", text: t(m.shortGreeting),
 links: []
       }];
       setVisualState("welcome", 2200);
       startAssistantLife({ welcome: true });
-      showToast("بدأت محادثة جديدة.", "info", 2000);
+      showToast(t("بدأت محادثة جديدة."), "info", 2000);
     });
     host.querySelector("#sa-widget-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1161,16 +1166,16 @@ links: []
       const panel = host.querySelector("#sa-widget-panel");
       panel?.setAttribute("aria-label", `محادثة المساعد — ${meta.name}`);
       const input = host.querySelector("#sa-widget-input");
-      if (input) input.placeholder = `اسأل ${meta.name} عن كتاب أو اشتراك...`;
+      if (input) input.placeholder = `${t("اسأل")} ${t(meta.name)} ${t("عن كتاب أو اشتراك...")}`;
       renderedPersona = AssistantState.persona;
       renderedMessagesSig = "";
     }
     const nameEl = host.querySelector("#sa-persona-name");
-    if (nameEl && nameEl.textContent !== meta.name) nameEl.textContent = meta.name;
+    if (nameEl && nameEl.textContent !== t(meta.name)) nameEl.textContent = t(meta.name);
     const roleEl = host.querySelector("#sa-persona-role");
-    if (roleEl && roleEl.textContent !== meta.role) roleEl.textContent = meta.role;
+    if (roleEl && roleEl.textContent !== t(meta.role)) roleEl.textContent = t(meta.role);
     const labelEl = host.querySelector("#sa-state-label");
-    if (labelEl && labelEl.textContent !== st.label) labelEl.textContent = st.label;
+    if (labelEl && labelEl.textContent !== t(st.label)) labelEl.textContent = t(st.label);
     const maint = maintenanceActive();
     const maintBox = host.querySelector("#sa-maintenance");
     if (maintBox) {
@@ -1180,7 +1185,7 @@ links: []
       if (cd) cd.textContent = maint ? countdownText() : "";
       if (note) note.textContent = maint && !countdownText() ? "لا نعرف موعد العودة بدقة بعد." : (maint ? "العودة المتوقعة عند انتهاء العدّاد." : "");
     }
-    if (labelEl && maint) labelEl.textContent = "تحت الصيانة مؤقتاً";
+    if (labelEl && maint) labelEl.textContent = t("تحت الصيانة مؤقتاً");
     const histTitle = host.querySelector("#sa-history-title");
     if (histTitle) histTitle.textContent = conversationTitle();
     const inputEl = host.querySelector("#sa-widget-input");
