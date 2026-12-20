@@ -722,7 +722,13 @@ const PDF_ICONS = {
   receipt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>`,
   calendar: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>`,
   shield: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>`,
-  creditCard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>`
+  creditCard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>`,
+  truck: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18h-5"/><path d="M15 8h4l3 5v4a1 1 0 0 1-1 1h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>`,
+  clock: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  hash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>`,
+  tag: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>`,
+  globe: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>`,
+  stamp: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M19 22v-4a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v4"/><path d="M12 15V9"/><path d="M9 9h6a2 2 0 0 0 0-4h-1a2 2 0 0 1-2-2 2 2 0 0 0-2 2H9a2 2 0 0 0 0 4Z"/></svg>`
 };
 
 function safeHexColor(val, fallback) {
@@ -733,8 +739,9 @@ function safeHexColor(val, fallback) {
 }
 
 /**
- * قالب الفاتورة المؤسسي الموحد (PDF)
- * بانر Garnet احترافي مع نصوص بيضاء لإبراز الشعار الأبيض + أيقونات SVG مدمجة + جدول تفصيلي
+ * قالب الفاتورة المؤسسي الموحد (PDF) — تصميم Gemini 2026-12-20:
+ * بانر زجاجي شفاف بإطار أحمر أنيق يُظهر الشعار الأحمر (لا أحمر مصمت)،
+ * بطاقات وجدول وملخص بإطارات حمراء خفيفة، أيقونات SVG، A4 وجوال.
  */
 export function buildOfficialPdfTemplate({
   siteName = "دار صفقات كتابية للنشر والتوزيع",
@@ -752,6 +759,7 @@ export function buildOfficialPdfTemplate({
   subtotalText = "",
   discountLabel = "",
   discountText = "",
+  shippingText = "",
   totalText = "",
   mapsUrl = "",
   footerNote = ""
@@ -766,7 +774,7 @@ export function buildOfficialPdfTemplate({
     const svg = PDF_ICONS[row.icon] || PDF_ICONS.receipt;
     return `
       <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:7px;font-size:12.5px;line-height:1.6;">
-        <span style="color:${safeBrand};display:inline-flex;margin-top:3px;flex-shrink:0;">${svg}</span>
+        <span style="color:#C8102E;display:inline-flex;margin-top:3px;flex-shrink:0;">${svg}</span>
         <div>
           <span style="color:#5E4A4F;">${escapeHtml(row.label)}: </span>
           <strong style="color:${row.accent ? safeBrand : "#211417"};" ${row.ltr ? 'dir="ltr"' : ""}>${escapeHtml(row.value || "—")}</strong>
@@ -776,33 +784,33 @@ export function buildOfficialPdfTemplate({
   };
 
   return `
-    <div dir="rtl" style="max-width:790px;margin:0 auto;background:#FFFFFF;border:1px solid #E8DFDC;border-radius:16px;overflow:hidden;font-family:'IBM Plex Sans Arabic','Tajawal',sans-serif;color:#211417;">
-      <!-- البانر العلوي Garnet الاحترافي بنصوص بيضاء لإبراز الشعار الأبيض -->
-      <div style="background:linear-gradient(135deg,${safeBrand} 0%,${safeDark} 100%);color:#FFFFFF;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
-        <div style="display:flex;align-items:center;gap:14px;">
-          ${safeLogoUrl ? `<img src="${escapeHtml(safeLogoUrl)}" alt="${escapeHtml(siteName)}" style="height:50px;width:auto;max-width:190px;object-fit:contain;display:block;" />` : ""}
+    <div dir="rtl" class="sfq-invoice" style="max-width:794px;margin:0 auto;background:#FFFFFF;border:1.5px solid rgba(200,16,46,0.45);border-radius:14px;overflow:hidden;font-family:'IBM Plex Sans Arabic',sans-serif;color:#18181B;letter-spacing:0;font-variant-numeric:tabular-nums;">
+      <!-- بانر زجاجي شفاف بإطار أحمر: الشعار الأحمر ظاهر بوضوح -->
+      <div class="sfq-invoice-banner" style="margin:14px 14px 0;background:linear-gradient(135deg,rgba(255,255,255,0.72),rgba(254,242,244,0.88));backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);border:1.5px solid rgba(200,16,46,0.55);border-radius:14px;box-shadow:0 10px 30px rgba(200,16,46,0.10),inset 0 1px 0 rgba(255,255,255,0.9);color:#18181B;padding:18px 22px;min-height:104px;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:14px;min-width:0;">
+          ${safeLogoUrl ? `<img src="${escapeHtml(safeLogoUrl)}" alt="${escapeHtml(siteName)}" style="height:46px;width:auto;max-width:152px;object-fit:contain;display:block;" />` : ""}
           <div>
-            <h1 style="font-size:19px;font-weight:800;margin:0;color:#FFFFFF;line-height:1.35;">${escapeHtml(siteName)}</h1>
-            <div style="font-size:12px;color:rgba(255,255,255,0.92);margin-top:3px;">${escapeHtml(docSubtitle)}</div>
+            <h1 style="font-size:20px;font-weight:800;margin:0;color:#990D24;line-height:1.35;">${escapeHtml(siteName)}</h1>
+            <div style="font-size:12.5px;color:#4B5563;margin-top:3px;display:flex;align-items:center;gap:6px;"><span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.receipt}</span>${escapeHtml(docSubtitle)}</div>
           </div>
         </div>
-        <div style="text-align:left;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);border-radius:10px;padding:10px 14px;min-width:185px;">
-          <div style="font-size:10.5px;color:rgba(255,255,255,0.85);">رقم الفاتورة المرجعي</div>
-          <div style="font-size:14.5px;font-weight:800;color:#FFFFFF;margin:2px 0;" dir="ltr">${escapeHtml(invoiceCode)}</div>
-          <div style="font-size:11.5px;color:rgba(255,255,255,0.92);">${escapeHtml(issueDate)}</div>
+        <div style="text-align:left;background:rgba(255,255,255,0.88);border:1px solid rgba(200,16,46,0.45);border-radius:12px;padding:10px 14px;min-width:185px;">
+          <div style="font-size:11px;color:#6B7280;display:flex;align-items:center;gap:5px;"><span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.hash}</span>رقم الفاتورة المرجعي</div>
+          <div style="font-size:15px;font-weight:800;color:#990D24;margin:2px 0;" dir="ltr">${escapeHtml(invoiceCode)}</div>
+          <div style="font-size:11.5px;color:#4B5563;display:flex;align-items:center;gap:5px;"><span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.calendar}</span>${escapeHtml(issueDate)}</div>
         </div>
       </div>
 
       <!-- جسم الفاتورة المنظّم -->
-      <div style="padding:24px 28px;">
+      <div class="sfq-invoice-body" style="padding:20px 28px 28px;">
         <!-- بطاقتان متقابلتان: بيانات العميل + بيانات الوثيقة -->
-        <div style="display:grid;grid-template-columns:1.2fr 0.85fr;gap:14px;margin-bottom:20px;">
-          <div style="background:#FBF7F2;border:1px solid #EFE7E4;border-radius:10px;padding:14px 16px;">
-            <div style="font-size:12px;font-weight:800;color:${safeBrand};margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #EAE0DC;">بيانات العميل</div>
+        <div class="sfq-invoice-parties" style="display:grid;grid-template-columns:1.2fr 0.85fr;gap:14px;margin-bottom:20px;">
+          <div style="background:rgba(255,255,255,0.88);border:1px solid rgba(200,16,46,0.32);border-radius:12px;box-shadow:0 4px 16px rgba(200,16,46,0.05);padding:14px 16px;">
+            <div style="font-size:13.5px;font-weight:800;color:#C8102E;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid rgba(200,16,46,0.25);">بيانات العميل</div>
             ${recipientRows.map(renderInfoRow).join("")}
             ${safeMapsUrl ? `
               <div style="margin-top:8px;padding-top:7px;border-top:1px dashed #E5D9D5;font-size:12px;">
-                <a href="${escapeHtml(safeMapsUrl)}" style="color:${safeBrand};font-weight:700;text-decoration:underline;display:inline-flex;align-items:center;gap:6px;">
+                <a href="${escapeHtml(safeMapsUrl)}" style="color:#C8102E;font-weight:700;text-decoration:underline;display:inline-flex;align-items:center;gap:6px;">
                   <span>${PDF_ICONS.pin}</span>
                   <span>فتح موقع التوصيل على خرائط جوجل</span>
                 </a>
@@ -810,10 +818,10 @@ export function buildOfficialPdfTemplate({
             ` : ""}
           </div>
 
-          <div style="background:#FBF7F2;border:1px solid #EFE7E4;border-radius:10px;padding:14px 16px;">
-            <div style="font-size:12px;font-weight:800;color:${safeBrand};margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #EAE0DC;">تفاصيل الوثيقة</div>
+          <div style="background:rgba(255,255,255,0.88);border:1px solid rgba(200,16,46,0.32);border-radius:12px;box-shadow:0 4px 16px rgba(200,16,46,0.05);padding:14px 16px;">
+            <div style="font-size:13.5px;font-weight:800;color:#C8102E;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid rgba(200,16,46,0.25);">تفاصيل الوثيقة</div>
             ${statusLabel ? `
-              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(158,27,50,0.10);color:${safeBrand};font-size:11.5px;font-weight:700;margin-bottom:10px;">
+              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:#FEF2F4;border:1px solid rgba(200,16,46,0.35);color:#C8102E;font-size:11.5px;font-weight:700;margin-bottom:10px;">
                 ${escapeHtml(statusLabel)}
               </div>
             ` : ""}
@@ -822,17 +830,17 @@ export function buildOfficialPdfTemplate({
         </div>
 
         <!-- جدول البنود التفصيلي -->
-        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:20px;border:1px solid #EFE7E4;border-radius:10px;overflow:hidden;">
+        <table class="sfq-invoice-table" style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:20px;border:1px solid rgba(200,16,46,0.35);border-radius:12px;overflow:hidden;">
           <thead>
-            <tr style="background:#FBF7F2;border-bottom:2px solid ${safeBrand};">
+            <tr style="background:#FEF2F4;border-bottom:2px solid rgba(200,16,46,0.65);">
               ${tableHeaders.map((h) => `
-                <th style="padding:11px 12px;text-align:${h.align === "center" ? "center" : h.align === "left" ? "left" : "right"};font-weight:800;color:#211417;">${escapeHtml(h.label)}</th>
+                <th style="padding:11px 12px;text-align:${h.align === "center" ? "center" : h.align === "left" ? "left" : "right"};font-weight:800;color:#990D24;font-size:11.5px;">${escapeHtml(h.label)}</th>
               `).join("")}
             </tr>
           </thead>
           <tbody>
             ${tableRows.map((cols, idx) => `
-              <tr style="background:${idx % 2 === 0 ? "#FFFFFF" : "#FBF7F2"};border-bottom:1px solid #F1EAE7;">
+              <tr style="background:${idx % 2 === 0 ? "#FFFFFF" : "#FAF8F8"};border-bottom:1px solid rgba(200,16,46,0.14);min-height:48px;">
                 ${cols.map((cell) => `
                   <td style="padding:10px 12px;text-align:${cell.align === "center" ? "center" : cell.align === "left" ? "left" : "right"};${cell.bold ? "font-weight:700;" : ""}" ${cell.ltr ? 'dir="ltr"' : ""}>${escapeHtml(cell.value)}</td>
                 `).join("")}
@@ -843,11 +851,17 @@ export function buildOfficialPdfTemplate({
 
         <!-- ملخص الحساب -->
         <div style="display:flex;justify-content:flex-end;margin-bottom:20px;">
-          <div style="width:310px;background:#FBF7F2;border:1px solid #EFE7E4;border-radius:10px;padding:14px 16px;font-size:13px;line-height:1.9;">
+          <div style="width:310px;background:rgba(255,255,255,0.88);border:1px solid rgba(200,16,46,0.32);border-radius:12px;box-shadow:0 4px 16px rgba(200,16,46,0.05);padding:14px 16px;font-size:13px;line-height:1.9;">
             ${subtotalText ? `
               <div style="display:flex;justify-content:space-between;">
                 <span style="color:#5E4A4F;">المجموع الفرعي:</span>
                 <strong>${escapeHtml(subtotalText)}</strong>
+              </div>
+            ` : ""}
+            ${shippingText ? `
+              <div style="display:flex;justify-content:space-between;">
+                <span style="color:#4B5563;display:inline-flex;align-items:center;gap:5px;"><span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.truck}</span>الشحن:</span>
+                <strong>${escapeHtml(shippingText)}</strong>
               </div>
             ` : ""}
             ${discountText ? `
@@ -856,17 +870,29 @@ export function buildOfficialPdfTemplate({
                 <strong>- ${escapeHtml(discountText)}</strong>
               </div>
             ` : ""}
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:9px;border-top:2px solid ${safeBrand};font-size:16px;color:${safeBrand};">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;background:#FEF2F4;border:1.5px solid rgba(200,16,46,0.85);border-radius:10px;font-size:19px;color:#C8102E;">
               <strong>الإجمالي النهائي:</strong>
               <strong>${escapeHtml(totalText)}</strong>
             </div>
           </div>
         </div>
 
-        <!-- التذييل والشروط -->
-        <div style="display:flex;align-items:flex-start;gap:8px;padding:12px 14px;border-radius:10px;background:#FBF7F2;border:1px solid #EFE7E4;font-size:11.5px;color:#5E4A4F;line-height:1.8;">
-          <span style="color:${safeBrand};margin-top:2px;flex-shrink:0;">${PDF_ICONS.shield}</span>
+        <!-- الشروط والتواصل والختم -->
+        <div style="display:flex;align-items:flex-start;gap:8px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,0.88);border:1px solid rgba(200,16,46,0.32);font-size:11.5px;color:#4B5563;line-height:1.8;margin-bottom:14px;">
+          <span style="color:#C8102E;margin-top:2px;flex-shrink:0;">${PDF_ICONS.shield}</span>
           <div>${escapeHtml(footerNote || `وثيقة إلكترونية رسمية صادرة من ${siteName} — تحتفظ الدار بكامل السجل المرتبط برقم الفاتورة المرجعي.`)}</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:stretch;gap:14px;flex-wrap:wrap;">
+          <div style="font-size:11.5px;color:#4B5563;line-height:1.9;">
+            <div style="display:flex;align-items:center;gap:6px;"><span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.mail}</span><span dir="ltr">info@safaqatkitabiya.com</span></div>
+            <div style="display:flex;align-items:center;gap:6px;"><span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.globe}</span><span dir="ltr">safaqatkitabiya.com</span></div>
+            <div>شكراً لثقتكم بـ${escapeHtml(siteName)}.</div>
+          </div>
+          <div style="min-width:170px;min-height:76px;border:1.5px dashed rgba(200,16,46,0.55);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#990D24;font-size:11.5px;font-weight:700;padding:10px;">
+            <span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.stamp}</span>
+            <span>ختم / توقيع الدار</span>
+            <span style="font-weight:400;color:#6B7280;">فاتورة إلكترونية معتمدة</span>
+          </div>
         </div>
       </div>
     </div>

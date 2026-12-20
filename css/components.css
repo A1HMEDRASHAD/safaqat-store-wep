@@ -1955,3 +1955,20 @@ body.glass-v2 .book-cover-link { border-radius: calc(var(--radius-cover) - 4px);
 .ss-book-card strong{font-size:.78rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ss-book-card small{font-size:.68rem;color:var(--text-muted,#8a7f7a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ss-active{outline:2px solid rgba(155,28,28,.35);outline-offset:-2px}
+
+/* فاتورة Gemini: زجاجي شفاف بإطار أحمر — جوال وطباعة A4 */
+@media (max-width:767px){
+  .sfq-invoice-banner{margin:10px 10px 0!important;padding:14px!important}
+  .sfq-invoice-banner img{height:38px!important}
+  .sfq-invoice-body{padding:16px!important}
+  .sfq-invoice-parties{grid-template-columns:1fr!important}
+  .sfq-invoice-table{font-size:11.5px!important}
+  .sfq-invoice-table th,.sfq-invoice-table td{padding:8px 6px!important}
+}
+@media print{
+  @page{size:A4;margin:12mm 10mm 14mm}
+  .sfq-invoice{max-width:none!important;border-radius:0!important}
+  .sfq-invoice-banner{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:linear-gradient(135deg,#FFFFFF,#FEF2F4)!important;break-inside:avoid}
+  .sfq-invoice-table thead{display:table-header-group}
+  .sfq-invoice-table tr{break-inside:avoid}
+}
