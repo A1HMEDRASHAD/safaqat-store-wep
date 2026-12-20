@@ -14,6 +14,7 @@ import {
   limit,
   increment,
   serverTimestamp,
+  writeBatch,
   loginWithGoogle,
   logoutUser
 } from "../core/firebase-client.js";
@@ -27,7 +28,13 @@ import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.j
 import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { buildOrderWhatsAppText } from "../core/checkout-messages.js";
+import {
+  MAX_ADDRESSES, normalizeAddress, validateAddress, sortAddresses,
+  defaultAddress, planDefaultChange, planDelete, canAddAddress,
+  addressFullLine, addressTitle, addressToCheckout, safeMapsUrl
+} from "../core/address-book.js";
 import { authorAvatarSrc } from "../core/author-avatar.js";
+import { isStrictlyVerifiedAuthor } from "../core/public-book.js";
 import {
   normalizeShippingConfig, normalizeQuote, quoteErrorMessage,
   regionsFor, citiesFor, etaText
@@ -122,6 +129,8 @@ let hubState = {
   shippingSelection: (() => { try { return JSON.parse(localStorage.getItem("safaqat_shipping_selection") || "{}"); } catch (_) { return {}; } })(),
   shippingQuote: null,
   orders: [],
+  addresses: [],
+  addressesUid: null,
   tickets: [],
   mySnippets: []
 };
@@ -151,6 +160,8 @@ export async function render(container, ctx) {
   if (trackedHubUid !== currentUid) {
     trackedHubUid = currentUid;
     hubState.orders = [];
+    hubState.addresses = [];
+    hubState.addressesUid = null;
     lastOrdersSig = "";
     hubState.tickets = [];
     hubState.mySnippets = [];
@@ -194,6 +205,7 @@ export async function render(container, ctx) {
     );
 
     if (hubState.tab === "support") await loadTickets();
+    if (hubState.tab === "addresses") await loadAddresses().catch(() => {});
     if (hubState.tab === "author" && Store.linkedAuthor) await loadMySnippets();
     if (ctx.isStale?.()) return;
   }
@@ -334,6 +346,7 @@ function renderHubContentOnly(container, ctx) {
   if (hubState.tab === "cart") content.innerHTML = renderCartTab();
   else if (hubState.tab === "orders") content.innerHTML = renderOrdersTab();
   else if (hubState.tab === "favorites") content.innerHTML = renderFavoritesTab();
+  else if (hubState.tab === "addresses") content.innerHTML = renderAddressesTab();
   else if (hubState.tab === "author" && Store.linkedAuthor) content.innerHTML = renderAuthorPanelTab();
   else if (hubState.tab === "support") content.innerHTML = renderSupportTab();
   else if (hubState.tab === "settings") content.innerHTML = renderSettingsTab();
@@ -341,6 +354,7 @@ function renderHubContentOnly(container, ctx) {
   if (hubState.tab === "cart") bindCartEvents(container, ctx);
   if (hubState.tab === "orders") bindOrdersEvents(container, ctx);
   if (hubState.tab === "favorites") bindFavoritesEvents(container, ctx);
+  if (hubState.tab === "addresses") bindAddressesEvents(container, ctx);
   if (hubState.tab === "author" && Store.linkedAuthor) bindAuthorEvents(container, ctx);
   if (hubState.tab === "support") bindSupportEvents(container, ctx);
   if (hubState.tab === "settings") bindSettingsEvents(container, ctx);
@@ -487,7 +501,7 @@ function renderHub(container, ctx) {
           <div style="min-width:0;">
             <h1 style="font-size:1.25rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span>${user ? escapeHtml(user.displayName || "صديق صفقات") : "أهلاً بك في صفقات"}</span>
-              ${Store.linkedAuthor ? verifiedBadgeHtml("مؤلف موثّق") : ""}
+              ${isStrictlyVerifiedAuthor(Store.linkedAuthor) ? verifiedBadgeHtml("مؤلف موثّق") : ""}
               ${vip ? `<span class="badge badge-vip"><i data-lucide="crown" style="width:12px;height:12px;"></i><span>مشترك مميز</span></span>` : ""}
             </h1>
             <small class="text-muted ${user ? "ltr-text" : ""}" style="display:inline-flex;align-items:center;gap:5px;margin-top:2px;">
@@ -547,6 +561,10 @@ function renderHub(container, ctx) {
         <i data-lucide="heart"></i>
         <span>المفضلة</span>
       </button>
+      <button type="button" class="pill-btn ${hubState.tab === "addresses" ? "active" : ""}" data-hub-tab="addresses" role="tab" aria-selected="${hubState.tab === "addresses"}">
+        <i data-lucide="map-pin"></i>
+        <span>عناويني</span>
+      </button>
       ${Store.linkedAuthor ? `
         <button type="button" class="pill-btn ${hubState.tab === "author" ? "active" : ""}" data-hub-tab="author" role="tab">
           <i data-lucide="feather"></i>
@@ -567,6 +585,7 @@ function renderHub(container, ctx) {
       ${hubState.tab === "cart" ? renderCartTab() : ""}
       ${hubState.tab === "orders" ? renderOrdersTab() : ""}
       ${hubState.tab === "favorites" ? renderFavoritesTab() : ""}
+      ${hubState.tab === "addresses" ? renderAddressesTab() : ""}
       ${hubState.tab === "author" && Store.linkedAuthor ? renderAuthorPanelTab() : ""}
       ${hubState.tab === "support" ? renderSupportTab() : ""}
       ${hubState.tab === "settings" ? renderSettingsTab() : ""}
@@ -578,13 +597,14 @@ function renderHub(container, ctx) {
       const nextTab = btn.getAttribute("data-hub-tab");
       if (nextTab === hubState.tab || btn.dataset.busy === "1") return;
       hubState.tab = nextTab;
-      if ((hubState.tab === "support" && Store.user) || (hubState.tab === "author" && Store.linkedAuthor)) {
+      if ((hubState.tab === "support" && Store.user) || (hubState.tab === "author" && Store.linkedAuthor) || (hubState.tab === "addresses" && Store.user)) {
         btn.dataset.busy = "1";
         btn.setAttribute("aria-busy", "true");
         const contentHost = container.querySelector("#hub-content");
         if (contentHost) contentHost.innerHTML = `<div class="empty-state" style="padding:28px 16px;"><span class="btn-spinner" aria-hidden="true"></span><p>جارٍ التحميل...</p></div>`;
         try {
           if (hubState.tab === "support" && Store.user) await loadTickets();
+          if (hubState.tab === "addresses" && Store.user) await loadAddresses();
           if (hubState.tab === "author" && Store.linkedAuthor) await loadMySnippets();
         } catch (_) {
           showToast("تعذر تحميل بيانات هذا القسم حالياً.", "danger");
@@ -655,6 +675,8 @@ function renderHub(container, ctx) {
       logoutBtn,
       async () => {
         hubState.manualCoupon = null;
+        hubState.addresses = [];
+        hubState.addressesUid = null;
         hubState.shippingSelection = {};
         hubState.shippingQuote = null;
         try {
@@ -678,6 +700,7 @@ function renderHub(container, ctx) {
   if (hubState.tab === "cart") bindCartEvents(container, ctx);
   if (hubState.tab === "orders") bindOrdersEvents(container, ctx);
   if (hubState.tab === "favorites") bindFavoritesEvents(container, ctx);
+  if (hubState.tab === "addresses") bindAddressesEvents(container, ctx);
   if (hubState.tab === "author" && Store.linkedAuthor) bindAuthorEvents(container, ctx);
   if (hubState.tab === "support") bindSupportEvents(container, ctx);
   if (hubState.tab === "settings") bindSettingsEvents(container, ctx);
@@ -1112,6 +1135,7 @@ function openCheckoutModal(container, ctx) {
     icon: "map-pin",
     bodyHtml: `
       <div id="chk-form-root" class="form-grid">
+        <div class="form-group full-span" id="chk-saved-addresses"></div>
         <div class="form-group full-span">
           <label class="form-label" for="chk-name">
             <i data-lucide="user-round"></i>
@@ -1159,6 +1183,11 @@ function openCheckoutModal(container, ctx) {
           </div>
           <small id="chk-gps-st" class="text-muted"></small>
         </div>
+
+        <label class="form-group full-span" style="display:flex;gap:8px;align-items:center;cursor:pointer;">
+          <input type="checkbox" id="chk-save-address" />
+          <span>احفظ بيانات التوصيل هذه كعنوان جديد في حسابي لطلباتي القادمة</span>
+        </label>
 
         ${onlineOn ? `
         <div class="form-group full-span">
@@ -1235,6 +1264,85 @@ function openCheckoutModal(container, ctx) {
     bindZoneSearch(document, "chk-zone", async (sel) => { checkoutSel = sel; hubState.shippingQuote = null; await paintShipping(); });
     await paintShipping();
   })();
+
+  /* عناوين محفوظة: اختيار بضغطة يعبّئ النموذج والمنطقة وسعر الشحن؛
+   * الافتراضي يُعبَّأ تلقائياً إن كان النموذج فارغاً، والتعديل اليدوي بعده
+   * لا يغيّر العنوان المحفوظ. */
+  let selectedSavedAddressId = "";
+  const paintSavedPicker = () => {
+    const host = document.getElementById("chk-saved-addresses");
+    if (!host) return;
+    const list = hubState.addresses || [];
+    if (!list.length) { host.innerHTML = ""; return; }
+    host.innerHTML = `
+      <label class="form-label"><i data-lucide="map-pin"></i><span>عناوينك المحفوظة</span></label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;">
+        ${list.map((a) => `
+          <button type="button" data-chk-addr="${escapeHtml(a.id)}" aria-pressed="${selectedSavedAddressId === a.id}"
+            style="text-align:right;padding:12px;border-radius:var(--radius-md);cursor:pointer;background:var(--bg-paper);color:inherit;border:${selectedSavedAddressId === a.id ? "2px solid var(--brand-500)" : "1px solid var(--glass-border)"};">
+            <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <strong>${escapeHtml(addressTitle(a))}</strong>
+              ${a.isDefault === true ? `<span class="badge badge-brand">الافتراضي</span>` : ""}
+              ${selectedSavedAddressId === a.id ? `<span class="badge badge-success">مختار</span>` : ""}
+            </span>
+            <span style="display:block;font-size:0.88rem;line-height:1.7;margin-top:4px;">${escapeHtml(a.recipientName || "")} • <span class="ltr-text">${escapeHtml(a.phone || "")}</span><br />${escapeHtml(addressFullLine(a))}</span>
+          </button>`).join("")}
+        <button type="button" data-chk-addr="" aria-pressed="${selectedSavedAddressId === ""}"
+          style="text-align:right;padding:12px;border-radius:var(--radius-md);cursor:pointer;background:var(--bg-paper);color:inherit;border:${selectedSavedAddressId === "" ? "2px solid var(--brand-500)" : "1px dashed var(--glass-border)"};">
+          <strong>عنوان جديد</strong>
+          <span style="display:block;font-size:0.88rem;line-height:1.7;margin-top:4px;">اكتب بيانات توصيل مختلفة لهذا الطلب فقط، أو احفظها في حسابك بالخيار أسفل النموذج.</span>
+        </button>
+      </div>`;
+    refreshIcons(host);
+    host.querySelectorAll("[data-chk-addr]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-chk-addr");
+        if (btn.dataset.busy === "1") return;
+        btn.dataset.busy = "1";
+        btn.setAttribute("aria-busy", "true");
+        try {
+          if (!id) {
+            selectedSavedAddressId = "";
+            paintSavedPicker();
+            showToast("اكتب عنواناً جديداً لهذا الطلب.", "info");
+            return;
+          }
+          const addr = (hubState.addresses || []).find((a) => a.id === id);
+          if (!addr) return showToast("تعذر العثور على هذا العنوان.", "warning");
+          applySavedAddress(addr);
+          showToast(`طُبّق عنوان «${addressTitle(addr)}» على هذا الطلب.`, "success");
+        } finally {
+          delete btn.dataset.busy;
+          btn.removeAttribute("aria-busy");
+        }
+      });
+    });
+  };
+  const applySavedAddress = (addr) => {
+    const fill = addressToCheckout(addr);
+    selectedSavedAddressId = addr.id;
+    document.getElementById("chk-name").value = fill.name;
+    document.getElementById("chk-phone").value = fill.phone;
+    document.getElementById("chk-address").value = fill.detail;
+    document.getElementById("chk-maps-link").value = fill.mapsUrl;
+    checkoutSel = fill.selection;
+    hubState.shippingQuote = null;
+    const zoneInput = document.getElementById("chk-zone");
+    if (zoneInput) zoneInput.value = [fill.selection.country, fill.selection.region, fill.selection.city].filter(Boolean).join(" — ");
+    paintSavedPicker();
+    paintShipping();
+  };
+  loadAddresses().then(() => {
+    if (!document.getElementById("chk-saved-addresses")) return;
+    paintSavedPicker();
+    const def = defaultAddress(hubState.addresses || []);
+    const formEmpty = !document.getElementById("chk-phone")?.value.trim() &&
+      !document.getElementById("chk-address")?.value.trim();
+    if (def && formEmpty) applySavedAddress(def);
+  }).catch(() => {
+    const host = document.getElementById("chk-saved-addresses");
+    if (host) host.innerHTML = `<small class="form-hint">تعذر تحميل عناوينك المحفوظة؛ أكمل بيانات التوصيل يدوياً.</small>`;
+  });
 
   // اختيار طريقة الدفع (يظهر فقط والمفتاح مفعّل؛ عند الاستلام هو الافتراضي دائماً)
   const payOnlineSelected = () =>
@@ -1391,6 +1499,20 @@ function openCheckoutModal(container, ctx) {
             createdAt: new Date(),
             updatedAt: new Date()
           };
+          // حفظ العنوان في الحساب إن اختار العميل ذلك؛ فشله لا يلغي طلباً أُنشئ
+          if (document.getElementById("chk-save-address")?.checked) {
+            try {
+              await saveAddressRecord({
+                recipientName: name, phone,
+                country: shipSel.country, region: shipSel.region, city: shipSel.city, zoneId: shipSel.zoneId || "",
+                detail: address, mapsUrl,
+                isDefault: (hubState.addresses || []).length === 0
+              });
+              showToast("حُفظ العنوان في حسابك لطلباتك القادمة.", "success");
+            } catch (_) {
+              showToast("حُفظ طلبك، وتعذر حفظ العنوان في حسابك؛ أضفه من «عناويني».", "warning");
+            }
+          }
           // الجسر أصدر الفاتورة وأرسلها لبريد العميل عند الإنشاء (غير
           // الإلكتروني؛ الإلكتروني بعد التقاط الدفع). نعرض نتيجتها بصدق.
           let invoiceEmailResult = null;
@@ -1507,6 +1629,288 @@ function openOrderInvoiceModal(order, invoiceEmailResult = null) {
       { loadingText: "جاري التجهيز...", doneText: "جاهزة للطباعة", doneDuration: 700, burst: false }
     );
   });
+}
+
+/* ============================================================================
+ * 1ب. عناوين الشحن المحفوظة سحابياً: users/{uid}/addresses (خاصة بالحساب)
+ * عدة عناوين: إضافة/تعديل/حذف بتأكيد/تعيين افتراضي — الافتراضي واحد دائماً
+ * بدفعة ذرية، وحذف الافتراضي يرقّي أقدم الباقي في الدفعة نفسها.
+ * ========================================================================== */
+
+function addressesCol() {
+  return collection(db, "users", Store.user.uid, "addresses");
+}
+
+async function loadAddresses(force = false) {
+  if (!Store.user?.uid) {
+    hubState.addresses = [];
+    hubState.addressesUid = null;
+    return [];
+  }
+  if (!force && hubState.addressesUid === Store.user.uid) return hubState.addresses;
+  const snap = await getDocs(addressesCol());
+  hubState.addresses = sortAddresses(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  hubState.addressesUid = Store.user.uid;
+  return hubState.addresses;
+}
+
+async function saveAddressRecord(input, existingId = null) {
+  const list = await loadAddresses(true);
+  const data = normalizeAddress(input);
+  if (!existingId && !canAddAddress(list)) {
+    throw new Error(`وصلت الحد الأقصى (${MAX_ADDRESSES} عنواناً). احذف عنواناً قبل إضافة جديد.`);
+  }
+  if (!existingId && list.length === 0) data.isDefault = true;
+  const batch = writeBatch(db);
+  let id = existingId;
+  if (existingId) {
+    batch.update(doc(addressesCol(), existingId), { ...data, updatedAt: serverTimestamp() });
+    // إلغاء افتراضية العنوان الافتراضي لا يترك الحساب بلا افتراضي
+    if (!data.isDefault && list.find((a) => a.id === existingId)?.isDefault === true) {
+      const rest = sortAddresses(list.filter((a) => a.id !== existingId));
+      if (rest[0]) batch.update(doc(addressesCol(), rest[0].id), { isDefault: true, updatedAt: serverTimestamp() });
+      else batch.update(doc(addressesCol(), existingId), { isDefault: true, updatedAt: serverTimestamp() });
+    }
+  } else {
+    const ref = doc(addressesCol());
+    id = ref.id;
+    batch.set(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  }
+  if (data.isDefault) {
+    for (const otherId of planDefaultChange(list, id)) {
+      batch.update(doc(addressesCol(), otherId), { isDefault: false, updatedAt: serverTimestamp() });
+    }
+  }
+  await batch.commit();
+  await loadAddresses(true);
+  return id;
+}
+
+async function setDefaultAddressRecord(id) {
+  const list = await loadAddresses(true);
+  const batch = writeBatch(db);
+  batch.update(doc(addressesCol(), id), { isDefault: true, updatedAt: serverTimestamp() });
+  for (const otherId of planDefaultChange(list, id)) {
+    batch.update(doc(addressesCol(), otherId), { isDefault: false, updatedAt: serverTimestamp() });
+  }
+  await batch.commit();
+  await loadAddresses(true);
+}
+
+async function deleteAddressRecord(id) {
+  const list = await loadAddresses(true);
+  const { promoteId } = planDelete(list, id);
+  const batch = writeBatch(db);
+  batch.delete(doc(addressesCol(), id));
+  if (promoteId) {
+    batch.update(doc(addressesCol(), promoteId), { isDefault: true, updatedAt: serverTimestamp() });
+  }
+  await batch.commit();
+  await loadAddresses(true);
+}
+
+function addressCardHtml(a) {
+  const maps = safeMapsUrl(a.mapsUrl);
+  return `
+    <article class="glass-card section-card" data-addr-card="${escapeHtml(a.id)}"
+      style="padding:14px;display:flex;flex-direction:column;gap:6px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <i data-lucide="map-pin" style="width:17px;height:17px;color:var(--brand-600);flex-shrink:0;"></i>
+        <strong style="font-size:1rem;">${escapeHtml(addressTitle(a))}</strong>
+        ${a.isDefault === true ? `<span class="badge badge-brand"><i data-lucide="star" style="width:12px;height:12px;"></i><span>الافتراضي</span></span>` : ""}
+      </div>
+      <div style="font-size:0.92rem;line-height:1.8;">
+        <div>${escapeHtml(a.recipientName || "—")} • <span class="ltr-text">${escapeHtml(a.phone || "—")}</span></div>
+        <div>${escapeHtml(addressFullLine(a) || "—")}</div>
+        ${a.notes ? `<div class="text-muted">${escapeHtml(a.notes)}</div>` : ""}
+        ${maps ? `<a href="${escapeHtml(maps)}" target="_blank" rel="noopener" style="font-weight:700;color:var(--brand-600);">فتح الموقع على الخريطة</a>` : ""}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+        ${a.isDefault === true ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-addr-default="${escapeHtml(a.id)}" aria-label="تعيين «${escapeHtml(addressTitle(a))}» عنواناً افتراضياً"><i data-lucide="star"></i><span>تعيين افتراضي</span></button>`}
+        <button type="button" class="btn btn-ghost btn-sm" data-addr-edit="${escapeHtml(a.id)}" aria-label="تعديل عنوان «${escapeHtml(addressTitle(a))}»"><i data-lucide="pencil"></i><span>تعديل</span></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-addr-delete="${escapeHtml(a.id)}" aria-label="حذف عنوان «${escapeHtml(addressTitle(a))}»" style="color:var(--danger,#B42318);"><i data-lucide="trash-2"></i><span>حذف</span></button>
+      </div>
+    </article>`;
+}
+
+function renderAddressesTab() {
+  if (!Store.user) {
+    return `
+      <section class="glass-card empty-state">
+        <i data-lucide="map-pin"></i>
+        <h3>عناوينك المحفوظة</h3>
+        <p>سجّل دخولك لحفظ عناوين شحنك في حسابك واختيارها بسرعة عند كل طلب.</p>
+        <button type="button" class="btn btn-primary" id="btn-addr-login">
+          <i data-lucide="log-in"></i><span>تسجيل الدخول</span>
+        </button>
+      </section>`;
+  }
+  const list = hubState.addresses || [];
+  const atMax = !canAddAddress(list);
+  return `
+    <section aria-label="عناوين الشحن المحفوظة">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <h2 class="section-title" style="margin:0;"><i data-lucide="map-pin"></i><span>عناوين الشحن المحفوظة</span></h2>
+          <p class="form-hint" style="margin:4px 0 0;">محفوظة سحابياً في حسابك وحده، وتظهر لك في المتجر وتطبيق SAAD. الافتراضي يُعبَّأ تلقائياً عند الطلب.</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-addr-add" ${atMax ? "disabled" : ""}>
+          <i data-lucide="plus"></i><span>إضافة عنوان</span>
+        </button>
+      </div>
+      ${atMax ? `<p class="form-hint" style="margin-bottom:10px;">وصلت الحد الأقصى (${MAX_ADDRESSES} عنواناً)؛ احذف عنواناً قبل إضافة جديد.</p>` : ""}
+      ${list.length === 0 ? `
+        <section class="glass-card empty-state">
+          <i data-lucide="home"></i>
+          <h3>لا عناوين محفوظة بعد</h3>
+          <p>أضف عنوان منزلك أو عملك مرة واحدة، واختره بضغطة عند كل طلب.</p>
+        </section>` : `
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;">
+          ${list.map((a) => addressCardHtml(a)).join("")}
+        </div>`}
+    </section>`;
+}
+
+function bindAddressesEvents(container, ctx) {
+  container.querySelector("#btn-addr-login")?.addEventListener("click", () =>
+    ctx.promptLogin("سجّل دخولك لحفظ عناوين شحنك في حسابك."));
+  container.querySelector("#btn-addr-add")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    runButtonAction(btn, async () => { openAddressModal(container, ctx, null); return true; },
+      { loadingText: "جارٍ الفتح...", doneText: "تم", burst: false });
+  });
+  container.querySelectorAll("[data-addr-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const addr = (hubState.addresses || []).find((a) => a.id === btn.getAttribute("data-addr-edit"));
+      if (!addr) return showToast("تعذر العثور على هذا العنوان، حدّث الصفحة.", "warning");
+      runButtonAction(btn, async () => { openAddressModal(container, ctx, addr); return true; },
+        { loadingText: "جارٍ الفتح...", doneText: "تم", burst: false });
+    });
+  });
+  container.querySelectorAll("[data-addr-default]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-addr-default");
+      runButtonAction(btn, async () => {
+        try {
+          await setDefaultAddressRecord(id);
+          showToast("أصبح هذا عنوانك الافتراضي للطلبات.", "success");
+          renderHubContentOnly(container, ctx);
+          return true;
+        } catch (err) {
+          showToast(err?.message || "تعذر تعيين العنوان الافتراضي.", "danger");
+          return false;
+        }
+      }, { loadingText: "جارٍ التعيين...", doneText: "تم", burst: false });
+    });
+  });
+  container.querySelectorAll("[data-addr-delete]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-addr-delete");
+      const addr = (hubState.addresses || []).find((a) => a.id === id);
+      const ok = await confirmAction({
+        title: "حذف العنوان",
+        message: `هل أنت متأكد من حذف عنوان «${addressTitle(addr || {})}» نهائياً من حسابك؟${addr?.isDefault ? " وهو الافتراضي حالياً، وسيصبح أقدم عنوان باقٍ هو الافتراضي." : ""}`,
+        confirmText: "نعم، احذف",
+        cancelText: "تراجع",
+        danger: true,
+        icon: "trash-2"
+      });
+      if (!ok) return;
+      runButtonAction(btn, async () => {
+        try {
+          await deleteAddressRecord(id);
+          showToast("حُذف العنوان من حسابك.", "success");
+          renderHubContentOnly(container, ctx);
+          return true;
+        } catch (err) {
+          showToast(err?.message || "تعذر حذف العنوان.", "danger");
+          return false;
+        }
+      }, { loadingText: "جارٍ الحذف...", doneText: "حُذف", burst: false });
+    });
+  });
+}
+
+function openAddressModal(container, ctx, existing = null) {
+  const isEdit = Boolean(existing?.id);
+  let sel = existing
+    ? { country: existing.country || "", region: existing.region || "", city: existing.city || "", zoneId: existing.zoneId || "" }
+    : (profileRegion().country ? profileRegion() : {});
+  const firstAddress = !isEdit && (hubState.addresses || []).length === 0;
+  openModal({
+    title: isEdit ? "تعديل العنوان المحفوظ" : "إضافة عنوان شحن",
+    icon: "map-pin",
+    bodyHtml: `
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="addr-label"><i data-lucide="tag"></i><span>اسم العنوان (المنزل، العمل...)</span></label>
+          <input type="text" id="addr-label" class="form-control" maxlength="40" placeholder="المنزل" value="${escapeHtml(existing?.label || "")}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="addr-name"><i data-lucide="user-round"></i><span>اسم المستلم *</span></label>
+          <input type="text" id="addr-name" class="form-control" value="${escapeHtml(existing?.recipientName || Store.user?.displayName || "")}" />
+        </div>
+        <div class="form-group full-span">
+          <label class="form-label" for="addr-phone"><i data-lucide="phone"></i><span>رقم الجوال / واتساب *</span></label>
+          <input type="tel" id="addr-phone" class="form-control ltr-text" placeholder="9665XXXXXXXX" value="${escapeHtml(existing?.phone || "")}" />
+        </div>
+        <div class="form-group full-span">
+          <label class="form-label" for="addr-zone"><i data-lucide="map-pin"></i><span>منطقة التوصيل *</span></label>
+          ${zoneSearchHtml("addr-zone", sel)}
+          <small class="form-hint">ابحث بمدينتك أو محافظتك في أي مكان بالعالم؛ مناطق الشحن للسعر فقط ولا تمنع الطلب.</small>
+        </div>
+        <div class="form-group full-span">
+          <label class="form-label" for="addr-detail"><i data-lucide="home"></i><span>العنوان التفصيلي (الحي، الشارع، أقرب معلم) *</span></label>
+          <textarea id="addr-detail" class="form-control" placeholder="الحي، الشارع، رقم المبنى، وأقرب معلم...">${escapeHtml(existing?.detail || "")}</textarea>
+        </div>
+        <div class="form-group full-span">
+          <label class="form-label" for="addr-maps"><i data-lucide="locate-fixed"></i><span>رابط الموقع على الخريطة (اختياري)</span></label>
+          <input type="url" id="addr-maps" class="form-control ltr-text" placeholder="https://maps.google.com/?q=..." value="${escapeHtml(existing?.mapsUrl || "")}" />
+        </div>
+        <div class="form-group full-span">
+          <label class="form-label" for="addr-notes"><i data-lucide="notebook-pen"></i><span>ملاحظات للمندوب (اختياري)</span></label>
+          <input type="text" id="addr-notes" class="form-control" maxlength="300" placeholder="الاتصال قبل الوصول..." value="${escapeHtml(existing?.notes || "")}" />
+        </div>
+        <label class="form-group full-span" style="display:flex;gap:8px;align-items:center;cursor:pointer;">
+          <input type="checkbox" id="addr-default" ${existing?.isDefault || firstAddress ? "checked" : ""} />
+          <span>اجعله عنواني الافتراضي عند الطلب${firstAddress ? " (أول عنوان يُحفظ افتراضياً تلقائياً)" : ""}</span>
+        </label>
+      </div>`,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost" id="btn-addr-cancel"><i data-lucide="x"></i><span>إلغاء</span></button>
+      <button type="button" class="btn btn-primary" id="btn-addr-save"><i data-lucide="check"></i><span>${isEdit ? "حفظ التعديل" : "حفظ العنوان"}</span></button>`
+  });
+  refreshShippingConfig(container, ctx).then(() => {
+    bindZoneSearch(document, "addr-zone", async (picked) => { sel = picked; });
+  }).catch(() => bindZoneSearch(document, "addr-zone", async (picked) => { sel = picked; }));
+  document.getElementById("btn-addr-cancel").onclick = closeModal;
+  const saveBtn = document.getElementById("btn-addr-save");
+  saveBtn.onclick = () => {
+    const input = {
+      label: document.getElementById("addr-label").value,
+      recipientName: document.getElementById("addr-name").value,
+      phone: document.getElementById("addr-phone").value,
+      country: sel.country || "", region: sel.region || "", city: sel.city || "", zoneId: sel.zoneId || "",
+      detail: document.getElementById("addr-detail").value,
+      mapsUrl: document.getElementById("addr-maps").value,
+      notes: document.getElementById("addr-notes").value,
+      isDefault: document.getElementById("addr-default").checked
+    };
+    const errors = validateAddress(input);
+    if (errors.length) return showToast(errors[0], "warning");
+    runButtonAction(saveBtn, async () => {
+      try {
+        await saveAddressRecord(input, existing?.id || null);
+        closeModal();
+        showToast(isEdit ? "حُفظ تعديل العنوان في حسابك." : "حُفظ العنوان في حسابك.", "success");
+        if (hubState.tab === "addresses") renderHubContentOnly(container, ctx);
+        return true;
+      } catch (err) {
+        showToast(err?.message || "تعذر حفظ العنوان حالياً.", "danger");
+        return false;
+      }
+    }, { loadingText: "جارٍ الحفظ...", doneText: "تم الحفظ", burst: false });
+  };
 }
 
 /* ============================================================================
@@ -1888,7 +2292,7 @@ function renderFavoritesTab() {
                 <div style="min-width:0;flex:1;">
                   <strong style="display:flex;align-items:center;gap:4px;">
                     <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</span>
-                    ${(a.isVerified || a.linkedEmail) ? verifiedBadgeHtml() : ""}
+                    ${isStrictlyVerifiedAuthor(a) ? verifiedBadgeHtml() : ""}
                   </strong>
                   <small class="text-muted tabular-nums">${safeCount(a.followersCount)} متابع</small>
                 </div>

@@ -17,7 +17,7 @@ import {
 } from "../core/store.js";
 import { authorHref, contractHref, saadAuthorPath, saadOpenInAppUrl } from "../core/links.js";
 import { authorAvatarSrc, authorBannerSrc } from "../core/author-avatar.js";
-import { sanitizePublicBook } from "../core/public-book.js";
+import { sanitizePublicBook, isStrictlyVerifiedAuthor } from "../core/public-book.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
   refreshIcons,
@@ -28,6 +28,8 @@ import {
   formatDateArabic,
   updateSeoMeta,
   verifiedBadgeHtml,
+  openModal,
+  closeModal,
   getSocialMeta,
   runButtonAction,
   triggerActionBurst
@@ -139,7 +141,7 @@ export async function renderList(container, ctx) {
 
     grid.innerHTML = list.map((a) => {
       const booksCount = authorBookCounts?.[a.id] ?? Store.books.filter((b) => b.authorId === a.id).length;
-      const verified = a.isVerified || Boolean(a.linkedEmail);
+      const verified = isStrictlyVerifiedAuthor(a);
       const isFollowing = Store.followedAuthors.has(a.id);
 
       return `
@@ -260,7 +262,7 @@ export async function renderDetail(container, ctx) {
     .filter((s) => s.hiddenByAdmin !== true)
     .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
-  const verified = author.isVerified || Boolean(author.linkedEmail);
+  const verified = isStrictlyVerifiedAuthor(author);
   const socials = Object.entries(author.socialLinks || {}).filter(([, url]) => Boolean(safeUrl(url)));
   const shareBase = (
     Store.settings.appLinks?.webBaseUrl ||
@@ -462,6 +464,14 @@ export async function renderDetail(container, ctx) {
         <p style="color:var(--text-secondary);line-height:1.85;margin-top:16px;padding-top:14px;border-top:1px solid var(--glass-border);">
           ${escapeHtml(author.bio || "كاتب ومؤلف في دار صفقات كتابية للنشر والتوزيع.")}
         </p>
+        ${verified ? "" : `
+          <p style="margin-top:10px;">
+            <button type="button" class="link-btn" id="btn-author-verify-request" style="font-size:0.88rem;color:var(--brand-600);display:inline-flex;align-items:center;gap:6px;">
+              <i data-lucide="badge-check" style="width:15px;height:15px;"></i>
+              <span>هل أنت هذا الكاتب؟ وثّق حسابك</span>
+            </button>
+          </p>
+        `}
       </div>
     </section>
 
@@ -542,6 +552,48 @@ export async function renderDetail(container, ctx) {
 
   const followBtn = container.querySelector("#btn-follow-author");
   followBtn?.addEventListener("click", () => handleToggleFollow(followBtn));
+
+  container.querySelector("#btn-author-verify-request")?.addEventListener("click", () => {
+    const message = [
+      "السلام عليكم دار صفقات كتابية،",
+      "أنا الكاتب/ة [الاسم]، وأرغب في توثيق حسابي ككاتب لدى الدار.",
+      "بريدي الإلكتروني: [البريد]",
+      "أرجو إرشادي إلى الخطوات التالية، وشكراً لكم."
+    ].join("\n");
+    openModal({
+      title: "توثيق حساب الكاتب",
+      icon: "badge-check",
+      bodyHtml: `
+        <p style="line-height:1.9;color:var(--text-secondary);">
+          تواصل مع دار صفقات كتابية عبر قنوات التواصل الرسمية للدار، وأرسل لها
+          الرسالة التالية بعد تعبئة اسمك وبريدك الإلكتروني مكان [الاسم] و[البريد].
+          ستتحقق الدار من هويتك وأعمالك ثم ترد عليك بالخطوات التالية.
+        </p>
+        <div class="form-group" style="margin-top:14px;">
+          <label class="form-label" for="verify-request-message">رسالة جاهزة للإرسال</label>
+          <textarea id="verify-request-message" class="form-control" rows="5" readonly>${escapeHtml(message)}</textarea>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-ghost" id="btn-verify-request-close">إغلاق</button>
+        <button type="button" class="btn btn-primary" id="btn-verify-request-copy">
+          <i data-lucide="copy"></i><span>نسخ الرسالة</span>
+        </button>
+      `
+    });
+    document.getElementById("btn-verify-request-close")?.addEventListener("click", closeModal);
+    document.getElementById("btn-verify-request-copy")?.addEventListener("click", async () => {
+      const field = document.getElementById("verify-request-message");
+      try {
+        await navigator.clipboard.writeText(field?.value || message);
+        showToast("تم نسخ الرسالة، عبّئ اسمك وبريدك ثم أرسلها إلى الدار.", "success");
+      } catch (_) {
+        field?.focus();
+        field?.select();
+        showToast("حدّدنا الرسالة لك، انسخها يدوياً ثم أرسلها إلى الدار.", "info", 3000);
+      }
+    });
+  });
 
   const shareBtn = container.querySelector("#btn-share-author-page");
   shareBtn?.addEventListener("click", () => shareAuthorPage(shareBtn));

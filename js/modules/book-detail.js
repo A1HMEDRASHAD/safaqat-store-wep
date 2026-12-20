@@ -24,6 +24,7 @@ import {
   recordInterestSignal,
   isVipSubscriber,
   isAuthorVerified,
+  isBookAuthorVerified,
   ensureContracts,
   feature
 } from "../core/store.js";
@@ -52,6 +53,7 @@ import {
   triggerActionBurst
 } from "../core/ui.js";
 import { stripEmoji } from "../core/safe.js";
+import { isStrictlyVerifiedAuthor } from "../core/public-book.js";
 import { contractHref, serverBookHref, saadBookPath, saadOpenInAppUrl } from "../core/links.js";
 
 function triggerSmartDeepLink(book) {
@@ -243,7 +245,7 @@ export async function render(container, ctx) {
     : null;
 
   const isFav = Store.favorites.has(book.id);
-  const authorVerified = isAuthorVerified(book.authorId) || book.authorVerified === true;
+  const authorVerified = isBookAuthorVerified(book);
 
   const rerenderSameBook = () =>
     render(container, { ...ctx, autoOpenApp: false, _skipViewCount: true });
@@ -823,7 +825,7 @@ export async function render(container, ctx) {
           userId: Store.user.uid,
           userEmail: (Store.user.email || "").toLowerCase(),
           userName: Store.linkedAuthor?.name || Store.user.displayName || "قارئ",
-          isVerifiedAuthor: Boolean(Store.linkedAuthor),
+          isVerifiedAuthor: isStrictlyVerifiedAuthor(Store.linkedAuthor),
           text,
           likesCount: 0,
           likedBy: [],
@@ -890,7 +892,7 @@ export async function render(container, ctx) {
               userId: Store.user.uid,
               userEmail: (Store.user.email || "").toLowerCase(),
               userName: Store.linkedAuthor?.name || Store.user.displayName || "قارئ",
-              isVerifiedAuthor: Boolean(Store.linkedAuthor),
+              isVerifiedAuthor: isStrictlyVerifiedAuthor(Store.linkedAuthor),
               text,
               likesCount: 0,
               likedBy: [],
@@ -971,7 +973,7 @@ export async function render(container, ctx) {
 function renderCommentNode(c, replies) {
   const liked = Store.user && (c.likedBy || []).includes(Store.user.uid);
   const mine = Store.user && c.userId === Store.user.uid;
-  const verified = c.isVerifiedAuthor || isAuthorVerified(c.userEmail);
+  const verified = isAuthorVerified(c.userEmail);
 
   return `
     <div style="padding:14px;border-radius:var(--r-card-sm,16px);background:var(--bg-paper-alt);border:1px solid var(--card-border);">
@@ -1007,7 +1009,7 @@ function renderCommentNode(c, replies) {
         <div style="margin-top:10px;padding-right:14px;border-right:2px solid var(--brand-soft);display:flex;flex-direction:column;gap:8px;">
           ${replies.map((rep) => {
             const repMine = Store.user && rep.userId === Store.user.uid;
-            const repVer = rep.isVerifiedAuthor || isAuthorVerified(rep.userEmail);
+            const repVer = isAuthorVerified(rep.userEmail);
             return `
               <div style="padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg-paper);border:1px solid var(--glass-border);">
                 <div style="display:flex;justify-content:space-between;font-size:0.84rem;gap:8px;">

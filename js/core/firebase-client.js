@@ -25,7 +25,8 @@ import {
   increment,
   arrayUnion,
   arrayRemove,
-  serverTimestamp
+  serverTimestamp,
+  writeBatch
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -78,5 +79,6 @@ export {
   increment,
   arrayUnion,
   arrayRemove,
-  serverTimestamp
+  serverTimestamp,
+  writeBatch
 };

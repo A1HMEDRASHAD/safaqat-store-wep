@@ -22,7 +22,8 @@ import { safeUrl } from "./safe.js";
 import {
   sanitizePublicBook,
   normalizePublicAuthor,
-  authorForPublicCache
+  authorForPublicCache,
+  isStrictlyVerifiedAuthor
 } from "./public-book.js";
 import { applyCurrencyConfig, couponCurrencyError } from "./currency.js";
 import { normalizeFeatures, isFeatureOn } from "./features.js";
@@ -336,9 +337,17 @@ export async function refreshFeatures({ timeoutMs = 4000 } = {}) {
 export function isAuthorVerified(authorIdOrEmail) {
   if (!authorIdOrEmail) return false;
   const low = String(authorIdOrEmail).toLowerCase().trim();
+  // verifiedAuthorEmails لا تُبنى إلا من مؤلفين مستوفين الشرطين معاً
   if (Store.verifiedAuthorEmails.has(low)) return true;
   const found = Store.authors.find((a) => a.id === authorIdOrEmail);
-  return Boolean(found && (found.isVerified || found.linkedEmail));
+  return isStrictlyVerifiedAuthor(found);
+}
+
+/** شارة كتاب: سجل مؤلفه الصارم، أو علما الجسر معاً على الكتاب نفسه. */
+export function isBookAuthorVerified(book) {
+  if (!book) return false;
+  if (isAuthorVerified(book.authorId)) return true;
+  return book.authorVerified === true && book.authorHasLinkedEmail === true;
 }
 
 /**
@@ -388,7 +397,7 @@ function saveBootCache() {
 function rebuildVerifiedEmails() {
   Store.verifiedAuthorEmails = new Set(
     Store.authors
-      .filter((a) => (a.isVerified || a.linkedEmail) && a.linkedEmail)
+      .filter((a) => isStrictlyVerifiedAuthor(a) && a.linkedEmail)
       .map((a) => a.linkedEmail.toLowerCase().trim())
   );
 }
@@ -515,7 +524,12 @@ export async function loadInitialCoreData() {
       const byAuthor = new Map();
       for (const b of catalogBooks) {
         if (b.authorId && b.authorName && !byAuthor.has(b.authorId)) {
-          byAuthor.set(b.authorId, { id: b.authorId, name: b.authorName, isVerified: Boolean(b.authorVerified) });
+          byAuthor.set(b.authorId, {
+            id: b.authorId,
+            name: b.authorName,
+            isVerified: b.authorVerified === true,
+            hasLinkedEmail: b.authorHasLinkedEmail === true
+          });
         }
       }
       const known = new Map(Store.authors.map((a) => [a.id, a]));

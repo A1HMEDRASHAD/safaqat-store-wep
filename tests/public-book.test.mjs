@@ -6,7 +6,8 @@ import {
   PRIVATE_BOOK_FIELDS,
   sanitizePublicBook,
   normalizePublicAuthor,
-  authorForPublicCache
+  authorForPublicCache,
+  isStrictlyVerifiedAuthor
 } from "../js/core/public-book.js";
 
 const PRIVATE_VALUES = {
@@ -59,14 +60,36 @@ test("hasEbook/hasDigitalCopy derive from hasEbook or availability only", () => 
   assertNoPrivateFields(legacy);
 });
 
-test("author verification normalizes to isVerified and cache drops linkedEmail", () => {
-  const author = normalizePublicAuthor({ id: "a1", name: "مؤلف", linkedEmail: "a@example.invalid" });
-  assert.equal(author.isVerified, true);
-  const cached = authorForPublicCache(author);
+test("author badge is strict AND: isVerified===true and linkedEmail together", () => {
+  // الشرطان معاً فقط
+  const both = normalizePublicAuthor({ id: "a1", name: "مؤلف", isVerified: true, linkedEmail: "a@example.invalid" });
+  assert.equal(both.isVerified, true);
+  assert.equal(isStrictlyVerifiedAuthor(both), true);
+  const cached = authorForPublicCache(both);
   assert.equal(cached.isVerified, true);
+  assert.equal(cached.hasLinkedEmail, true);
   assert.equal("linkedEmail" in cached, false);
   assert.equal(JSON.stringify(cached).includes("a@example.invalid"), false);
-  assert.equal(normalizePublicAuthor({ id: "a2" }).isVerified, false);
+  assert.equal(isStrictlyVerifiedAuthor(cached), true);
+  // أي شرط ناقص = لا شارة أبداً
+  for (const partial of [
+    { id: "a2", isVerified: true },
+    { id: "a3", isVerified: true, linkedEmail: "  " },
+    { id: "a4", linkedEmail: "a@example.invalid" },
+    { id: "a5", isVerified: false, linkedEmail: "a@example.invalid" },
+    { id: "a6" },
+    { id: "a7", isVerified: "true", linkedEmail: "a@example.invalid" }
+  ]) {
+    assert.equal(normalizePublicAuthor(partial).isVerified, false, JSON.stringify(partial));
+    assert.equal(isStrictlyVerifiedAuthor(partial), false, JSON.stringify(partial));
+  }
+  // علم كتاب واحد لا يكفي
+  assert.equal(sanitizePublicBook({ id: "b", authorVerified: true }).authorVerified, false);
+  assert.equal(sanitizePublicBook({ id: "b", authorHasLinkedEmail: true }).authorVerified, false);
+  assert.equal(
+    sanitizePublicBook({ id: "b", authorVerified: true, authorHasLinkedEmail: true }).authorVerified,
+    true
+  );
 });
 
 /* حارس مصدر: يمنع عودة الحقول الخاصة إلى حالة الكتاب العامة أو كتابتها في books.
@@ -116,8 +139,8 @@ test("guard: every book fetch path routes through sanitizePublicBook", () => {
   assert.match(store, /data\.books\.map\(\(b\) => sanitizePublicBook\(/);
   const authors = readFileSync("js/modules/authors-view.js", "utf8");
   assert.match(authors, /authorBooksSnap\.docs\s*\.map\(sanitizePublicBook\)/);
-  // شارة التوثيق عبر authorId/authorVerified لا عبر بريد الكتاب
+  // شارة التوثيق الصارمة عبر isBookAuthorVerified لا عبر بريد الكتاب
   for (const file of ["js/modules/home-view.js", "js/modules/book-detail.js"]) {
-    assert.match(readFileSync(file, "utf8"), /isAuthorVerified\(book\.authorId\)/);
+    assert.match(readFileSync(file, "utf8"), /isBookAuthorVerified\(book\)/);
   }
 });

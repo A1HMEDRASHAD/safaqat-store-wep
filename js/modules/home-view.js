@@ -4,7 +4,7 @@ import {
   toggleFavoriteBook,
   setBooksViewMode,
   isVipSubscriber,
-  isAuthorVerified,
+  isBookAuthorVerified,
   ensureBundles,
   ensureEvents,
   ensureDistributors,
@@ -16,6 +16,7 @@ import { serverBookHref, authorHref, SISTER_LINKS } from "../core/links.js";
 import { buildContractCardHtml } from "./contracts-view.js";
 import { buildBookBundleHtml, bindBookBundleEvents } from "./book-bundles.js";
 import { authorAvatarSrc } from "../core/author-avatar.js";
+import { isStrictlyVerifiedAuthor } from "../core/public-book.js";
 import {
   refreshIcons,
   escapeHtml,
@@ -49,7 +50,7 @@ export function buildBookCardHtml(book) {
   const discountPct = hasDiscount
     ? Math.round(((book.oldPaperPrice - book.paperPrice) / book.oldPaperPrice) * 100)
     : 0;
-  const authorVerified = isAuthorVerified(book.authorId) || book.authorVerified === true;
+  const authorVerified = isBookAuthorVerified(book);
 
   return `
     <article class="glass-card book-card ${book.isFeatured ? "is-featured-book" : ""}" data-open-book="${escapeHtml(book.id)}">
@@ -602,7 +603,7 @@ export async function render(container, ctx) {
               <div style="min-width:0;flex:1;">
                 <h3 style="font-size:0.98rem;display:flex;align-items:center;gap:5px;">
                   <a href="${escapeHtml(authorHref(a.id))}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</a>
-                  ${(a.isVerified || a.linkedEmail) ? verifiedBadgeHtml() : ""}
+                  ${isStrictlyVerifiedAuthor(a) ? verifiedBadgeHtml() : ""}
                 </h3>
                 <p class="text-muted" style="font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">
                   ${escapeHtml(a.bio || "كاتب لدى دار صفقات كتابية")}
