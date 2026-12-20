@@ -5,25 +5,25 @@
 
 :root {
   /* 1. الهوية الديناميكية (تُحقن لحظياً عبر store.js) */
-  --brand-500: #C62828;
-  --brand-600: #A51D24;
-  --brand-400: #DA3E3E;
-  --brand-soft: rgba(198, 40, 40, 0.10);
-  --brand-glow: rgba(198, 40, 40, 0.28);
+  --brand-500: #C4324B;
+  --brand-600: #A3243A;
+  --brand-400: #D94F67;
+  --brand-soft: rgba(196, 50, 75, 0.10);
+  --brand-glow: rgba(196, 50, 75, 0.24);
 
   /* متغيرات مشتقة احتياطية للمتصفحات القديمة (تتكيّف تلقائياً بالأسفل عند دعم color-mix) */
-  --brand-surface: rgba(198, 40, 40, 0.055);
-  --brand-border: rgba(198, 40, 40, 0.22);
-  --brand-halo: rgba(198, 40, 40, 0.24);
-  --brand-halo-strong: rgba(198, 40, 40, 0.38);
+  --brand-surface: rgba(196, 50, 75, 0.055);
+  --brand-border: rgba(196, 50, 75, 0.22);
+  --brand-halo: rgba(196, 50, 75, 0.20);
+  --brand-halo-strong: rgba(196, 50, 75, 0.30);
 
   /* 2. إعدادات الزجاجية وموجات الأثير الخلفية */
-  --glass-blur: 22px;
-  --glass-opacity: 0.78;
-  --motif-opacity: 0.055;
-  --aether-wave-1: rgba(198, 40, 40, 0.11);
-  --aether-wave-2: rgba(217, 119, 6, 0.075);
-  --aether-wave-3: rgba(165, 29, 36, 0.08);
+  --glass-blur: 18px;
+  --glass-opacity: 0.84;
+  --motif-opacity: 0.04;
+  --aether-wave-1: rgba(196, 50, 75, 0.09);
+  --aether-wave-2: rgba(217, 119, 6, 0.06);
+  --aether-wave-3: rgba(163, 36, 58, 0.06);
 
   /* 3. الخلفيات النهارية والأسطح الزجاجية */
   --bg-paper: #FAF7F5;
@@ -82,12 +82,12 @@
   --safe-top: env(safe-area-inset-top, 0px);
 
   /* 9. الزوايا الهندسية المتناسقة */
-  --radius-xs: 8px;
-  --radius-sm: 12px;
+  --radius-xs: 12px;
+  --radius-sm: 14px;
   --radius-md: 18px;
-  --radius-lg: 24px;
-  --radius-xl: 30px;
-  --radius-pill: 999px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
 
   /* 10. فيزياء الحركة ومنحنيات النابض (GPU-Friendly) */
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
@@ -257,7 +257,7 @@ textarea:focus-visible {
 
 /* اللوك الزجاجي v2 (خلف مفتاح design.glass_v2): متغيرات الإطار الشفاف واللمعة */
 :root {
-  --glass-frame-gradient: linear-gradient(135deg, rgba(255,255,255,.9), rgba(255,255,255,.28) 42%, rgba(198,40,40,.20));
+  --glass-frame-gradient: linear-gradient(135deg, rgba(255,255,255,.9), rgba(255,255,255,.28) 42%, rgba(196,50,75,.20));
   --glass-inner-highlight: inset 0 1px 0 rgba(255,255,255,.92), inset 0 0 0 1px rgba(255,255,255,.38);
   --glass-cover-sheen: linear-gradient(115deg, rgba(255,255,255,.30), transparent 44%);
   --glass-blur-strong: 28px;

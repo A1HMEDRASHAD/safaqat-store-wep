@@ -60,7 +60,7 @@ export function isOpPending(key) {
 }
 
 export const DEFAULT_LABELS = {
-  appName: "ص",
+  appName: "SAAD",
   siteName: "دار صفقات كتابية للنشر والتوزيع",
   booksSection: "المكتبة والإصدارات",
   ebooksSection: "الكتب الإلكترونية",
@@ -69,20 +69,20 @@ export const DEFAULT_LABELS = {
   offersSection: "العروض والباكجات",
   eventsSection: "المعارض والفعاليات",
   distributionSection: "نقاط التوزيع والمكتبات",
-  readInAppBtn: "اقرأها رقمياً في تطبيق ص",
+  readInAppBtn: "اقرأها رقمياً في تطبيق SAAD",
   buyPaperBtn: "أضف الورقي للسلة",
   confirmWhatsappBtn: "تأكيد الطلب عبر واتساب لتسريع التجهيز",
   similarBooksTitle: "أعمال ممكن تعجبك",
-  appPromoTitle: "ليه لازم تثبّت تطبيق ص؟",
+  appPromoTitle: "ليه لازم تثبّت تطبيق SAAD؟",
   appPromoSubtitle: "مكتبتك الكاملة في جيبك — اقرأ كتبك المفضلة والملفات المحلية واسمع أي بودكاست في العالم بكل سهولة."
 };
 
 export const DEFAULT_BRANDING = {
-  primaryColor: "#C62828",
-  primaryDark: "#A51D24",
-  glassBlurPx: 22,
-  glassOpacity: 0.78,
-  motifOpacity: 0.055,
+  primaryColor: "#C4324B",
+  primaryDark: "#A3243A",
+  glassBlurPx: 16,
+  glassOpacity: 0.82,
+  motifOpacity: 0.04,
   logoUrl: "",
   ogImageUrl: "",
   previewImageUrl: "",
@@ -91,12 +91,12 @@ export const DEFAULT_BRANDING = {
   hero: {
     showText: true,
     badge: "دار صفقات كتابية للنشر والتوزيع",
-    title: "كتابك الورقي لحد باب بيتك، والرقمي في تطبيق ص",
+    title: "كتابك الورقي لحد باب بيتك، والرقمي في تطبيق SAAD",
     subtitle: "لفّ في أحدث الروايات والإصدارات واطلبها بكل سهولة، أو اشترك واقرأها في أي وقت من تطبيقنا."
   },
   appPromo: {
     enabled: true,
-    title: "ليه لازم تثبّت تطبيق ص؟",
+    title: "ليه لازم تثبّت تطبيق SAAD؟",
     subtitle: "تجربة قراءة عربية مريحة، بودكاست عالمي من غير تقطيع، ودفتر ملاحظاتك السحابي في مكان واحد.",
     features: [
       "قارئ محترف للكتب المحمية وملفات PDF من غير تقطيع حروف",
@@ -285,47 +285,52 @@ const FEATURES_URL = "https://api.safaqatkitabiya.com/features";
  * عند التعذّر تبقى آخر خريطة معروفة (كاش الإقلاع) ولا تُمسح.
  * يعيد { ok, changed, changedKeys }.
  */
+let featuresInflight = null;
 export async function refreshFeatures({ timeoutMs = 4000 } = {}) {
-  let data = null;
-  try {
-    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  if (featuresInflight) return featuresInflight;
+  featuresInflight = (async () => {
+    let data = null;
     try {
-      const res = await fetch(FEATURES_URL, { cache: "no-store", signal: ctrl?.signal });
-      if (!res.ok) return { ok: false, changed: false, changedKeys: [] };
-      data = await res.json();
-    } finally {
-      if (timer) clearTimeout(timer);
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      try {
+        const res = await fetch(FEATURES_URL, { signal: ctrl?.signal });
+        if (!res.ok) return { ok: false, changed: false, changedKeys: [] };
+        data = await res.json();
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    } catch (_) {
+      return { ok: false, changed: false, changedKeys: [] };
     }
-  } catch (_) {
-    return { ok: false, changed: false, changedKeys: [] };
-  }
-  if (!data || typeof data !== "object" || !data.flags || typeof data.flags !== "object") {
-    return { ok: false, changed: false, changedKeys: [] };
-  }
-  // عملة المتجر من الجسر مع الميزات: انعكاس فوري بلا انتظار Firestore
-  let currencyChanged = false;
-  if (data.currency?.baseCurrency) {
-    Store.currencyConfig = data.currency;
-    currencyChanged = applyCurrencyConfig(Store.settings, data.currency);
-  }
-  const previewImg = data.previewImageUrl || data.ogImageUrl || data.branding?.previewImageUrl || data.branding?.ogImageUrl || "";
-  if (previewImg && previewImg !== Store.branding.ogImageUrl) {
-    Store.branding = { ...Store.branding, ogImageUrl: previewImg, previewImageUrl: previewImg };
-    applyDynamicBranding();
-  }
-  const next = normalizeFeatures(data);
-  const prev = Store.features || {};
-  const changedKeys = [...new Set([...Object.keys(prev), ...Object.keys(next)])]
-    .filter((k) => prev[k] !== next[k]);
-  Store.features = next;
-  applyFeatureChrome();
-  if (currencyChanged) notifyStore();
-  if (changedKeys.length) {
-    saveBootCache();
-    notifyStore();
-  }
-  return { ok: true, changed: changedKeys.length > 0, changedKeys };
+    if (!data || typeof data !== "object" || !data.flags || typeof data.flags !== "object") {
+      return { ok: false, changed: false, changedKeys: [] };
+    }
+    // عملة المتجر من الجسر مع الميزات: انعكاس فوري بلا انتظار Firestore
+    let currencyChanged = false;
+    if (data.currency?.baseCurrency) {
+      Store.currencyConfig = data.currency;
+      currencyChanged = applyCurrencyConfig(Store.settings, data.currency);
+    }
+    const previewImg = data.previewImageUrl || data.ogImageUrl || data.branding?.previewImageUrl || data.branding?.ogImageUrl || "";
+    if (previewImg && previewImg !== Store.branding.ogImageUrl) {
+      Store.branding = { ...Store.branding, ogImageUrl: previewImg, previewImageUrl: previewImg };
+      applyDynamicBranding();
+    }
+    const next = normalizeFeatures(data);
+    const prev = Store.features || {};
+    const changedKeys = [...new Set([...Object.keys(prev), ...Object.keys(next)])]
+      .filter((k) => prev[k] !== next[k]);
+    Store.features = next;
+    applyFeatureChrome();
+    if (currencyChanged) notifyStore();
+    if (changedKeys.length) {
+      saveBootCache();
+      notifyStore();
+    }
+    return { ok: true, changed: changedKeys.length > 0, changedKeys };
+  })().finally(() => { featuresInflight = null; });
+  return featuresInflight;
 }
 
 export function isAuthorVerified(authorIdOrEmail) {
@@ -400,7 +405,7 @@ export function loadCatalogApi({ timeoutMs = 6000 } = {}) {
       const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
       let data;
       try {
-        const res = await fetch(CATALOG_URL, { cache: "no-store", signal: ctrl?.signal });
+        const res = await fetch(CATALOG_URL, { signal: ctrl?.signal });
         if (!res.ok) return null;
         data = await res.json();
       } finally { if (timer) clearTimeout(timer); }
@@ -726,9 +731,15 @@ export function getAutoCouponFor(scopeList = ["all"]) {
  * تطبيق الهوية والألوان والهالات والزجاجية من استوديو المطور لحظياً
  * ========================================================================== */
 
+function sanitizeBrandHex(hex, fallback) {
+  const s = String(hex || "").trim();
+  if (/^#[0-9a-f]{6}$/i.test(s)) return s;
+  if (/^#[0-9a-f]{3}$/i.test(s)) return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+  return fallback;
+}
+
 function hexToRgba(hex, alpha) {
-  const clean = String(hex || "#C62828").replace("#", "");
-  if (clean.length !== 6) return `rgba(198, 40, 40, ${alpha})`;
+  const clean = sanitizeBrandHex(hex, "#C4324B").slice(1);
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
@@ -738,24 +749,37 @@ function hexToRgba(hex, alpha) {
 export function applyDynamicBranding() {
   const root = document.documentElement;
   const b = Store.branding;
-  const primary = b.primaryColor || "#C62828";
-  const dark = b.primaryDark || "#A51D24";
+  const isDark = root.getAttribute("data-sfq-theme") === "dark";
+  const rawPrimary = sanitizeBrandHex(b.primaryColor, "#C4324B");
+  const rawDark = sanitizeBrandHex(b.primaryDark, "#A3243A");
+  // ترقية درجات الأحمر القديمة والغارنيت الأغمق تلقائياً لهوية Garnet الأخف (المرحلة 7)
+  const upPrimary = rawPrimary.toUpperCase();
+  const upDark = rawDark.toUpperCase();
+  const primary = (upPrimary === "#C62828" || upPrimary === "#9E1B32" || upPrimary === "#9B1C1C") ? "#C4324B" : rawPrimary;
+  const dark = (upDark === "#A51D24" || upDark === "#991B1B" || upDark === "#7E1428" || upDark === "#8E1414") ? "#A3243A" : rawDark;
 
-  root.style.setProperty("--brand-500", primary);
-  root.style.setProperty("--brand-600", dark);
-  root.style.setProperty("--brand-soft", hexToRgba(primary, 0.1));
-  root.style.setProperty("--brand-glow", hexToRgba(primary, 0.28));
-  root.style.setProperty("--brand-surface", hexToRgba(primary, 0.055));
-  root.style.setProperty("--brand-border", hexToRgba(primary, 0.22));
-  root.style.setProperty("--brand-halo", hexToRgba(primary, 0.24));
-  root.style.setProperty("--brand-halo-strong", hexToRgba(primary, 0.38));
-  root.style.setProperty("--aether-wave-1", hexToRgba(primary, 0.11));
-  root.style.setProperty("--aether-wave-3", hexToRgba(dark, 0.08));
-  root.style.setProperty("--glass-blur", `${Number(b.glassBlurPx ?? 22)}px`);
-  root.style.setProperty("--glass-opacity", String(Number(b.glassOpacity ?? 0.78)));
-  root.style.setProperty("--motif-opacity", String(Number(b.motifOpacity ?? 0.055)));
+  if (isDark) {
+    // في الوضع الداكن لا نطغى بمتغيرات الفاتح inline على :root[data-sfq-theme="dark"]
+    for (const prop of ["--brand-500", "--brand-600", "--brand-soft", "--brand-glow", "--brand-surface", "--brand-border", "--brand-halo", "--brand-halo-strong", "--aether-wave-1", "--aether-wave-3"]) {
+      root.style.removeProperty(prop);
+    }
+  } else {
+    root.style.setProperty("--brand-500", primary);
+    root.style.setProperty("--brand-600", dark);
+    root.style.setProperty("--brand-soft", hexToRgba(primary, 0.10));
+    root.style.setProperty("--brand-glow", hexToRgba(primary, 0.24));
+    root.style.setProperty("--brand-surface", hexToRgba(primary, 0.055));
+    root.style.setProperty("--brand-border", hexToRgba(primary, 0.22));
+    root.style.setProperty("--brand-halo", hexToRgba(primary, 0.20));
+    root.style.setProperty("--brand-halo-strong", hexToRgba(primary, 0.30));
+    root.style.setProperty("--aether-wave-1", hexToRgba(primary, 0.08));
+    root.style.setProperty("--aether-wave-3", hexToRgba(dark, 0.05));
+  }
+  root.style.setProperty("--glass-blur", `${Math.max(8, Math.min(24, Number(b.glassBlurPx ?? 16)))}px`);
+  root.style.setProperty("--glass-opacity", String(Math.max(0.5, Math.min(0.98, Number(b.glassOpacity ?? 0.82)))));
+  root.style.setProperty("--motif-opacity", String(Math.max(0, Math.min(0.12, Number(b.motifOpacity ?? 0.04)))));
 
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", primary);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark ? "#140E10" : primary);
 
   const previewImg = safeUrl(b.ogImageUrl || b.previewImageUrl || b.shareImageUrl || b.socialImageUrl);
   if (previewImg) {
@@ -816,8 +840,16 @@ export async function syncUserSession(firebaseUser) {
       window.addEventListener("focus", window.__safaqatSessionFocus);
     }
   } else if (wasUser) {
-    /* حذف الجلسة عند خروج فعلي فقط، لا عند إقلاع زائر في تبويب آخر */
-    try { localStorage.removeItem(VIP_CACHE_KEY); } catch (_) {}
+    /* حذف الجلسة والبيانات المحلية الخاصة بالحساب عند خروج فعلي فقط (حماية الأجهزة المشتركة) */
+    try {
+      localStorage.removeItem(VIP_CACHE_KEY);
+      localStorage.removeItem("safaqat_shipping_selection");
+      localStorage.removeItem("safaqat_recent_searches");
+      sessionStorage.removeItem("safaqat_pending_paypal");
+    } catch (_) {}
+    window.__safaqatUserDocUnsub?.();
+    window.__safaqatUserDocUnsub = null;
+    clearInterval(window.__safaqatSessionTimer);
     fetch("https://api.safaqatkitabiya.com/session/bridge", { method: "DELETE", credentials: "include" }).catch(() => {});
   }
   if (!firebaseUser) {
@@ -841,7 +873,17 @@ export async function syncUserSession(firebaseUser) {
 
   if (mySeq !== sessionSyncSeq) return;
 
-  if (!userSnap?.exists()) {
+  if (!userSnap) {
+    /* فشل مؤقت في جلب وثيقة المستخدم: لا نكتب مصفوفات favorites/followedAuthors فارغة أبداً */
+    Store.userProfile = {
+      uid: firebaseUser.uid,
+      email,
+      displayName: firebaseUser.displayName || email.split("@")[0],
+      photoURL: firebaseUser.photoURL || firebaseUser.providerData?.find((p) => p?.photoURL)?.photoURL || "",
+      favorites: [],
+      followedAuthors: []
+    };
+  } else if (!userSnap.exists()) {
     const profile = {
       uid: firebaseUser.uid,
       email,

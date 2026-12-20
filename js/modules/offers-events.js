@@ -64,7 +64,7 @@ function buildStoredBundleCardHtml(bnd, currency) {
   return `
     <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;">
       ${bnd.coverUrl
-        ? `<img src="${escapeHtml(safeUrl(bnd.coverUrl))}" style="width:100%;height:185px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(bnd.title)}" loading="lazy" />`
+        ? `<img src="${escapeHtml(safeUrl(bnd.coverUrl))}" style="width:100%;height:185px;object-fit:cover;border-radius:var(--r-media, 6px);" alt="${escapeHtml(bnd.title)}" loading="lazy" decoding="async" />`
         : `<div style="height:132px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="gift" class="icon-float" style="width:36px;height:36px;"></i></div>`
       }
 
@@ -250,7 +250,7 @@ export async function renderBundle(container, ctx) {
         </span>
         <a class="btn btn-ghost btn-sm" href="${escapeHtml(saadOpenInAppUrl(saadAutoBundlePath(books.map((b) => b.id)), Store.settings.appLinks || {}, navigator.userAgent || ""))}">
           <i data-lucide="smartphone"></i>
-          <span>افتح الباكج في صاد</span>
+          <span>افتح الباكج في SAAD</span>
         </a>
       </div>
       ${buildBookBundleCardHtml(books, { shared: true })}
@@ -302,7 +302,7 @@ export async function renderBundle(container, ctx) {
         <span style="display:inline-flex;gap:8px;flex-wrap:wrap;">
           <a class="btn btn-ghost btn-sm" href="${escapeHtml(saadOpenInAppUrl(saadStoredBundlePath(bnd.id), Store.settings.appLinks || {}, navigator.userAgent || ""))}">
             <i data-lucide="smartphone"></i>
-            <span>افتح الباكج في صاد</span>
+            <span>افتح الباكج في SAAD</span>
           </a>
           <a class="btn btn-ghost btn-sm" href="${escapeHtml(pageHref("offers"))}">
             <i data-lucide="arrow-right"></i>
@@ -412,7 +412,7 @@ export async function renderOffers(container, ctx) {
     <!-- إبراز عضوية الاشتراك كعرض توفير مؤسسي داخل صفحة العروض -->
     ${buildSubscriptionShowcaseHtml({
       eyebrow: "عرض القراءة غير المحدودة",
-      headline: `وفّر أكثر مع اشتراك تطبيق «${escapeHtml(Store.labels.appName || "ص")}»`,
+      headline: `وفّر أكثر مع اشتراك تطبيق «${escapeHtml(Store.labels.appName || "SAAD")}»`,
       ctaLabel: "اكتشف باقات الاشتراك"
     })}
   `;
@@ -496,7 +496,7 @@ export async function renderEvents(container, ctx) {
           const meta = EVENT_TYPE_META[ev.type] || EVENT_TYPE_META.event;
           return `
             <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:11px;">
-              ${ev.imageUrl ? `<img src="${escapeHtml(safeUrl(ev.imageUrl))}" style="width:100%;height:185px;object-fit:cover;border-radius:14px;" alt="${escapeHtml(ev.title)}" loading="lazy" />` : ""}
+              ${ev.imageUrl ? `<img src="${escapeHtml(safeUrl(ev.imageUrl))}" style="width:100%;height:185px;object-fit:cover;border-radius:var(--r-media, 6px);" alt="${escapeHtml(ev.title)}" loading="lazy" decoding="async" />` : ""}
 
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span class="badge badge-brand">

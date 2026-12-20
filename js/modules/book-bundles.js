@@ -88,7 +88,7 @@ export function buildBookBundleCardHtml(picks, { categoryName = "", shared = fal
         ${picks.map((b) => `
           <a class="book-bundle-cover" href="${escapeHtml(bookHref(b.id))}" tabindex="-1">
             ${b.coverUrl
-              ? `<img src="${escapeHtml(safeUrl(b.coverUrl))}" alt="" loading="lazy" />`
+              ? `<img src="${escapeHtml(safeUrl(b.coverUrl))}" alt="" loading="lazy" decoding="async" width="96" height="144" />`
               : `<span class="book-cover-placeholder"><i data-lucide="book-open"></i></span>`}
           </a>
         `).join("")}

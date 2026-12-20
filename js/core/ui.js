@@ -243,7 +243,7 @@ export function renderMorphingDock(items, { activeId = null, mode = "main" } = {
 
   requestAnimationFrame(() => {
     const activeBtn = wrap.querySelector(".dock-icon-btn.active");
-    if (activeBtn && mode === "main") {
+    if (activeBtn && mode === "main" && getComputedStyle(indicator).opacity !== "0") {
       moveDockIndicatorTo(activeBtn);
     } else {
       indicator.classList.remove("visible");
@@ -255,6 +255,7 @@ export function moveDockIndicatorTo(btnEl) {
   const indicator = document.getElementById("dock-pill-indicator");
   const dock = document.getElementById("store-dock");
   if (!indicator || !dock || !btnEl) return;
+  if (getComputedStyle(indicator).opacity === "0") return;
   const dockRect = dock.getBoundingClientRect();
   const btnRect = btnEl.getBoundingClientRect();
   indicator.style.width = `${btnRect.width}px`;
@@ -332,24 +333,40 @@ export function bind3DBookInteractions(root) {
     let autoSpin = true;
     let resumeTimer = null;
 
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let rafId = null;
+    let visible = true;
+
     const applyTransform = () => {
       el.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
     };
 
     const tick = () => {
+      rafId = null;
       if (!document.body.contains(el)) {
         if (resumeTimer) clearTimeout(resumeTimer);
         return;
       }
-      if (!document.hidden && autoSpin && !dragging) {
-        rotY = (rotY + 0.35) % 360;
-        applyTransform();
+      if (reducedMotion || !visible || document.hidden || !autoSpin || dragging) return;
+      rotY = (rotY + 0.35) % 360;
+      applyTransform();
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const ensureLoop = () => {
+      if (!rafId && !reducedMotion && visible && !document.hidden && autoSpin && !dragging) {
+        rafId = requestAnimationFrame(tick);
       }
-      requestAnimationFrame(tick);
     };
 
     applyTransform();
-    requestAnimationFrame(tick);
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((entries) => {
+        visible = Boolean(entries[0]?.isIntersecting);
+        if (visible) ensureLoop();
+      }, { threshold: 0.05 }).observe(el);
+    }
+    ensureLoop();
 
     const onDown = (e) => {
       if (resumeTimer) {
@@ -381,7 +398,10 @@ export function bind3DBookInteractions(root) {
       el.classList.remove("dragging");
       if (resumeTimer) clearTimeout(resumeTimer);
       resumeTimer = setTimeout(() => {
-        if (!dragging) autoSpin = true;
+        if (!dragging) {
+          autoSpin = true;
+          ensureLoop();
+        }
       }, 4000);
     };
 
@@ -393,10 +413,10 @@ export function bind3DBookInteractions(root) {
 }
 
 /* ============================================================================
- * 5. مكعب أيقونة تطبيق «ص» 360°
+ * 5. مكعب أيقونة تطبيق SAAD 360°
  * ========================================================================== */
 
-export function build3DAppCubeHtml(iconUrl, appName = "ص") {
+export function build3DAppCubeHtml(iconUrl, appName = "SAAD") {
   const safeIcon = safeUrl(iconUrl);
   const faceInner = safeIcon
     ? `<img src="${escapeHtml(safeIcon)}" alt="تطبيق ${escapeHtml(appName)}" />`
@@ -698,16 +718,23 @@ const PDF_ICONS = {
   creditCard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>`
 };
 
+function safeHexColor(val, fallback) {
+  const s = String(val || "").trim();
+  if (/^#[0-9a-f]{6}$/i.test(s)) return s;
+  if (/^#[0-9a-f]{3}$/i.test(s)) return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+  return fallback;
+}
+
 /**
  * قالب الفاتورة المؤسسي الموحد (PDF)
- * بانر أحمر احترافي مع نصوص بيضاء لإبراز الشعار الأبيض + أيقونات SVG مدمجة + جدول تفصيلي
+ * بانر Garnet احترافي مع نصوص بيضاء لإبراز الشعار الأبيض + أيقونات SVG مدمجة + جدول تفصيلي
  */
 export function buildOfficialPdfTemplate({
   siteName = "دار صفقات كتابية للنشر والتوزيع",
   docSubtitle = "فاتورة عميل رسمية معتمدة",
   logoUrl = "",
-  brandColor = "#C62828",
-  brandDark = "#991B1B",
+  brandColor = "#C4324B",
+  brandDark = "#A3243A",
   invoiceCode = "",
   issueDate = "—",
   statusLabel = "",
@@ -722,25 +749,29 @@ export function buildOfficialPdfTemplate({
   mapsUrl = "",
   footerNote = ""
 }) {
+  const rawPrimary = safeHexColor(brandColor, "#C4324B");
+  const rawDark = safeHexColor(brandDark, "#A3243A");
+  const safeBrand = (rawPrimary.toUpperCase() === "#C62828" || rawPrimary.toUpperCase() === "#9E1B32") ? "#C4324B" : rawPrimary;
+  const safeDark = (rawDark.toUpperCase() === "#A51D24" || rawDark.toUpperCase() === "#991B1B" || rawDark.toUpperCase() === "#7E1428") ? "#A3243A" : rawDark;
   const safeLogoUrl = safeUrl(logoUrl);
   const safeMapsUrl = safeUrl(mapsUrl);
   const renderInfoRow = (row) => {
     const svg = PDF_ICONS[row.icon] || PDF_ICONS.receipt;
     return `
       <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:7px;font-size:12.5px;line-height:1.6;">
-        <span style="color:${brandColor};display:inline-flex;margin-top:3px;flex-shrink:0;">${svg}</span>
+        <span style="color:${safeBrand};display:inline-flex;margin-top:3px;flex-shrink:0;">${svg}</span>
         <div>
-          <span style="color:#6B6060;">${escapeHtml(row.label)}: </span>
-          <strong style="color:#1C1616;${row.accent ? `color:${brandColor};` : ""}" ${row.ltr ? 'dir="ltr"' : ""}>${escapeHtml(row.value || "—")}</strong>
+          <span style="color:#5E4A4F;">${escapeHtml(row.label)}: </span>
+          <strong style="color:${row.accent ? safeBrand : "#211417"};" ${row.ltr ? 'dir="ltr"' : ""}>${escapeHtml(row.value || "—")}</strong>
         </div>
       </div>
     `;
   };
 
   return `
-    <div dir="rtl" style="max-width:790px;margin:0 auto;background:#FFFFFF;border:1px solid #E8DFDC;border-radius:20px;overflow:hidden;font-family:'IBM Plex Sans Arabic','Tajawal',sans-serif;color:#1C1616;">
-      <!-- البانر العلوي الأحمر الاحترافي بنصوص بيضاء لإبراز الشعار الأبيض -->
-      <div style="background:linear-gradient(135deg,${brandColor} 0%,${brandDark} 100%);color:#FFFFFF;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
+    <div dir="rtl" style="max-width:790px;margin:0 auto;background:#FFFFFF;border:1px solid #E8DFDC;border-radius:16px;overflow:hidden;font-family:'IBM Plex Sans Arabic','Tajawal',sans-serif;color:#211417;">
+      <!-- البانر العلوي Garnet الاحترافي بنصوص بيضاء لإبراز الشعار الأبيض -->
+      <div style="background:linear-gradient(135deg,${safeBrand} 0%,${safeDark} 100%);color:#FFFFFF;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
         <div style="display:flex;align-items:center;gap:14px;">
           ${safeLogoUrl ? `<img src="${escapeHtml(safeLogoUrl)}" alt="${escapeHtml(siteName)}" style="height:50px;width:auto;max-width:190px;object-fit:contain;display:block;" />` : ""}
           <div>
@@ -748,7 +779,7 @@ export function buildOfficialPdfTemplate({
             <div style="font-size:12px;color:rgba(255,255,255,0.92);margin-top:3px;">${escapeHtml(docSubtitle)}</div>
           </div>
         </div>
-        <div style="text-align:left;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);border-radius:12px;padding:10px 14px;min-width:185px;">
+        <div style="text-align:left;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);border-radius:10px;padding:10px 14px;min-width:185px;">
           <div style="font-size:10.5px;color:rgba(255,255,255,0.85);">رقم الفاتورة المرجعي</div>
           <div style="font-size:14.5px;font-weight:800;color:#FFFFFF;margin:2px 0;" dir="ltr">${escapeHtml(invoiceCode)}</div>
           <div style="font-size:11.5px;color:rgba(255,255,255,0.92);">${escapeHtml(issueDate)}</div>
@@ -759,12 +790,12 @@ export function buildOfficialPdfTemplate({
       <div style="padding:24px 28px;">
         <!-- بطاقتان متقابلتان: بيانات العميل + بيانات الوثيقة -->
         <div style="display:grid;grid-template-columns:1.2fr 0.85fr;gap:14px;margin-bottom:20px;">
-          <div style="background:#FAF7F5;border:1px solid #EFE7E4;border-radius:14px;padding:14px 16px;">
-            <div style="font-size:12px;font-weight:800;color:${brandColor};margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #EAE0DC;">بيانات العميل</div>
+          <div style="background:#FBF7F2;border:1px solid #EFE7E4;border-radius:10px;padding:14px 16px;">
+            <div style="font-size:12px;font-weight:800;color:${safeBrand};margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #EAE0DC;">بيانات العميل</div>
             ${recipientRows.map(renderInfoRow).join("")}
             ${safeMapsUrl ? `
               <div style="margin-top:8px;padding-top:7px;border-top:1px dashed #E5D9D5;font-size:12px;">
-                <a href="${escapeHtml(safeMapsUrl)}" style="color:${brandColor};font-weight:700;text-decoration:underline;display:inline-flex;align-items:center;gap:6px;">
+                <a href="${escapeHtml(safeMapsUrl)}" style="color:${safeBrand};font-weight:700;text-decoration:underline;display:inline-flex;align-items:center;gap:6px;">
                   <span>${PDF_ICONS.pin}</span>
                   <span>فتح موقع التوصيل على خرائط جوجل</span>
                 </a>
@@ -772,10 +803,10 @@ export function buildOfficialPdfTemplate({
             ` : ""}
           </div>
 
-          <div style="background:#FAF7F5;border:1px solid #EFE7E4;border-radius:14px;padding:14px 16px;">
-            <div style="font-size:12px;font-weight:800;color:${brandColor};margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #EAE0DC;">تفاصيل الوثيقة</div>
+          <div style="background:#FBF7F2;border:1px solid #EFE7E4;border-radius:10px;padding:14px 16px;">
+            <div style="font-size:12px;font-weight:800;color:${safeBrand};margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #EAE0DC;">تفاصيل الوثيقة</div>
             ${statusLabel ? `
-              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(198,40,40,0.10);color:${brandColor};font-size:11.5px;font-weight:700;margin-bottom:10px;">
+              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(158,27,50,0.10);color:${safeBrand};font-size:11.5px;font-weight:700;margin-bottom:10px;">
                 ${escapeHtml(statusLabel)}
               </div>
             ` : ""}
@@ -784,19 +815,19 @@ export function buildOfficialPdfTemplate({
         </div>
 
         <!-- جدول البنود التفصيلي -->
-        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:20px;border:1px solid #EFE7E4;border-radius:12px;overflow:hidden;">
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:20px;border:1px solid #EFE7E4;border-radius:10px;overflow:hidden;">
           <thead>
-            <tr style="background:#FAF7F5;border-bottom:2px solid ${brandColor};">
+            <tr style="background:#FBF7F2;border-bottom:2px solid ${safeBrand};">
               ${tableHeaders.map((h) => `
-                <th style="padding:11px 12px;text-align:${h.align || "right"};font-weight:800;color:#2C2222;">${escapeHtml(h.label)}</th>
+                <th style="padding:11px 12px;text-align:${h.align === "center" ? "center" : h.align === "left" ? "left" : "right"};font-weight:800;color:#211417;">${escapeHtml(h.label)}</th>
               `).join("")}
             </tr>
           </thead>
           <tbody>
             ${tableRows.map((cols, idx) => `
-              <tr style="background:${idx % 2 === 0 ? "#FFFFFF" : "#FCF9F8"};border-bottom:1px solid #F1EAE7;">
+              <tr style="background:${idx % 2 === 0 ? "#FFFFFF" : "#FBF7F2"};border-bottom:1px solid #F1EAE7;">
                 ${cols.map((cell) => `
-                  <td style="padding:10px 12px;text-align:${cell.align || "right"};${cell.bold ? "font-weight:700;" : ""}" ${cell.ltr ? 'dir="ltr"' : ""}>${escapeHtml(cell.value)}</td>
+                  <td style="padding:10px 12px;text-align:${cell.align === "center" ? "center" : cell.align === "left" ? "left" : "right"};${cell.bold ? "font-weight:700;" : ""}" ${cell.ltr ? 'dir="ltr"' : ""}>${escapeHtml(cell.value)}</td>
                 `).join("")}
               </tr>
             `).join("")}
@@ -805,10 +836,10 @@ export function buildOfficialPdfTemplate({
 
         <!-- ملخص الحساب -->
         <div style="display:flex;justify-content:flex-end;margin-bottom:20px;">
-          <div style="width:310px;background:#FAF7F5;border:1px solid #EFE7E4;border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.9;">
+          <div style="width:310px;background:#FBF7F2;border:1px solid #EFE7E4;border-radius:10px;padding:14px 16px;font-size:13px;line-height:1.9;">
             ${subtotalText ? `
               <div style="display:flex;justify-content:space-between;">
-                <span style="color:#6B6060;">المجموع الفرعي:</span>
+                <span style="color:#5E4A4F;">المجموع الفرعي:</span>
                 <strong>${escapeHtml(subtotalText)}</strong>
               </div>
             ` : ""}
@@ -818,7 +849,7 @@ export function buildOfficialPdfTemplate({
                 <strong>- ${escapeHtml(discountText)}</strong>
               </div>
             ` : ""}
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:9px;border-top:2px solid ${brandColor};font-size:16px;color:${brandColor};">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:9px;border-top:2px solid ${safeBrand};font-size:16px;color:${safeBrand};">
               <strong>الإجمالي النهائي:</strong>
               <strong>${escapeHtml(totalText)}</strong>
             </div>
@@ -826,8 +857,8 @@ export function buildOfficialPdfTemplate({
         </div>
 
         <!-- التذييل والشروط -->
-        <div style="display:flex;align-items:flex-start;gap:8px;padding:12px 14px;border-radius:12px;background:#FCF9F8;border:1px solid #EFE7E4;font-size:11.5px;color:#5D5151;line-height:1.8;">
-          <span style="color:${brandColor};margin-top:2px;flex-shrink:0;">${PDF_ICONS.shield}</span>
+        <div style="display:flex;align-items:flex-start;gap:8px;padding:12px 14px;border-radius:10px;background:#FBF7F2;border:1px solid #EFE7E4;font-size:11.5px;color:#5E4A4F;line-height:1.8;">
+          <span style="color:${safeBrand};margin-top:2px;flex-shrink:0;">${PDF_ICONS.shield}</span>
           <div>${escapeHtml(footerNote || `وثيقة إلكترونية رسمية صادرة من ${siteName} — تحتفظ الدار بكامل السجل المرتبط برقم الفاتورة المرجعي.`)}</div>
         </div>
       </div>

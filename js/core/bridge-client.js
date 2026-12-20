@@ -1,6 +1,6 @@
 import { getFreshIdToken } from "./firebase-client.js";
 
-export const BRIDGE_BASE_URL = "https://safaqat-bridge.a1hmedrashad.workers.dev";
+export const BRIDGE_BASE_URL = "https://api.safaqatkitabiya.com";
 
 async function postFile(file, folder, oldKey = "") {
   const token = await getFreshIdToken();
@@ -43,18 +43,10 @@ export async function deleteFromBridge(key) {
 }
 
 /**
- * رفع صورة إيصال التحويل البنكي للاشتراكات
+ * رفع صورة إيصال التحويل البنكي للاشتراكات في المسار الخاص فقط (لا بديل عام).
  */
 export async function uploadTransferReceipt(file) {
-  try {
-    return await postFile(file, "public/receipts");
-  } catch (err) {
-    // في حال لم يُضف مجلد receipts بعد في قائمة الجسر، يرفع بأمان إلى مجلد الصور العام
-    if (err.status === 400 || err.status === 403) {
-      return await postFile(file, "public/avatars");
-    }
-    throw err;
-  }
+  return await postFile(file, "private/receipts");
 }
 
 async function bridgePost(path, payload, { idempotencyKey = "" } = {}) {
@@ -117,14 +109,24 @@ export async function cancelAutoRenewViaBridge() {
 }
 
 let paymentsConfigCache = null;
+let paymentsConfigAt = 0;
+let paymentsConfigPromise = null;
+const CONFIG_TTL_MS = 5 * 60 * 1000;
 /** إعداد الدفع العام من الجسر (شحن ثابت حالي وحالة الدفع) بلا أسرار. */
 export async function getPaymentsConfig() {
-  if (paymentsConfigCache) return paymentsConfigCache;
-  const res = await fetch(`${BRIDGE_BASE_URL}/payments/config`, { cache: "no-store" });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) throw new Error(data.message || "تعذر قراءة إعداد الدفع.");
-  paymentsConfigCache = data;
-  return data;
+  if (paymentsConfigCache && Date.now() - paymentsConfigAt < CONFIG_TTL_MS) return paymentsConfigCache;
+  if (paymentsConfigPromise) return paymentsConfigPromise;
+  paymentsConfigPromise = (async () => {
+    const res = await fetch(`${BRIDGE_BASE_URL}/payments/config`, {
+      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) throw new Error(data.message || "تعذر قراءة إعداد الدفع.");
+    paymentsConfigCache = data;
+    paymentsConfigAt = Date.now();
+    return data;
+  })().finally(() => { paymentsConfigPromise = null; });
+  return paymentsConfigPromise;
 }
 
 const PENDING_PAYMENT_KEY = "safaqat_pending_paypal";
@@ -201,18 +203,31 @@ export async function requestInvoiceEmail(kind, id) {
 }
 
 /* مناطق الشحن العامة: إعداد للعرض واقتباس خادمي؛ لا سعر من المتصفح. */
+let shippingConfigCache = null;
+let shippingConfigAt = 0;
+let shippingConfigPromise = null;
 export async function getShippingConfig() {
-  const res = await fetch(`${BRIDGE_BASE_URL}/shipping/config`, {
-    cache: "no-store",
-    signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) {
-    const err = new Error(data.message || `تعذر قراءة إعداد الشحن (${res.status}).`);
-    err.status = res.status; err.code = data.code || ""; err.data = data;
-    throw err;
-  }
-  return data;
+  if (shippingConfigCache && Date.now() - shippingConfigAt < CONFIG_TTL_MS) return shippingConfigCache;
+  if (shippingConfigPromise) return shippingConfigPromise;
+  shippingConfigPromise = (async () => {
+    const res = await fetch(`${BRIDGE_BASE_URL}/shipping/config`, {
+      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      const err = new Error(data.message || `تعذر قراءة إعداد الشحن (${res.status}).`);
+      err.status = res.status; err.code = data.code || ""; err.data = data;
+      throw err;
+    }
+    shippingConfigCache = data;
+    shippingConfigAt = Date.now();
+    return data;
+  })().finally(() => { shippingConfigPromise = null; });
+  return shippingConfigPromise;
+}
+
+export function clearPendingPaymentSession() {
+  try { sessionStorage.removeItem(PENDING_PAYMENT_KEY); } catch (_) {}
 }
 
 export async function quoteShipping({ country = "", region = "", city = "", items = [] } = {}) {

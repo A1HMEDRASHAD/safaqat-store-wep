@@ -11,6 +11,7 @@ import {
   onSnapshot,
   query,
   where,
+  limit,
   increment,
   serverTimestamp,
   loginWithGoogle,
@@ -18,8 +19,10 @@ import {
 } from "../core/firebase-client.js";
 import {
   uploadAuthorMedia, deleteFromBridge, requestInvoiceEmail, createOnlinePaymentSession,
-  createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig, getShippingConfig, quoteShipping
+  createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig, getShippingConfig, quoteShipping,
+  clearPendingPaymentSession
 } from "../core/bridge-client.js";
+import { resetAssistantSessionState } from "./assistant-view.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
 import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
@@ -125,6 +128,14 @@ let hubState = {
 
 let unsubOrders = null;
 let trackedHubUid = null;
+let lastOrdersSig = "";
+let shippingRefreshInflight = null;
+let shippingLastAttemptAt = 0;
+const SHIPPING_RETRY_COOLDOWN_MS = 15000;
+
+function ordersSignature(list) {
+  return (list || []).map((o) => `${o.id}:${o.status || ""}:${o.paymentStatus || ""}:${o.updatedAt?.seconds || o.createdAt?.seconds || 0}:${o.total ?? ""}`).join("|");
+}
 
 export function cleanup() {
   if (typeof unsubOrders === "function") {
@@ -140,6 +151,7 @@ export async function render(container, ctx) {
   if (trackedHubUid !== currentUid) {
     trackedHubUid = currentUid;
     hubState.orders = [];
+    lastOrdersSig = "";
     hubState.tickets = [];
     hubState.mySnippets = [];
     hubState.manualCoupon = null;
@@ -161,15 +173,21 @@ export async function render(container, ctx) {
       qOrd,
       (snap) => {
         if (!container.isConnected || ctx.isStale?.()) return;
-        hubState.orders = snap.docs
+        const nextOrders = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        const nextSig = ordersSignature(nextOrders);
+        if (nextSig === lastOrdersSig) return;
+        lastOrdersSig = nextSig;
+        hubState.orders = nextOrders;
 
         const ordersCountEl = container.querySelector("#hub-orders-tab-count");
         if (ordersCountEl) ordersCountEl.textContent = String(hubState.orders.length);
+        const quickOrdersEl = container.querySelector("[data-hub-quick-orders]");
+        if (quickOrdersEl) quickOrdersEl.textContent = String(hubState.orders.length);
 
         if (hubState.tab === "orders") {
-          renderHub(container, ctx);
+          renderHubContentOnly(container, ctx);
         }
       },
       () => {}
@@ -186,7 +204,7 @@ export async function render(container, ctx) {
 async function loadTickets() {
   if (!Store.user) return;
   const snap = await getDocs(
-    query(collection(db, "support_tickets"), where("userId", "==", Store.user.uid))
+    query(collection(db, "support_tickets"), where("userId", "==", Store.user.uid), limit(50))
   ).catch(() => ({ docs: [] }));
   hubState.tickets = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
@@ -196,7 +214,7 @@ async function loadTickets() {
 async function loadMySnippets() {
   if (!Store.linkedAuthor) return;
   const snap = await getDocs(
-    query(collection(db, "author_snippets"), where("authorId", "==", Store.linkedAuthor.id))
+    query(collection(db, "author_snippets"), where("authorId", "==", Store.linkedAuthor.id), limit(60))
   ).catch(() => ({ docs: [] }));
   hubState.mySnippets = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
@@ -208,27 +226,125 @@ function getEffectiveCartCoupon() {
     getAutoCouponFor(["all", "specific_books", "categories", "branches"]);
 }
 
-/* رسم الشحن الحالي من إعداد الجسر الخادمي (عرض فقط؛ الحسم عند الجسر). */
+/* رسم الشحن الحالي من إعداد الجسر الخادمي (عرض فقط؛ الحسم عند الجسر).
+ * محمي بـ single-flight وفترة تهدئة عند الفشل، ويحدّث ملخص السلة موضعياً بلا إعادة رسم الصفحة كلها. */
 let shippingRefreshTried = false;
-async function refreshShippingConfig(container, ctx) {
-  if (shippingRefreshTried) return hubState.shippingFlatEgp;
+async function refreshShippingConfig(container, ctx, { force = false } = {}) {
+  if (shippingRefreshInflight) return shippingRefreshInflight;
+  const now = Date.now();
+  if (!force && shippingRefreshTried) return hubState.shippingFlatEgp;
+  if (!force && hubState.shippingConfigError && now - shippingLastAttemptAt < SHIPPING_RETRY_COOLDOWN_MS) {
+    return hubState.shippingFlatEgp;
+  }
+  shippingLastAttemptAt = now;
   shippingRefreshTried = true;
-  const [pay, ship] = await Promise.allSettled([getPaymentsConfig(), getShippingConfig()]);
-  if (pay.status === "fulfilled") {
-    hubState.shippingFlatEgp = Math.max(0, Number(pay.value?.shipping?.flatEgp) || 0);
-    hubState.shippingKnown = true;
+  shippingRefreshInflight = (async () => {
+    try {
+      const [pay, ship] = await Promise.allSettled([getPaymentsConfig(), getShippingConfig()]);
+      let updated = false;
+      if (pay.status === "fulfilled") {
+        hubState.shippingFlatEgp = Math.max(0, Number(pay.value?.shipping?.flatEgp) || 0);
+        hubState.shippingKnown = true;
+        updated = true;
+      }
+      if (ship.status === "fulfilled") {
+        hubState.shippingConfig = normalizeShippingConfig(ship.value);
+        const pr = profileRegion();
+        if (pr.country && !hubState.shippingSelection?.country) saveShippingSelection(pr);
+        hubState.shippingConfigError = "";
+        updated = true;
+      } else {
+        hubState.shippingConfigError = ship.reason?.message || "تعذر قراءة مناطق الشحن.";
+        shippingRefreshTried = false; // يسمح بمحاولة لاحقة بعد انقضاء فترة التهدئة أو عند فتح إتمام الطلب فقط
+      }
+      if (updated && container?.isConnected && hubState.tab === "cart") {
+        patchCartShippingSummary(container);
+      }
+      return hubState.shippingFlatEgp;
+    } finally {
+      shippingRefreshInflight = null;
+    }
+  })();
+  return shippingRefreshInflight;
+}
+
+function patchCartShippingSummary(container) {
+  const row = container?.querySelector("#cart-shipping-summary");
+  if (!row) return;
+  const currency = Store.settings.currency || "ج.م";
+  const effectiveCoupon = getEffectiveCartCoupon();
+  const calc = calculateCartTotals(effectiveCoupon);
+  const labelEl = container.querySelector("#cart-shipping-label");
+  const valEl = container.querySelector("#cart-shipping-value");
+  const etaEl = container.querySelector("#cart-shipping-eta");
+  const errEl = container.querySelector("#cart-shipping-err");
+  const totalLabelEl = container.querySelector("#cart-total-label");
+  const totalValEl = container.querySelector("#cart-total-value");
+  if (labelEl) {
+    labelEl.textContent = `الشحن${hubState.shippingSelection?.country ? ` (${[hubState.shippingSelection.country, hubState.shippingSelection.region, hubState.shippingSelection.city].filter(Boolean).join(" — ")})` : ""}`;
   }
-  if (ship.status === "fulfilled") {
-    hubState.shippingConfig = normalizeShippingConfig(ship.value);
-    const pr = profileRegion();
-    if (pr.country && !hubState.shippingSelection?.country) saveShippingSelection(pr);
-    hubState.shippingConfigError = "";
-  } else {
-    hubState.shippingConfigError = ship.reason?.message || "تعذر قراءة مناطق الشحن.";
-    shippingRefreshTried = false; // إعادة محاولة عند فتح السلة/الإتمام مجدداً
+  if (valEl) {
+    valEl.textContent = hubState.shippingQuote?.available
+      ? formatCurrency(hubState.shippingQuote.price, currency)
+      : hubState.shippingQuote ? "غير متاح للمنطقة المختارة"
+      : "يُحسب باختيار الدولة والمحافظة والمدينة عند إتمام الطلب";
   }
-  if (container?.isConnected && hubState.tab === "cart") renderHub(container, ctx);
-  return hubState.shippingFlatEgp;
+  const eta = hubState.shippingQuote?.available ? etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax) : "";
+  if (etaEl) {
+    etaEl.textContent = eta;
+    etaEl.classList.toggle("hidden", !eta);
+  }
+  const errMsg = hubState.shippingQuote && !hubState.shippingQuote.available ? hubState.shippingQuote.message : "";
+  if (errEl) {
+    errEl.textContent = errMsg;
+    errEl.classList.toggle("hidden", !errMsg);
+  }
+  if (totalLabelEl) totalLabelEl.textContent = hubState.shippingQuote?.available ? "الإجمالي النهائي" : "الإجمالي قبل الشحن النهائي";
+  if (totalValEl) totalValEl.textContent = formatCurrency(calc.total, currency);
+}
+
+function syncHubCounters(container) {
+  const cartCount = Store.cart.reduce((s, i) => s + safeCount(i.qty), 0);
+  const quickCart = container.querySelector("[data-hub-quick-cart]");
+  if (quickCart) quickCart.textContent = String(cartCount);
+  const tabCart = container.querySelector("#hub-cart-tab-count");
+  if (tabCart) tabCart.textContent = String(cartCount);
+  const quickOrders = container.querySelector("[data-hub-quick-orders]");
+  if (quickOrders) quickOrders.textContent = String(hubState.orders.length);
+  const tabOrders = container.querySelector("#hub-orders-tab-count");
+  if (tabOrders) tabOrders.textContent = String(hubState.orders.length);
+  const quickFavs = container.querySelector("[data-hub-quick-favs]");
+  if (quickFavs) quickFavs.textContent = String(Store.favorites?.size || 0);
+}
+
+function renderHubContentOnly(container, ctx) {
+  const content = container?.querySelector("#hub-content");
+  if (!content) {
+    renderHub(container, ctx);
+    return;
+  }
+  syncHubCounters(container);
+  container.querySelectorAll("[data-hub-tab]").forEach((btn) => {
+    const isActive = btn.getAttribute("data-hub-tab") === hubState.tab;
+    if (btn.classList.contains("pill-btn")) {
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-selected", String(isActive));
+    }
+  });
+  if (hubState.tab === "cart") content.innerHTML = renderCartTab();
+  else if (hubState.tab === "orders") content.innerHTML = renderOrdersTab();
+  else if (hubState.tab === "favorites") content.innerHTML = renderFavoritesTab();
+  else if (hubState.tab === "author" && Store.linkedAuthor) content.innerHTML = renderAuthorPanelTab();
+  else if (hubState.tab === "support") content.innerHTML = renderSupportTab();
+  else if (hubState.tab === "settings") content.innerHTML = renderSettingsTab();
+
+  if (hubState.tab === "cart") bindCartEvents(container, ctx);
+  if (hubState.tab === "orders") bindOrdersEvents(container, ctx);
+  if (hubState.tab === "favorites") bindFavoritesEvents(container, ctx);
+  if (hubState.tab === "author" && Store.linkedAuthor) bindAuthorEvents(container, ctx);
+  if (hubState.tab === "support") bindSupportEvents(container, ctx);
+  if (hubState.tab === "settings") bindSettingsEvents(container, ctx);
+  refreshIcons(content);
 }
 
 /* اقتباس شحن خادمي للاختيار الحالي؛ null إن لم يكتمل الاختيار بعد. */
@@ -308,7 +424,14 @@ function bindZoneSearch(scope, id, onPick) {
   wrap.querySelector("[data-zone-clear]")?.addEventListener("click", async () => {
     input.value = ""; close(); await onPick({}, null); input.focus();
   });
-  document.addEventListener("pointerdown", (e) => { if (!wrap.contains(e.target)) close(); }, { once: true });
+  const onOutsidePointerDown = (e) => {
+    if (!wrap.isConnected) {
+      document.removeEventListener("pointerdown", onOutsidePointerDown);
+      return;
+    }
+    if (!wrap.contains(e.target)) close();
+  };
+  document.addEventListener("pointerdown", onOutsidePointerDown);
 }
 function paymentInfoLabel(ord) {
   const mode = String(ord?.paymentMode || ord?.paymentMethod || "").toLowerCase();
@@ -353,7 +476,7 @@ function renderHub(container, ctx) {
               ? `<img src="${escapeHtml(safeUrl(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL||user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" class="account-profile-photo" alt="" />`
               : `<div class="account-profile-photo account-profile-fallback"><i data-lucide="user-round"></i></div>`
             }
-            ${vip ? `<span class="vip-ring"></span><span class="vip-crown" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22" aria-hidden="true"><defs><linearGradient id="vipPlat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ee"/><stop offset=".75" stop-color="#aeb9c6"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><path d="M4 20h24M5 20L3.5 8.5 10 13l6-8.5L22 13l6.5-4.5L27 20z" fill="url(#vipPlat)" stroke="#7d8898" stroke-width="1.1" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2.1" fill="#b3122e" stroke="#7f0d22" stroke-width=".6"/><circle cx="8.6" cy="16.6" r="1.1" fill="#cfd8e2"/><circle cx="23.4" cy="16.6" r="1.1" fill="#cfd8e2"/></svg></span>` : ""}
+            ${vip ? `<span class="vip-ring"></span><span class="vip-crown" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22" aria-hidden="true"><defs><linearGradient id="vipPlatHub" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ee"/><stop offset=".75" stop-color="#aeb9c6"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><path d="M4 20h24M5 20L3.5 8.5 10 13l6-8.5L22 13l6.5-4.5L27 20z" fill="url(#vipPlatHub)" stroke="#7d8898" stroke-width="1.1" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2.1" fill="#C4324B" stroke="#A3243A" stroke-width=".6"/><circle cx="8.6" cy="16.6" r="1.1" fill="#cfd8e2"/><circle cx="23.4" cy="16.6" r="1.1" fill="#cfd8e2"/></svg></span>` : ""}
           </div>
           <div style="min-width:0;">
             <h1 style="font-size:1.25rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -399,18 +522,18 @@ function renderHub(container, ctx) {
       <div class="form-group full-span"><label class="form-label" for="profile-zone"><span>منطقتك *</span></label>${zoneSearchHtml("profile-zone", profileRegion())}</div>
     </section>` : ""}
     <nav class="account-quick-grid" aria-label="ملخص حسابك">
-      <button type="button" data-hub-tab="cart"><i data-lucide="shopping-bag"></i><strong>${cartCount}</strong><span>في السلة</span></button>
-      <button type="button" data-hub-tab="orders"><i data-lucide="receipt"></i><strong>${hubState.orders.length}</strong><span>طلباتي</span></button>
-      <button type="button" data-hub-tab="favorites"><i data-lucide="heart"></i><strong>${Store.favorites?.size || 0}</strong><span>المفضلة</span></button>
-      <button type="button" id="btn-account-subscription"><i data-lucide="crown"></i><strong>${vip ? "مميز" : "اشترك"}</strong><span>${vip ? "اشتراكك نشط" : "باقات صاد"}</span></button>
+      <button type="button" data-hub-tab="cart"><i data-lucide="shopping-bag"></i><strong data-hub-quick-cart class="tabular-nums">${cartCount}</strong><span>في السلة</span></button>
+      <button type="button" data-hub-tab="orders"><i data-lucide="receipt"></i><strong data-hub-quick-orders class="tabular-nums">${hubState.orders.length}</strong><span>طلباتي</span></button>
+      <button type="button" data-hub-tab="favorites"><i data-lucide="heart"></i><strong data-hub-quick-favs class="tabular-nums">${Store.favorites?.size || 0}</strong><span>المفضلة</span></button>
+      <button type="button" id="btn-account-subscription"><i data-lucide="crown"></i><strong>${vip ? "مميز" : "اشترك"}</strong><span>${vip ? "اشتراكك نشط" : "باقات SAAD"}</span></button>
     </nav>
     <!-- تبويبات الحساب الأفقية -->
     <div class="pills-strip" role="tablist" aria-label="أقسام الحساب">
-      <button type="button" class="pill-btn ${hubState.tab === "cart" ? "active" : ""}" data-hub-tab="cart" role="tab">
+      <button type="button" class="pill-btn ${hubState.tab === "cart" ? "active" : ""}" data-hub-tab="cart" role="tab" aria-selected="${hubState.tab === "cart"}">
         <i data-lucide="shopping-bag"></i>
-        <span>السلة (<span class="tabular-nums">${cartCount}</span>)</span>
+        <span>السلة (<span id="hub-cart-tab-count" class="tabular-nums">${cartCount}</span>)</span>
       </button>
-      <button type="button" class="pill-btn ${hubState.tab === "orders" ? "active" : ""}" data-hub-tab="orders" role="tab">
+      <button type="button" class="pill-btn ${hubState.tab === "orders" ? "active" : ""}" data-hub-tab="orders" role="tab" aria-selected="${hubState.tab === "orders"}">
         <i data-lucide="receipt"></i>
         <span>طلباتي (<span id="hub-orders-tab-count" class="tabular-nums">${hubState.orders.length}</span>)</span>
       </button>
@@ -446,10 +569,12 @@ function renderHub(container, ctx) {
 
   container.querySelectorAll("[data-hub-tab]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      hubState.tab = btn.getAttribute("data-hub-tab");
+      const nextTab = btn.getAttribute("data-hub-tab");
+      if (nextTab === hubState.tab) return;
+      hubState.tab = nextTab;
       if (hubState.tab === "support" && Store.user) await loadTickets();
       if (hubState.tab === "author" && Store.linkedAuthor) await loadMySnippets();
-      renderHub(container, ctx);
+      renderHubContentOnly(container, ctx);
     });
   });
 
@@ -494,6 +619,14 @@ function renderHub(container, ctx) {
       logoutBtn,
       async () => {
         hubState.manualCoupon = null;
+        hubState.shippingSelection = {};
+        hubState.shippingQuote = null;
+        try {
+          localStorage.removeItem("safaqat_shipping_selection");
+          localStorage.removeItem("safaqat_recent_searches");
+        } catch (_) {}
+        clearPendingPaymentSession();
+        resetAssistantSessionState();
         await logoutUser();
         showToast("تم تسجيل الخروج.", "info");
         return true;
@@ -524,7 +657,7 @@ function renderHub(container, ctx) {
 function renderCartIdentity() {
   const user = Store.user; if (!user) return "";
   const vip = isVipSubscriber();
-  return `<section class="cart-identity glass-card"><span class="vip-avatar-wrap cart-avatar-wrap">${(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL||user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL) ? `<img src="${escapeHtml(safeUrl(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL||user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" alt="" />` : `<span class="cart-avatar-fallback"><i data-lucide="user-round"></i></span>`}${vip ? `<span class="vip-ring"></span><span class="vip-crown" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22" aria-hidden="true"><defs><linearGradient id="vipPlat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ee"/><stop offset=".75" stop-color="#aeb9c6"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><path d="M4 20h24M5 20L3.5 8.5 10 13l6-8.5L22 13l6.5-4.5L27 20z" fill="url(#vipPlat)" stroke="#7d8898" stroke-width="1.1" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2.1" fill="#b3122e" stroke="#7f0d22" stroke-width=".6"/><circle cx="8.6" cy="16.6" r="1.1" fill="#cfd8e2"/><circle cx="23.4" cy="16.6" r="1.1" fill="#cfd8e2"/></svg></span>` : ""}</span><div><strong>${escapeHtml(user.displayName || "صديق صفقات")}</strong><small>${vip ? "مشترك مميز — هالتك الفضية نشطة" : "حسابك الموثّق جاهز لإتمام الطلب"}</small></div>${vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i><span>VIP</span></span>` : ""}</section>`;
+  return `<section class="cart-identity glass-card"><span class="vip-avatar-wrap cart-avatar-wrap">${(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL||user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL) ? `<img src="${escapeHtml(safeUrl(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL||user.photoURL||user.providerData?.find(p=>p?.photoURL)?.photoURL))}" referrerpolicy="no-referrer" onerror="this.remove()" alt="" />` : `<span class="cart-avatar-fallback"><i data-lucide="user-round"></i></span>`}${vip ? `<span class="vip-ring"></span><span class="vip-crown" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22" aria-hidden="true"><defs><linearGradient id="vipPlatCart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ee"/><stop offset=".75" stop-color="#aeb9c6"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><path d="M4 20h24M5 20L3.5 8.5 10 13l6-8.5L22 13l6.5-4.5L27 20z" fill="url(#vipPlatCart)" stroke="#7d8898" stroke-width="1.1" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2.1" fill="#C4324B" stroke="#A3243A" stroke-width=".6"/><circle cx="8.6" cy="16.6" r="1.1" fill="#cfd8e2"/><circle cx="23.4" cy="16.6" r="1.1" fill="#cfd8e2"/></svg></span>` : ""}</span><div><strong>${escapeHtml(user.displayName || "صديق صفقات")}</strong><small>${vip ? "مشترك مميز — هالتك الفضية نشطة" : "حسابك الموثّق جاهز لإتمام الطلب"}</small></div>${vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i><span>VIP</span></span>` : ""}</section>`;
 }
 
 
@@ -550,29 +683,29 @@ function groupCartItems(cart) {
 
 function renderCartItemRow(it, currency, compact = false) {
   const lineTotal = Number(it.unitPrice || 0) * Number(it.qty || 1);
-  const imgSize = compact ? "width:40px;height:54px;" : "width:52px;height:70px;";
+  const imgSize = compact ? "width:42px;height:60px;" : "width:54px;height:78px;";
   return `
-    <div style="display:flex;align-items:center;gap:12px;padding:${compact ? "8px" : "11px"};border-radius:var(--radius-md);background:rgba(255,255,255,0.88);border:1px solid var(--glass-border);">
+    <div class="cart-item-row ${compact ? "is-compact" : ""}" data-cart-row="${escapeHtml(it.cartKey)}">
       ${it.image
-        ? `<img src="${escapeHtml(safeUrl(it.image))}" style="${imgSize}border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" />`
-        : `<div style="${imgSize}border-radius:10px;background:var(--bg-paper-alt);display:flex;align-items:center;justify-content:center;color:var(--brand-500);flex-shrink:0;"><i data-lucide="book"></i></div>`
+        ? `<img src="${escapeHtml(safeUrl(it.image))}" class="cart-item-thumb" style="${imgSize}" alt="" loading="lazy" decoding="async" />`
+        : `<div class="cart-item-thumb cart-item-thumb-fallback" style="${imgSize}"><i data-lucide="book"></i></div>`
       }
-      <div style="flex:1;min-width:0;">
-        <strong style="display:block;font-size:0.93rem;line-height:1.4;">${escapeHtml(it.title)}</strong>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;">
+      <div class="cart-item-info">
+        <strong class="cart-item-title">${escapeHtml(it.title)}</strong>
+        <div class="cart-item-prices">
           <span class="price-tag">${formatCurrency(it.unitPrice, currency)}</span>
           ${Number(it.qty || 1) > 1 ? `<small class="text-muted tabular-nums">المجموع: ${formatCurrency(lineTotal, currency)}</small>` : ""}
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:5px;">
+      <div class="cart-item-controls">
         <button type="button" class="icon-only-btn" data-qty-d="-1" data-ck="${escapeHtml(it.cartKey)}" aria-label="إنقاص الكمية">
           <i data-lucide="minus"></i>
         </button>
-        <strong class="tabular-nums" style="min-width:24px;text-align:center;">${safeCount(it.qty) || 1}</strong>
+        <strong class="tabular-nums cart-qty-val">${safeCount(it.qty) || 1}</strong>
         <button type="button" class="icon-only-btn" data-qty-d="1" data-ck="${escapeHtml(it.cartKey)}" aria-label="زيادة الكمية">
           <i data-lucide="plus"></i>
         </button>
-        <button type="button" class="icon-only-btn" style="color:var(--danger);" data-rm-ck="${escapeHtml(it.cartKey)}" aria-label="حذف من السلة" title="حذف">
+        <button type="button" class="icon-only-btn cart-item-remove" data-rm-ck="${escapeHtml(it.cartKey)}" aria-label="حذف من السلة" title="حذف">
           <i data-lucide="trash-2"></i>
         </button>
       </div>
@@ -585,15 +718,15 @@ function renderCartGroups(currency) {
     if (!g.bundleId || g.items.length < 2) return renderCartItemRow(g.items[0], currency);
     const total = g.items.reduce((sum, it) => sum + Number(it.unitPrice || 0) * Number(it.qty || 1), 0);
     return `
-      <div class="cart-bundle-group" style="border:1.5px solid var(--brand-200, rgba(190,18,60,.25));border-radius:var(--radius-lg,18px);padding:12px;background:linear-gradient(180deg,rgba(255,241,242,.65),rgba(255,255,255,.9));display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span style="width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--brand-500),var(--brand-600));color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"><i data-lucide="package"></i></span>
+      <div class="cart-bundle-group">
+        <div class="cart-bundle-head">
+          <span class="cart-bundle-icon"><i data-lucide="package"></i></span>
           <div style="flex:1;min-width:0;">
             <strong style="display:block;font-size:.95rem;">باكج مجمع (${g.items.length} كتب)</strong>
             <small class="text-muted">كل كتاب بسعره، من غير خصم</small>
           </div>
-          <strong class="tabular-nums" style="color:var(--brand-600);">${formatCurrency(total, currency)}</strong>
-          <button type="button" class="icon-only-btn" style="color:var(--danger);" data-rm-bundle="${escapeHtml(g.bundleId)}" aria-label="حذف الباكج كاملاً" title="حذف الباكج كاملاً">
+          <strong class="tabular-nums cart-bundle-total">${formatCurrency(total, currency)}</strong>
+          <button type="button" class="icon-only-btn cart-item-remove" data-rm-bundle="${escapeHtml(g.bundleId)}" aria-label="حذف الباكج كاملاً" title="حذف الباكج كاملاً">
             <i data-lucide="trash-2"></i>
           </button>
         </div>
@@ -676,31 +809,29 @@ function renderCartTab() {
           ` : ""}
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:var(--radius-md);background:rgba(255,255,255,0.88);border:1px solid var(--glass-border);">
-          <div style="display:flex;justify-content:space-between;">
+        <div class="cart-summary-box" id="cart-shipping-summary">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <span class="text-muted">المجموع الفرعي</span>
             <strong class="tabular-nums">${formatCurrency(calc.subtotal, currency)}</strong>
           </div>
           ${calc.discount > 0 ? `
-            <div style="display:flex;justify-content:space-between;color:var(--success);">
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--success);">
               <span>التوفير (${escapeHtml(effectiveCoupon?.code || "خصم")})</span>
               <strong class="tabular-nums">- ${formatCurrency(calc.discount, currency)}</strong>
             </div>
           ` : ""}
-          <div style="display:flex;justify-content:space-between;gap:10px;">
-            <span class="text-muted">الشحن${hubState.shippingSelection?.country ? ` (${escapeHtml([hubState.shippingSelection.country, hubState.shippingSelection.region, hubState.shippingSelection.city].filter(Boolean).join(" — "))})` : ""}</span>
-            <strong class="tabular-nums">${hubState.shippingQuote?.available
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span class="text-muted" id="cart-shipping-label">الشحن${hubState.shippingSelection?.country ? ` (${escapeHtml([hubState.shippingSelection.country, hubState.shippingSelection.region, hubState.shippingSelection.city].filter(Boolean).join(" — "))})` : ""}</span>
+            <strong class="tabular-nums" id="cart-shipping-value" style="text-align:end;max-width:100%;overflow-wrap:break-word;">${hubState.shippingQuote?.available
               ? formatCurrency(hubState.shippingQuote.price, currency)
               : hubState.shippingQuote ? "غير متاح للمنطقة المختارة"
               : "يُحسب باختيار الدولة والمحافظة والمدينة عند إتمام الطلب"}</strong>
           </div>
-          ${hubState.shippingQuote?.available && etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax)
-            ? `<small class="text-muted">${escapeHtml(etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax))}</small>` : ""}
-          ${hubState.shippingQuote && !hubState.shippingQuote.available
-            ? `<small style="color:var(--danger);">${escapeHtml(hubState.shippingQuote.message)}</small>` : ""}
-          <div style="display:flex;justify-content:space-between;font-size:1.15rem;padding-top:9px;border-top:1px solid var(--glass-border);">
-            <strong>${hubState.shippingQuote?.available ? "الإجمالي النهائي" : "الإجمالي قبل الشحن النهائي"}</strong>
-            <strong class="text-brand tabular-nums">${formatCurrency(calc.total, currency)}</strong>
+          <small class="text-muted ${hubState.shippingQuote?.available && etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax) ? "" : "hidden"}" id="cart-shipping-eta">${escapeHtml(hubState.shippingQuote?.available ? etaText(hubState.shippingQuote.etaDaysMin, hubState.shippingQuote.etaDaysMax) : "")}</small>
+          <small class="${hubState.shippingQuote && !hubState.shippingQuote.available ? "" : "hidden"}" id="cart-shipping-err" style="color:var(--danger);">${escapeHtml(hubState.shippingQuote && !hubState.shippingQuote.available ? hubState.shippingQuote.message : "")}</small>
+          <div class="cart-total-row">
+            <strong id="cart-total-label">${hubState.shippingQuote?.available ? "الإجمالي النهائي" : "الإجمالي قبل الشحن النهائي"}</strong>
+            <strong class="text-brand tabular-nums" id="cart-total-value">${formatCurrency(calc.total, currency)}</strong>
           </div>
         </div>
 
@@ -718,20 +849,23 @@ function bindCartEvents(container, ctx) {
   container.querySelector("#btn-empty-go-cat")?.addEventListener("click", () => ctx.navigate("catalog"));
 
   container.querySelectorAll("[data-qty-d]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
+      if (btn.dataset.busy === "1") return;
+      btn.dataset.busy = "1";
+      btn.disabled = true;
       const ck = btn.getAttribute("data-ck");
       const delta = Number(btn.getAttribute("data-qty-d"));
-      runButtonAction(
-        btn,
-        async () => {
-          const res = await updateCartQty(ck, delta);
-          if (res?.busy) return false;
-          if (res?.capped) showToast("وصلت لأقصى كمية متاحة في المخزون.", "warning", 2400);
-          renderHub(container, ctx);
-          return true;
-        },
-        { iconOnly: true, burst: false, restoreAfter: false }
-      );
+      try {
+        const res = await updateCartQty(ck, delta);
+        if (res?.busy) return;
+        if (res?.capped) showToast("وصلت لأقصى كمية متاحة في المخزون.", "warning", 2400);
+        renderHubContentOnly(container, ctx);
+      } finally {
+        if (btn.isConnected) {
+          btn.disabled = false;
+          delete btn.dataset.busy;
+        }
+      }
     });
   });
 
@@ -752,7 +886,7 @@ function bindCartEvents(container, ctx) {
         async () => {
           await removeFromCart(ck);
           showToast("تمت إزالة المنتج من السلة.", "info", 2200);
-          renderHub(container, ctx);
+          renderHubContentOnly(container, ctx);
           return true;
         },
         { iconOnly: true, burst: false, restoreAfter: false }
@@ -778,7 +912,7 @@ function bindCartEvents(container, ctx) {
         async () => {
           for (const it of items) await removeFromCart(it.cartKey);
           showToast("تمت إزالة الباكج كاملاً من السلة.", "info", 2200);
-          renderHub(container, ctx);
+          renderHubContentOnly(container, ctx);
           return true;
         },
         { iconOnly: true, burst: false, restoreAfter: false }
@@ -802,7 +936,7 @@ function bindCartEvents(container, ctx) {
         hubState.manualCoupon = null;
         await clearCart();
         showToast("تم تفريغ السلة.", "info", 2200);
-        renderHub(container, ctx);
+        renderHubContentOnly(container, ctx);
         return true;
       },
       { loadingText: "جاري التفريغ...", doneText: "تم", burst: false, restoreAfter: false }
@@ -811,7 +945,7 @@ function bindCartEvents(container, ctx) {
 
   container.querySelector("#btn-rm-cp")?.addEventListener("click", () => {
     hubState.manualCoupon = null;
-    renderHub(container, ctx);
+    renderHubContentOnly(container, ctx);
   });
 
   const cpBtn = container.querySelector("#btn-cart-cp-go");
@@ -890,14 +1024,14 @@ function bindCartEvents(container, ctx) {
             hubState.manualCoupon = candidate;
             closeModal();
             showToast(`تم تطبيق كوبون ${candidate.code}.`, "success");
-            renderHub(container, ctx);
+            renderHubContentOnly(container, ctx);
           };
           return true;
         }
 
         hubState.manualCoupon = candidate;
         showToast(`تم تطبيق خصم ${candidate.code} بنجاح.`, "success");
-        setTimeout(() => renderHub(container, ctx), 350);
+        setTimeout(() => renderHubContentOnly(container, ctx), 350);
         return true;
       },
       { loadingText: "جاري التحقق...", doneText: "تم", burst: true }
@@ -927,7 +1061,6 @@ function bindCartEvents(container, ctx) {
  * نافذة إتمام الطلب: تحديد GPS تلقائي أو لصق رابط موقع + حفظ تلقائي للمسودة + تأكيد وحماية من التكرار
  */
 function openCheckoutModal(container, ctx) {
-  refreshShippingConfig();
   const checkoutIdempotencyKey =
     (crypto?.randomUUID ? crypto.randomUUID() : `chk-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const effectiveCoupon = getEffectiveCartCoupon();
@@ -1060,7 +1193,7 @@ function openCheckoutModal(container, ctx) {
     }
   };
   (async () => {
-    await refreshShippingConfig();
+    await refreshShippingConfig(container, ctx, { force: !hubState.shippingConfig });
     if (!checkoutSel.country && profileRegion().country) checkoutSel = profileRegion();
     bindZoneSearch(document, "chk-zone", async (sel) => { checkoutSel = sel; hubState.shippingQuote = null; await paintShipping(); });
     await paintShipping();
@@ -1474,7 +1607,7 @@ function renderOrdersTab() {
               }).join("")}
             </div>
 
-            <!-- ملخص المبالغ والخصم -->
+            <!-- ملخص المبالغ والخصم والشحن -->
             <div class="order-summary-strip">
               <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
                 <span class="text-muted">المجموع الفرعي: <strong class="tabular-nums" style="color:var(--ink-900);">${formatCurrency(ord.subtotal || ord.total || 0, currency)}</strong></span>
@@ -1482,9 +1615,9 @@ function renderOrdersTab() {
                   <span class="text-success" style="display:inline-flex;align-items:center;gap:4px;">
                     <i data-lucide="ticket-percent" style="width:14px;height:14px;"></i>
                     <span>خصم (${escapeHtml(ord.couponCode || "تلقائي")}): <strong class="tabular-nums">- ${formatCurrency(ord.discount, currency)}</strong></span>
-                    <span>الشحن: <strong class="tabular-nums">${formatCurrency(Number(ord.shipping) || 0, currency)}</strong></span>
                   </span>
                 ` : ""}
+                <span class="text-muted">الشحن: <strong class="tabular-nums" style="color:var(--ink-900);">${formatCurrency(Number(ord.shipping) || 0, currency)}</strong></span>
               </div>
               <strong class="text-brand tabular-nums" style="font-size:1.08rem;">الإجمالي: ${formatCurrency(ord.total || 0, currency)}</strong>
             </div>
@@ -2196,7 +2329,7 @@ function bindSupportEvents(container, ctx) {
 
 function renderSettingsTab() {
   const vip = isVipSubscriber();
-  const appName = Store.labels.appName || "ص";
+  const appName = Store.labels.appName || "SAAD";
   const persona = getSavedPersona();
   const personaMeta = getPersonaMeta(persona);
   const aPrefs = getAssistantPrefs();
@@ -2208,8 +2341,23 @@ function renderSettingsTab() {
         <span class="sa-switch-track" aria-hidden="true"></span>
       </label>
     </div>`;
+  const currentTheme = document.documentElement.getAttribute("data-sfq-theme") === "dark" ? "dark" : "light";
   return `
     <div class="two-col-grid account-settings-grid">
+      <section class="glass-card section-card settings-card-appearance" aria-label="المظهر">
+        <h2 class="section-title"><i data-lucide="${currentTheme === "dark" ? "moon" : "sun"}"></i><span>المظهر والألوان</span></h2>
+        <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
+          اختر مظهرك المريح: الورقي الفاتح الدافئ (الافتراضي للمتجر) أو الداكن الدافئ المريح للعين ليلاً.
+        </p>
+        <div class="sfq-theme-seg" role="radiogroup" aria-label="اختيار مظهر المتجر">
+          <button type="button" class="btn btn-sm ${currentTheme === "light" ? "btn-primary" : "btn-ghost"}" data-set-store-theme="light" role="radio" aria-checked="${currentTheme === "light"}">
+            <i data-lucide="sun"></i><span>فاتح ورقي</span>
+          </button>
+          <button type="button" class="btn btn-sm ${currentTheme === "dark" ? "btn-primary" : "btn-ghost"}" data-set-store-theme="dark" role="radio" aria-checked="${currentTheme === "dark"}">
+            <i data-lucide="moon"></i><span>داكن دافئ</span>
+          </button>
+        </div>
+      </section>
       ${Store.user ? `<section class="glass-card section-card" aria-label="منطقة الشحن">
         <h2 class="section-title"><i data-lucide="map-pin"></i><span>منطقتي للشحن</span></h2>
         <p class="form-hint">بلدك ومحافظتك ومدينتك الحقيقية لازمة لحساب الشحن وتوصيل الكتب الورقية، وتُستخدم افتراضياً في طلباتك مع إمكان تغيير عنوان طلب بعينه عند إتمامه.</p>
@@ -2218,7 +2366,7 @@ function renderSettingsTab() {
       ${Store.user ? `<section class="glass-card section-card" aria-label="صورة حسابي الموحدة">
         <h2 class="section-title"><i data-lucide="camera"></i><span>صورة حسابي</span></h2>
         <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-          ${(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL) ? `<img src="${escapeHtml(safeUrl(Store.userProfile.avatarUrl||Store.userProfile.photoURL))}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover" />` : `<span style="width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2,#f3f4f6)"><i data-lucide="user-round"></i></span>`}
+          ${(Store.userProfile?.avatarUrl||Store.userProfile?.photoURL) ? `<img src="${escapeHtml(safeUrl(Store.userProfile.avatarUrl||Store.userProfile.photoURL))}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover" />` : `<span style="width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--bg-paper-alt)"><i data-lucide="user-round"></i></span>`}
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" id="btn-my-photo" class="btn btn-primary btn-sm"><i data-lucide="image-plus"></i><span>${Store.userProfile?.avatarUrl ? "تغيير الصورة" : "إضافة صورة"}</span></button>
             ${Store.userProfile?.avatarUrl ? `<button type="button" id="btn-my-photo-remove" class="btn btn-ghost btn-sm"><i data-lucide="trash-2"></i><span>إزالة</span></button>` : ""}
@@ -2317,6 +2465,14 @@ function renderSettingsTab() {
 }
 
 function bindSettingsEvents(container, ctx) {
+  container.querySelectorAll("[data-set-store-theme]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.getAttribute("data-set-store-theme") === "dark" ? "dark" : "light";
+      window.SafaqatSetStoreTheme?.(next);
+      showToast(next === "dark" ? "تم تفعيل الوضع الداكن الدافئ." : "تم تفعيل الوضع الفاتح الورقي.", "success", 2200);
+      renderHub(container, ctx);
+    });
+  });
   bindZoneSearch(container, "settings-zone", async (sel) => {
     if (!sel.country) return;
     await saveProfileRegion(sel); showToast("حُفظت منطقتك في حسابك.", "success"); renderHub(container, ctx);
@@ -2439,8 +2595,8 @@ function bindSettingsEvents(container, ctx) {
 function buildClientOrderPdfHtml(order) {
   const currency = orderCurrencySymbol(order, Store.settings.currency || "ج.م");
   const siteName = Store.labels.siteName || "دار صفقات كتابية للنشر والتوزيع";
-  const brandColor = Store.branding.primaryColor || "#C62828";
-  const brandDark = Store.branding.primaryDark || "#991B1B";
+  const brandColor = Store.branding.primaryColor || "#C4324B";
+  const brandDark = Store.branding.primaryDark || "#A3243A";
   const logoUrl = Store.branding.logoUrl || "";
   const code = String(order.orderNumber || order.id.slice(0, 12)).replace(/^#/, "");
   const st = ORDER_STATUS_META[order.status] || { label: order.status || "جديد" };

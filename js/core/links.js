@@ -83,7 +83,7 @@ export const SISTER_LINKS = {
   email: "info@safaqatkitabiya.com"
 };
 
-/* ---------- روابط عميقة لتطبيق صاد (SAAD) ----------
+/* ---------- روابط عميقة لتطبيق SAAD ----------
  * مسارات التطبيق الداخلية الموحّدة: book/<id> وauthor/<id> و
  * bundle/<id أو ids مفصولة بفاصلة> وpackage/<id> وsubscriptions.
  * على أندرويد intent:// صريح بالحزمة يفتح التطبيق المثبت مباشرة،
@@ -119,7 +119,7 @@ export function saadDeepLinkUrl(path, { isAndroid = false, fallbackUrl = SAAD_AP
   return `${safeScheme}//${cleanPath}`;
 }
 
-/** رابط «افتح في صاد» جاهز للواجهة من إعدادات appLinks الحالية. */
+/** رابط «افتح في SAAD» جاهز للواجهة من إعدادات appLinks الحالية. */
 export function saadOpenInAppUrl(path, appLinks = {}, userAgent = "") {
   const rawFallback =
     appLinks.directApkEnabled && appLinks.directApkUrl ? String(appLinks.directApkUrl) : "";

@@ -1,14 +1,14 @@
 {
   "name": "دار صفقات كتابية للنشر والتوزيع",
   "short_name": "صفقات كتابية",
-  "description": "المتجر الرسمي لدار صفقات كتابية — كتب ورقية، اشتراكات تطبيق صاد، مؤلفون، وعروض حصرية",
+  "description": "المتجر الرسمي لدار صفقات كتابية — كتب ورقية، اشتراكات تطبيق SAAD، مؤلفون، وعروض حصرية",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FAF7F5",
-  "theme_color": "#C62828",
+  "background_color": "#FBF7F2",
+  "theme_color": "#C4324B",
   "dir": "rtl",
   "lang": "ar",
   "icons": [

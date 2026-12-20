@@ -56,7 +56,7 @@ export function buildBookCardHtml(book) {
       <div class="book-cover-wrap glass-frame">
         <a class="book-cover-link" href="${escapeHtml(serverBookHref(book.id))}" aria-label="${escapeHtml(book.title)}">
         ${book.coverUrl
-          ? `<img class="book-cover-img" src="${escapeHtml(safeUrl(book.coverUrl))}" alt="${escapeHtml(book.title)}" loading="lazy" />`
+          ? `<img class="book-cover-img" src="${escapeHtml(safeUrl(book.coverUrl))}" alt="${escapeHtml(book.title)}" loading="lazy" decoding="async" width="240" height="360" />`
           : `<span class="book-cover-placeholder"><i data-lucide="book-open"></i></span>`
         }
         </a>
@@ -117,7 +117,7 @@ export function buildBookCardHtml(book) {
             ` : `
               <span class="badge badge-brand">
                 <i data-lucide="smartphone" style="width:12px;height:12px;"></i>
-                <span>تطبيق ${escapeHtml(Store.labels.appName || "ص")}</span>
+                <span>تطبيق ${escapeHtml(Store.labels.appName || "SAAD")}</span>
               </span>
             `}
           </div>
@@ -196,8 +196,7 @@ export function bindBookCardEvents(root, { navigate, promptLogin }) {
           btn.classList.remove("heart-pop");
           void btn.offsetWidth;
           btn.classList.add("heart-pop");
-          triggerActionBurst(btn, "#C62828");
-          if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
+          triggerActionBurst(btn, "#C4324B");
           showToast("اتحفظ في المفضلة.", "success", 2400);
         } else {
           showToast("اتشال من المفضلة.", "info", 2200);
@@ -287,7 +286,7 @@ export function buildSubscriptionShowcaseHtml({
     return "";
   }
 
-  const appName = Store.labels.appName || "ص";
+  const appName = Store.labels.appName || "SAAD";
   const currency = Store.settings.currency || "ج.م";
   const featuredPkg = Store.packages.find((p) => p.isPopular) || Store.packages[0];
   const hasDisc = featuredPkg.oldPrice && Number(featuredPkg.oldPrice) > Number(featuredPkg.price || 0);
@@ -360,7 +359,7 @@ export async function render(container, ctx) {
   const hero = b.hero || {};
   const promo = b.appPromo || {};
   const siteName = Store.labels.siteName || "دار صفقات كتابية للنشر والتوزيع";
-  const appName = Store.labels.appName || "ص";
+  const appName = Store.labels.appName || "SAAD";
 
   updateSeoMeta({
     title: siteName,
@@ -376,8 +375,7 @@ export async function render(container, ctx) {
     }
   });
 
-  // تحميل خفيف للعروض والفعاليات ونقاط التوزيع في الخلفية
-  Promise.all([ensureBundles(), ensureEvents(), ensureDistributors()]).catch(() => {});
+  // تحميل التعاقدات عند تفعيل شريطها فقط؛ تأجيل جلب العروض/الفعاليات/التوزيع حتى يفتح المستخدم صفحتها
   const homeContracts = feature("contracts.tab") && feature("contracts.home_strip")
     ? (await ensureContracts().catch(() => [])).slice(0, 3)
     : [];
@@ -518,9 +516,9 @@ export async function render(container, ctx) {
       </section>
     ` : ""}
 
-    <!-- بطاقة «ليه لازم تثبّت تطبيق ص؟» بأيقونة ثلاثية الأبعاد تطفو وتدور 360° -->
+    <!-- بطاقة «ليه لازم تثبّت تطبيق SAAD؟» بأيقونة ثلاثية الأبعاد تطفو وتدور 360° -->
     ${promo.enabled !== false && feature("store.section.ebooks") ? `
-      <section class="glass-card section-card" style="background:linear-gradient(135deg, rgba(255,255,255,0.92), rgba(254,242,242,0.86));">
+      <section class="glass-card section-card app-promo-card">
         <div class="hero-grid">
           <div>
             <span class="badge badge-brand" style="margin-bottom:10px;">
@@ -591,7 +589,7 @@ export async function render(container, ctx) {
         <div class="cards-grid">
           ${topAuthors.map((a) => `
             <article class="glass-card section-card" style="display:flex;align-items:center;gap:13px;cursor:pointer;padding:14px;" data-open-author="${escapeHtml(a.id)}">
-              <img src="${escapeHtml(authorAvatarSrc(a))}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid #fff;box-shadow:var(--shadow-xs);" alt="${escapeHtml(a.name)}" loading="lazy" />
+              <img src="${escapeHtml(authorAvatarSrc(a))}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid var(--sfq-surface, #fff);box-shadow:var(--shadow-xs);" alt="${escapeHtml(a.name)}" loading="lazy" decoding="async" width="54" height="54" />
               <div style="min-width:0;flex:1;">
                 <h3 style="font-size:0.98rem;display:flex;align-items:center;gap:5px;">
                   <a href="${escapeHtml(authorHref(a.id))}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</a>

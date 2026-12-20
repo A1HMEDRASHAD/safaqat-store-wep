@@ -13,8 +13,9 @@ assert.ok(!/\[class\*=["']dock["']\]/.test(css), 'no [class*="dock"] substring s
 assert.match(css, /\.book-card-title,\.book-card-author,\.book-card-footer\{[^}]*background:transparent[^}]*border:none[^}]*border-radius:0[^}]*width:100%/s);
 assert.match(css, /\.book-card-body\{[^}]*background:transparent[^}]*border:none/s);
 
-// Corners are earned per element, not one radius for everything.
-assert.match(css, /--r-card:18px; --r-media:10px; --r-control:12px/);
+// Corners are earned per element (Phase 7 rounded tokens: 22px card, 12px media, 16px control, 26px floating).
+assert.match(css, /--r-card:22px;--r-card-sm:16px;--r-media:12px;--r-control:16px/);
+assert.match(css, /--r-prominent:26px/);
 assert.match(css, /\.book-cover-wrap[^{]*\{[^}]*border-radius:var\(--r-media\)/s);
 
 // Bottom dock: active/pressed button itself is solid red with white content.

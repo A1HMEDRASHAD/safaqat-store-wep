@@ -3,7 +3,8 @@ import {
   collection,
   getDocs,
   query,
-  where
+  where,
+  limit
 } from "../core/firebase-client.js";
 import {
   Store,
@@ -11,7 +12,8 @@ import {
   ensureAuthorById,
   toggleFollowAuthor,
   feature,
-  ensureContracts
+  ensureContracts,
+  loadCatalogApi
 } from "../core/store.js";
 import { authorHref, contractHref, saadAuthorPath, saadOpenInAppUrl } from "../core/links.js";
 import { authorAvatarSrc, authorBannerSrc } from "../core/author-avatar.js";
@@ -33,27 +35,30 @@ import {
 
 let authorDetailTab = "books"; // books | snippets
 
-// عدّ إصدارات كل مؤلف من كل الكتب مرة واحدة مع تخزين مؤقت، لأن Store.books يحمل أول دفعة فقط
+// عدّ إصدارات كل مؤلف من الكتالوج المحمّل من الجسر (R2) دون مسح مجموعة books كاملة في Firestore
 let authorBookCounts = null;
 async function ensureAuthorBookCounts() {
   if (authorBookCounts) return authorBookCounts;
   try {
-    const cached = JSON.parse(sessionStorage.getItem("safaqat_author_counts_v2") || "null");
-    if (cached && Date.now() - cached.at < 10 * 60 * 1000) {
+    const cached = JSON.parse(sessionStorage.getItem("safaqat_author_counts_v3") || "null");
+    if (cached && Date.now() - cached.at < 10 * 60 * 1000 && cached.counts) {
       authorBookCounts = cached.counts;
       return authorBookCounts;
     }
   } catch {}
+  let pool = Store.books;
+  if (!pool || pool.length < (Store.catalogStats?.books || 0)) {
+    const apiBooks = await loadCatalogApi().catch(() => null);
+    if (apiBooks?.length) pool = apiBooks;
+  }
   const counts = {};
-  try {
-    const snap = await getDocs(collection(db, "books"));
-    snap.forEach((d) => {
-      const b = sanitizePublicBook(d);
-      if (b.published !== false && b.authorId) counts[b.authorId] = (counts[b.authorId] || 0) + 1;
-    });
-    if (Object.keys(counts).length === 0) return null; // فشل/فراغ: لا نخفي كل المؤلفين
-    sessionStorage.setItem("safaqat_author_counts_v2", JSON.stringify({ at: Date.now(), counts }));
-  } catch { return null; }
+  for (const b of pool || []) {
+    if (b && b.published !== false && b.authorId) {
+      counts[b.authorId] = (counts[b.authorId] || 0) + 1;
+    }
+  }
+  if (Object.keys(counts).length === 0) return null; // فشل/فراغ: لا نخفي كل المؤلفين
+  try { sessionStorage.setItem("safaqat_author_counts_v3", JSON.stringify({ at: Date.now(), counts })); } catch {}
   authorBookCounts = counts;
   return authorBookCounts;
 }
@@ -139,7 +144,8 @@ export async function renderList(container, ctx) {
 
       return `
         <article class="glass-card" style="overflow:hidden;cursor:pointer;display:flex;flex-direction:column;" data-open-author="${escapeHtml(a.id)}">
-          <div style="height:76px;position:relative;background:url(&quot;${escapeHtml(authorBannerSrc(a))}&quot;) center/cover;">
+          <div style="height:76px;position:relative;overflow:hidden;background:var(--bg-paper-alt);">
+            <img src="${escapeHtml(safeUrl(authorBannerSrc(a)))}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;display:block;" />
             ${isFollowing ? `
               <span class="badge badge-solid" style="position:absolute;top:10px;left:10px;">
                 <i data-lucide="user-check"></i>
@@ -150,7 +156,7 @@ export async function renderList(container, ctx) {
 
           <div style="padding:0 16px 16px;margin-top:-32px;position:relative;z-index:2;display:flex;flex-direction:column;gap:9px;flex:1;">
             <div style="display:flex;align-items:flex-end;gap:12px;">
-              <img src="${escapeHtml(authorAvatarSrc(a))}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;background:#fff;box-shadow:var(--shadow-sm);flex-shrink:0;" alt="${escapeHtml(a.name)}" loading="lazy" />
+              <img src="${escapeHtml(authorAvatarSrc(a))}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid var(--sfq-surface, #fff);background:var(--sfq-surface, #fff);box-shadow:var(--shadow-sm);flex-shrink:0;" alt="${escapeHtml(a.name)}" loading="lazy" decoding="async" width="64" height="64" />
               <div style="padding-top:32px;min-width:0;flex:1;">
                 <h2 style="font-size:1.05rem;display:flex;align-items:center;gap:5px;">
                   <a href="${escapeHtml(authorHref(a.id))}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</a>
@@ -238,9 +244,9 @@ export async function renderDetail(container, ctx) {
     ? (await ensureContracts().catch(() => [])).filter((c) => c.authorId === author.id).slice(0, 6)
     : [];
   const [authorBooksSnap, snipsSnap] = await Promise.all([
-    getDocs(query(collection(db, "books"), where("authorId", "==", author.id))).catch(() => ({ docs: [] })),
+    getDocs(query(collection(db, "books"), where("authorId", "==", author.id), limit(60))).catch(() => ({ docs: [] })),
     showSnippetsTab
-      ? getDocs(query(collection(db, "author_snippets"), where("authorId", "==", author.id))).catch(() => ({ docs: [] }))
+      ? getDocs(query(collection(db, "author_snippets"), where("authorId", "==", author.id), limit(60))).catch(() => ({ docs: [] }))
       : Promise.resolve({ docs: [] })
   ]);
   if (ctx.isStale?.()) return;
@@ -373,12 +379,14 @@ export async function renderDetail(container, ctx) {
   container.innerHTML = `
     <!-- بطاقة المؤلف ببنر علوي على أسلوب X وأيقونات تواصل أصلية -->
     <section class="glass-card" style="overflow:hidden;">
-      <div style="height:175px;background:url(&quot;${escapeHtml(authorBannerSrc(author))}&quot;) center/cover;"></div>
+      <div style="height:175px;overflow:hidden;background:var(--bg-paper-alt);">
+        <img src="${escapeHtml(safeUrl(authorBannerSrc(author)))}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;display:block;" />
+      </div>
 
       <div style="padding:0 22px 22px;margin-top:-50px;position:relative;z-index:2;">
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;">
           <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;">
-            <img src="${escapeHtml(authorAvatarSrc(author))}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid #fff;background:#fff;box-shadow:var(--glass-shadow);" alt="${escapeHtml(author.name)}" />
+            <img src="${escapeHtml(authorAvatarSrc(author))}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid var(--sfq-surface, #fff);background:var(--sfq-surface, #fff);box-shadow:var(--glass-shadow);" alt="${escapeHtml(author.name)}" decoding="async" width="100" height="100" />
             <div style="padding-top:50px;">
               <h1 style="font-size:clamp(1.35rem,2.6vw,1.62rem);display:flex;align-items:center;gap:7px;">
                 <span>${escapeHtml(author.name)}</span>
@@ -416,9 +424,9 @@ export async function renderDetail(container, ctx) {
                 </a>
               `;
             }).join("")}
-            <a class="btn btn-ghost" href="${escapeHtml(saadOpenInAppUrl(saadAuthorPath(author.id), Store.settings.appLinks || {}, navigator.userAgent || ""))}" aria-label="افتح صفحة المؤلف في تطبيق صاد">
+            <a class="btn btn-ghost" href="${escapeHtml(saadOpenInAppUrl(saadAuthorPath(author.id), Store.settings.appLinks || {}, navigator.userAgent || ""))}" aria-label="افتح صفحة المؤلف في تطبيق SAAD">
               <i data-lucide="smartphone"></i>
-              <span>افتح في صاد</span>
+              <span>افتح في SAAD</span>
             </a>
             <button type="button" class="icon-only-btn" id="btn-share-author-page" aria-label="مشاركة صفحة المؤلف" title="مشاركة">
               <i data-lucide="share-2"></i>
