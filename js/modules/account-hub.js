@@ -21,7 +21,7 @@ import {
 import {
   uploadAuthorMedia, deleteFromBridge, requestInvoiceEmail, createOnlinePaymentSession,
   createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig, getShippingConfig, quoteShipping,
-  clearPendingPaymentSession, previewCouponViaBridge
+  clearPendingPaymentSession, previewCouponViaBridge, cancelOrderViaBridge, markOrderWhatsappSentViaBridge
 } from "../core/bridge-client.js";
 import { resetAssistantSessionState } from "./assistant-view.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
@@ -1594,10 +1594,7 @@ function openOrderInvoiceModal(order, invoiceEmailResult = null) {
 
   document.getElementById("btn-wa-send-order")?.addEventListener("click", () => {
     if (!Store.user) return;
-    updateDoc(doc(db, "orders", order.id), {
-      whatsappSentAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    }).catch(() => {});
+    markOrderWhatsappSentViaBridge(order.id).catch(() => {});
   });
 
   const pdfBtn = document.getElementById("btn-ord-pdf-now");
@@ -2228,14 +2225,19 @@ function bindOrdersEvents(container, ctx) {
       if (!ok) return;
 
       const ordId = btn.getAttribute("data-cncl");
-      runButtonAction(
+      await runButtonAction(
         btn,
         async () => {
-          await updateDoc(doc(db, "orders", ordId), {
-            status: "cancelled",
-            updatedAt: serverTimestamp()
-          });
-          showToast("تم إلغاء الطلب.", "info");
+          try {
+            await cancelOrderViaBridge(ordId);
+          } catch (err) {
+            showToast(err?.message || "تعذر إلغاء الطلب حالياً؛ حاول مرة أخرى.", "danger");
+            return false;
+          }
+          const ord = hubState.orders.find((o) => o.id === ordId);
+          if (ord) ord.status = "cancelled";
+          showToast("تم إلغاء الطلب.", "success");
+          renderHub(container, ctx);
           return true;
         },
         { loadingText: "جاري الإلغاء...", doneText: "تم الإلغاء", burst: false, restoreAfter: false }

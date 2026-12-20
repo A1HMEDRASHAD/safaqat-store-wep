@@ -129,6 +129,14 @@ export async function createTrialViaBridge(packageId) {
   return bridgePost("/subscriptions/trial", { packageId });
 }
 
+/** إلغاء طلب العميل خادمياً عبر الجسر؛ قواعد Firestore تمنع تحديث orders مباشرة. */
+export async function cancelOrderViaBridge(orderId) {
+  return bridgePost("/orders/cancel", { orderId });
+}
+export async function markOrderWhatsappSentViaBridge(orderId) {
+  return bridgePost("/orders/whatsapp-sent", { orderId });
+}
+
 /** إلغاء التجديد التلقائي خادمياً من وثيقة اشتراك العميل نفسه. */
 export async function cancelAutoRenewViaBridge() {
   return bridgePost("/subscriptions/cancel-auto-renew", {});
