@@ -31,7 +31,7 @@ import { buildOrderWhatsAppText } from "../core/checkout-messages.js";
 import {
   MAX_ADDRESSES, normalizeAddress, validateAddress, sortAddresses,
   defaultAddress, planDefaultChange, planDelete, canAddAddress,
-  addressFullLine, addressTitle, addressToCheckout, safeMapsUrl
+  addressFullLine, addressTitle, addressToCheckout, safeMapsUrl, detectCurrentLocation
 } from "../core/address-book.js";
 import { authorAvatarSrc } from "../core/author-avatar.js";
 import { isStrictlyVerifiedAuthor } from "../core/public-book.js";
@@ -1325,6 +1325,7 @@ function openCheckoutModal(container, ctx) {
     document.getElementById("chk-phone").value = fill.phone;
     document.getElementById("chk-address").value = fill.detail;
     document.getElementById("chk-maps-link").value = fill.mapsUrl;
+    gps = { lat: fill.lat ?? null, lng: fill.lng ?? null };
     checkoutSel = fill.selection;
     hubState.shippingQuote = null;
     const zoneInput = document.getElementById("chk-zone");
@@ -1365,34 +1366,16 @@ function openCheckoutModal(container, ctx) {
   const gpsBtn = document.getElementById("btn-auto-gps");
   gpsBtn.onclick = () => {
     const st = document.getElementById("chk-gps-st");
-    if (!navigator.geolocation) {
-      st.textContent = "المتصفح لا يدعم تحديد الموقع التلقائي.";
-      return;
-    }
-
-    runButtonAction(
-      gpsBtn,
-      () =>
-        new Promise((resolve) => {
-          st.textContent = "جاري التقاط موقعك الحالي...";
-          navigator.geolocation.getCurrentPosition(
-            (pos) => {
-              gps.lat = Number(pos.coords.latitude.toFixed(6));
-              gps.lng = Number(pos.coords.longitude.toFixed(6));
-              const url = `https://maps.google.com/?q=${gps.lat},${gps.lng}`;
-              document.getElementById("chk-maps-link").value = url;
-              st.innerHTML = `<span style="color:var(--success);font-weight:700;">تم تحديد موقعك بنجاح وإضافته للطلب.</span>`;
-              resolve(true);
-            },
-            () => {
-              st.textContent = "تعذر التقاط الموقع — يمكنك لصق رابط الموقع يدوياً في الخانة.";
-              resolve(false);
-            },
-            { enableHighAccuracy: true, timeout: 10000 }
-          );
-        }),
-      { loadingText: "جاري التحديد...", doneText: "تم التحديد", doneIcon: "map-pin", burst: true }
-    );
+    runButtonAction(gpsBtn, async () => {
+      st.textContent = "جاري التقاط موقعك الحالي... اسمح بإذن الموقع إن طلبه الجهاز.";
+      try {
+        const loc = await detectCurrentLocation();
+        gps = { lat: loc.lat, lng: loc.lng };
+        document.getElementById("chk-maps-link").value = loc.mapsUrl;
+        st.innerHTML = `<span style="color:var(--success);font-weight:700;">تم تحديد موقعك: <span class="ltr-text">${loc.lat}, ${loc.lng}</span>${loc.accuracy ? ` (دقة تقريبية ${loc.accuracy}م)` : ""}</span>`;
+        return true;
+      } catch (err) { st.textContent = err.message; return false; }
+    }, { loadingText: "جاري التحديد...", doneText: "تم التحديد", doneIcon: "map-pin", burst: true });
   };
 
   document.getElementById("btn-chk-c").onclick = closeModal;
@@ -1505,7 +1488,7 @@ function openCheckoutModal(container, ctx) {
               await saveAddressRecord({
                 recipientName: name, phone,
                 country: shipSel.country, region: shipSel.region, city: shipSel.city, zoneId: shipSel.zoneId || "",
-                detail: address, mapsUrl,
+                detail: address, mapsUrl, lat: gps.lat, lng: gps.lng,
                 isDefault: (hubState.addresses || []).length === 0
               });
               showToast("حُفظ العنوان في حسابك لطلباتك القادمة.", "success");
@@ -1864,8 +1847,12 @@ function openAddressModal(container, ctx, existing = null) {
           <textarea id="addr-detail" class="form-control" placeholder="الحي، الشارع، رقم المبنى، وأقرب معلم...">${escapeHtml(existing?.detail || "")}</textarea>
         </div>
         <div class="form-group full-span">
-          <label class="form-label" for="addr-maps"><i data-lucide="locate-fixed"></i><span>رابط الموقع على الخريطة (اختياري)</span></label>
-          <input type="url" id="addr-maps" class="form-control ltr-text" placeholder="https://maps.google.com/?q=..." value="${escapeHtml(existing?.mapsUrl || "")}" />
+          <label class="form-label" for="addr-maps"><i data-lucide="locate-fixed"></i><span>موقع التوصيل على الخريطة (اختياري)</span></label>
+          <div class="input-action-row is-wrap">
+            <input type="url" id="addr-maps" class="form-control ltr-text" placeholder="الصق رابط الموقع أو اضغط تحديد موقعي..." value="${escapeHtml(existing?.mapsUrl || "")}" />
+            <button type="button" id="btn-addr-gps" class="btn btn-ghost"><i data-lucide="locate-fixed"></i><span>تحديد موقعي الحالي</span></button>
+          </div>
+          <small id="addr-gps-st" class="text-muted">${existing?.lat != null && existing?.lng != null ? `الإحداثيات المحفوظة: <span class="ltr-text">${existing.lat}, ${existing.lng}</span>` : "بضغطة واحدة نلتقط إحداثياتك الحالية ونضيف رابط الخريطة."}</small>
         </div>
         <div class="form-group full-span">
           <label class="form-label" for="addr-notes"><i data-lucide="notebook-pen"></i><span>ملاحظات للمندوب (اختياري)</span></label>
@@ -1884,6 +1871,21 @@ function openAddressModal(container, ctx, existing = null) {
     bindZoneSearch(document, "addr-zone", async (picked) => { sel = picked; });
   }).catch(() => bindZoneSearch(document, "addr-zone", async (picked) => { sel = picked; }));
   document.getElementById("btn-addr-cancel").onclick = closeModal;
+  let addrCoords = { lat: existing?.lat ?? null, lng: existing?.lng ?? null };
+  const addrGpsBtn = document.getElementById("btn-addr-gps");
+  addrGpsBtn.onclick = () => {
+    const st = document.getElementById("addr-gps-st");
+    runButtonAction(addrGpsBtn, async () => {
+      st.textContent = "جاري التقاط موقعك الحالي... اسمح بإذن الموقع إن طلبه الجهاز.";
+      try {
+        const loc = await detectCurrentLocation();
+        addrCoords = { lat: loc.lat, lng: loc.lng };
+        document.getElementById("addr-maps").value = loc.mapsUrl;
+        st.innerHTML = `<span style="color:var(--success);font-weight:700;">تم تحديد موقعك: <span class="ltr-text">${loc.lat}, ${loc.lng}</span>${loc.accuracy ? ` (دقة تقريبية ${loc.accuracy}م)` : ""}</span>`;
+        return true;
+      } catch (err) { st.textContent = err.message; return false; }
+    }, { loadingText: "جاري التحديد...", doneText: "تم التحديد", doneIcon: "map-pin", burst: true });
+  };
   const saveBtn = document.getElementById("btn-addr-save");
   saveBtn.onclick = () => {
     const input = {
@@ -1892,7 +1894,7 @@ function openAddressModal(container, ctx, existing = null) {
       phone: document.getElementById("addr-phone").value,
       country: sel.country || "", region: sel.region || "", city: sel.city || "", zoneId: sel.zoneId || "",
       detail: document.getElementById("addr-detail").value,
-      mapsUrl: document.getElementById("addr-maps").value,
+      mapsUrl: document.getElementById("addr-maps").value, lat: addrCoords.lat, lng: addrCoords.lng,
       notes: document.getElementById("addr-notes").value,
       isDefault: document.getElementById("addr-default").checked
     };
@@ -3165,6 +3167,9 @@ function buildClientOrderPdfHtml(order) {
     subtotalText: formatCurrency(order.subtotal || order.total || 0, currency),
     discountLabel: order.couponCode ? `قيمة التوفير (${order.couponCode})` : "قيمة التوفير",
     discountText: Number(order.discount || 0) > 0 ? formatCurrency(order.discount, currency) : "",
+    shippingText: order.shippingStatus === "price_to_confirm" || order.shippingPriced === false
+      ? "يُؤكَّد قبل الشحن"
+      : formatCurrency(Number(order.shipping) || 0, currency),
     totalText: formatCurrency(order.total || 0, currency),
     mapsUrl,
     footerNote: `شكراً لتسوقك من ${siteName} — يمكنك متابعة حالة تجهيز وشحن طلبك لحظياً من قسم «طلباتي» داخل حسابك باستخدام رقم الفاتورة المرجعي.`

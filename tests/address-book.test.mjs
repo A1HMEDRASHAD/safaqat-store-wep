@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   MAX_ADDRESSES, normalizeAddress, validateAddress, sortAddresses,
   defaultAddress, planDefaultChange, planDelete, canAddAddress,
-  addressFullLine, addressToCheckout, safeMapsUrl
+  addressFullLine, addressToCheckout, safeMapsUrl, normalizeCoords, coordsMapsUrl, detectCurrentLocation, geolocationErrorAr
 } from "../js/core/address-book.js";
 
 const base = {
@@ -71,4 +71,21 @@ test("store wiring: account tab, CRUD, checkout picker, cloud path", () => {
   ]) assert.ok(hub.includes(needle), needle);
   const fb = readFileSync(new URL("../js/core/firebase-client.js", import.meta.url), "utf8");
   assert.match(fb, /writeBatch/);
+});
+
+test("coords normalize as valid pair only and build maps url", () => {
+  assert.deepEqual(normalizeCoords(17.1234567, 47.1), { lat: 17.123457, lng: 47.1 });
+  assert.equal(normalizeCoords(999, 47), null);
+  assert.equal(normalizeCoords(17, null), null);
+  assert.equal(coordsMapsUrl(17.1, 47.2), "https://maps.google.com/?q=17.1,47.2");
+  const a = normalizeAddress({ ...base, mapsUrl: "", lat: 17.1, lng: 47.2 });
+  assert.equal(a.lat, 17.1); assert.equal(a.mapsUrl, "https://maps.google.com/?q=17.1,47.2");
+  assert.equal(addressToCheckout(a).lat, 17.1);
+});
+test("detectCurrentLocation resolves coords and Arabic permission error", async () => {
+  const ok = { getCurrentPosition: (s) => s({ coords: { latitude: 17.1, longitude: 47.2, accuracy: 12.4 } }) };
+  assert.deepEqual(await detectCurrentLocation(ok), { lat: 17.1, lng: 47.2, mapsUrl: "https://maps.google.com/?q=17.1,47.2", accuracy: 12 });
+  const denied = { getCurrentPosition: (s, e) => e({ code: 1 }) };
+  await assert.rejects(detectCurrentLocation(denied), /رفضت إذن الموقع/);
+  assert.match(geolocationErrorAr({ code: 3 }), /مهلة/);
 });

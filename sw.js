@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v36-p10";
+const CACHE_NAME = "safaqat-store-v37-p11";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
@@ -15,13 +15,13 @@ const SHELL_FILES = [
   "./terms.html",
   "./delete-account.html",
   "./manifest.json?v=20261216qa1",
-  "./css/sfq-tokens.css?v=20261220p9",
-  "./css/variables.css?v=20261220p9",
-  "./css/layout.css?v=20261220p9",
-  "./css/components.css?v=20261220p9",
-  "./css/assistant-and-quote.css?v=20261220p10",
-  "./css/editorial-sanctuary.css?v=20261220p9",
-  "./css/store-redesign.css?v=20261220p9"
+  "./css/sfq-tokens.css?v=20261220p12",
+  "./css/variables.css?v=20261220p12",
+  "./css/layout.css?v=20261220p12",
+  "./css/components.css?v=20261220p12",
+  "./css/assistant-and-quote.css?v=20261220p12",
+  "./css/editorial-sanctuary.css?v=20261220p12",
+  "./css/store-redesign.css?v=20261220p12"
 ];
 
 /* مسارات يجب تجاوز الكاش فيها دائماً لضمان سلامة الربط والفهرسة */
