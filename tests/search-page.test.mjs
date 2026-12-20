@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const css = fs.readFileSync(new URL("../css/store-redesign.css", import.meta.url), "utf8");
+
+// صفحة بحث مستقلة بدون نافذة منبثقة
+assert.ok(html.includes('id="btn-open-smart-search"'), "top search icon preserved");
+assert.ok(html.includes('id="search-page"'), "dedicated search page section");
+assert.ok(!html.includes('id="search-overlay"'), "no popup search overlay");
+assert.ok(html.includes('https://safaqatkitabiya.com/?p=search&q={search_term_string}'), "SearchAction points to search page");
+
+// أدوات البحث الكاملة والتصفية بهوية المتجر (.pill-btn لا .filter-chip غير المعرفة)
+for (const type of ["all", "book", "author", "bundle", "package", "contract", "distributor", "tag"]) {
+  assert.ok(html.includes(`data-search-filter="${type}"`), `missing filter chip: ${type}`);
+}
+assert.ok(!/class="filter-chip search-filter-chip/.test(html), "use .pill-btn in Store");
+for (const id of [
+  "search-sort",
+  "search-book-format",
+  "btn-search-free",
+  "btn-search-verified",
+  "btn-search-share",
+  "btn-search-reset",
+  "btn-clear-smart-search",
+  "search-result-count",
+  "btn-search-load-more"
+]) {
+  assert.ok(html.includes(`id="${id}"`), `missing control #${id}`);
+}
+assert.ok(html.includes('aria-label="ابحث في الكتب والمؤلفين والوسوم والعروض والباقات ونقاط التوزيع"'));
+
+// منطق آمن: لا سباق closeSmartSearch() قبل navigate()، وحفظ آمن للسجل، وترتيب كامل قبل التصفية، ومزامنة الرابط
+assert.ok(js.includes('page === "search"') && js.includes('navigate("search")'));
+assert.ok(js.includes("btn-clear-recent-searches") && js.includes("data-remove-recent"));
+assert.ok(!/closeSmartSearch\(\);\s*navigate\(/.test(js), "no history.back race before navigate");
+assert.ok(js.includes("Math.max(pool.length, 500)"), "rank full pool before filtering");
+assert.ok(js.includes("syncSearchUrl()"), "sync q/type/sort/filters to URL");
+assert.ok(js.includes("readRecentSearches"), "safe JSON.parse wrapper");
+
+// CSS: بدون ضبابية على البطاقة الكاملة، تباين WCAG AA في الداكن، وموضع شريط ثابت أسفل البنر
+assert.match(css, /\.search-page-card\s*\{[^}]*backdrop-filter:\s*none\s*!important/s);
+assert.match(css, /:root\[data-sfq-theme="dark"\]\s+\.search-filter-chip\.is-active\s*\{[^}]*#C8374F/s);
+assert.match(css, /\.search-page\s+\.search-overlay-bar\s*\{[^}]*top:\s*calc\(var\(--safe-top,\s*0px\)\s*\+\s*78px\)/s);
+assert.ok(!css.includes("#9E1B32"), "no stale garnet fallback in search styles");
+
+console.log("store search page OK");

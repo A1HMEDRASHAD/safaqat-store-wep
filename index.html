@@ -60,7 +60,7 @@
       },
       "potentialAction": {
         "@type": "SearchAction",
-        "target": "https://safaqatkitabiya.com/?p=catalog&q={search_term_string}",
+        "target": "https://safaqatkitabiya.com/?p=search&q={search_term_string}",
         "query-input": "required name=search_term_string"
       }
     }
@@ -302,25 +302,85 @@
     </nav>
   </div>
 
-  <!-- نافذة البحث الذكي الخوارزمي المنبثقة -->
-  <div id="search-overlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="البحث الذكي">
-    <div class="glass-card search-overlay-card">
+  <!-- صفحة البحث الكاملة المستقلة (تُركَّب داخل منطقة العرض عند مسار search) -->
+  <section id="search-page" class="search-page hidden" aria-label="صفحة البحث">
+    <div class="search-page-head">
+      <div>
+        <h1>البحث</h1>
+        <p>ابحث في الكتب والمؤلفين والوسوم والعروض والباقات ونقاط التوزيع من مكان واحد.</p>
+      </div>
+      <div class="search-page-actions">
+        <button id="btn-search-reset" class="pill-btn hidden" type="button">
+          <i data-lucide="rotate-ccw"></i><span>إعادة ضبط</span>
+        </button>
+        <button id="btn-search-share" class="pill-btn" type="button">
+          <i data-lucide="link-2"></i><span>نسخ رابط البحث</span>
+        </button>
+      </div>
+    </div>
+    <div class="glass-card search-overlay-card search-page-card">
       <div class="search-overlay-bar">
-        <i data-lucide="search"></i>
+        <i data-lucide="search" aria-hidden="true"></i>
         <input
           type="search"
           id="smart-global-search"
           class="search-overlay-input"
           placeholder="دوّر على كتاب، رواية، مؤلف، هاشتاج، أو مكتبة..."
+          aria-label="ابحث في الكتب والمؤلفين والوسوم والعروض والباقات ونقاط التوزيع"
+          enterkeyhint="search"
           autocomplete="off"
         />
-        <button id="btn-close-smart-search" class="icon-only-btn" type="button" aria-label="إغلاق">
-          <i data-lucide="x"></i>
+        <button id="btn-clear-smart-search" class="icon-only-btn hidden" type="button" aria-label="مسح نص البحث" title="مسح النص">
+          <i data-lucide="eraser"></i>
+        </button>
+        <button id="btn-close-smart-search" class="icon-only-btn" type="button" aria-label="رجوع" title="رجوع">
+          <i data-lucide="arrow-right"></i>
         </button>
       </div>
+      <div class="search-tools" aria-label="أدوات البحث">
+        <div class="search-filter-row" role="group" aria-label="تصفية النتائج حسب النوع">
+          <button type="button" class="pill-btn search-filter-chip is-active" data-search-filter="all" aria-pressed="true"><span>الكل</span></button>
+          <button type="button" class="pill-btn search-filter-chip" data-search-filter="book" aria-pressed="false"><span>الكتب</span></button>
+          <button type="button" class="pill-btn search-filter-chip" data-search-filter="author" aria-pressed="false"><span>المؤلفون</span></button>
+          <button type="button" class="pill-btn search-filter-chip" data-search-filter="bundle" aria-pressed="false"><span>العروض والباكجات</span></button>
+          <button type="button" class="pill-btn search-filter-chip" data-search-filter="package" aria-pressed="false"><span>الباقات</span></button>
+          <button type="button" class="pill-btn search-filter-chip" data-search-filter="contract" aria-pressed="false"><span>التعاقدات</span></button>
+          <button type="button" class="pill-btn search-filter-chip" data-search-filter="distributor" aria-pressed="false"><span>نقاط التوزيع</span></button>
+          <button type="button" class="pill-btn search-filter-chip" data-search-filter="tag" aria-pressed="false"><span>الهاشتاجات</span></button>
+        </div>
+        <div class="search-meta-row">
+          <label class="search-sort" for="search-sort">
+            <span>الترتيب</span>
+            <select id="search-sort" aria-label="ترتيب النتائج">
+              <option value="relevance">الأكثر صلة</option>
+              <option value="title">أبجدياً (أ-ي)</option>
+              <option value="title-desc">أبجدياً (ي-أ)</option>
+              <option value="price-asc">الأقل سعراً</option>
+              <option value="price-desc">الأعلى سعراً</option>
+              <option value="rating">الأعلى تقييماً</option>
+            </select>
+          </label>
+          <span id="search-result-count" class="search-result-count tabular-nums" role="status" aria-live="polite"></span>
+        </div>
+        <div id="search-book-tools" class="search-subtools hidden" role="group" aria-label="تخصيص نتائج الكتب">
+          <label class="search-sort" for="search-book-format">
+            <span>النسخة</span>
+            <select id="search-book-format" aria-label="نوع نسخة الكتاب">
+              <option value="all">كل النسخ</option>
+              <option value="paper">ورقي</option>
+              <option value="ebook">إلكتروني</option>
+            </select>
+          </label>
+          <button type="button" id="btn-search-free" class="pill-btn search-filter-chip" aria-pressed="false"><span>مجاني فقط</span></button>
+          <button type="button" id="btn-search-verified" class="pill-btn search-filter-chip" aria-pressed="false"><span>مؤلف موثّق</span></button>
+        </div>
+      </div>
       <div id="smart-global-results" class="search-overlay-results"></div>
+      <div id="search-load-more-wrap" class="search-load-more-wrap hidden">
+        <button type="button" id="btn-search-load-more" class="pill-btn"><span>عرض المزيد</span></button>
+      </div>
     </div>
-  </div>
+  </section>
 
   <!-- النافذة الزجاجية المخصصة -->
   <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
