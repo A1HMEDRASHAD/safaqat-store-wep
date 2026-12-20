@@ -712,6 +712,28 @@ async function tryDeterministic(text, ctx) {
     }
   }
 
+  // تتبع الطلب: خطوات واضحة وبطاقة طلبات، لا رد عام
+  if (/(اتابع|تتبع|متابعه|وين|اين|فين|وصل)/.test(q) && /(طلب|شحنه|شحنتي)/.test(q)) {
+    pushAssistant("لتتبع طلبك:\n1) افتح «طلباتي» من حسابك.\n2) اختر الطلب لترى حالته الحالية ورقم الفاتورة.\n3) عند الشحن تظهر حالة التوصيل في بطاقة الطلب نفسها.\nقل «طلباتي» وأعرض بطاقات طلباتك هنا مباشرة بعد تأكيدك.",
+      [{ label: "طلباتي", route: "account/orders", icon: "receipt" }]);
+    return true;
+  }
+
+  // عنوان كتاب دقيق أولاً: أي ذكر لعنوان موجود يعرض بطاقته وحده،
+  // قبل الترشيح بالمزاج/الفئة حتى لا تظهر بطاقات خاطئة.
+  {
+    const exact = Store.books.find((b) => {
+      const t = normalizeAr(b.title);
+      return t.length >= 3 && q.includes(t);
+    });
+    if (exact) {
+      lastPicks = [exact];
+      pushAssistant(`هذا «${exact.title}»${exact.authorName ? ` لـ ${exact.authorName}` : ""}:`, [],
+        [{ label: "أضف للسلة", kind: "add-cart", bookId: exact.id, icon: "shopping-bag" }], [bookCard(exact)]);
+      return true;
+    }
+  }
+
   // ترشيح بمزاج / فئة / فرع
   const mood = MOOD_TERMS.find(([re]) => re.test(q));
   const categoryNames = [...new Set([
@@ -765,10 +787,17 @@ async function askAiModel(text) {
     const res = await fetch(`${API_BASE}/ai/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ surface: "store", message: text, context: ("أسلوب الرد: " + (AssistantState.persona === "mai" ? "ودود دافئ بعبارات مثل أهلاً بيك وتحب ودلوقتي، بلا مبالغة" : "ودود راقٍ بعبارات مثل حيّاك وش تدوّر والحين، بلا مبالغة") + "\nالشخصية: " + AssistantState.persona + "\nالفئات: " + categories.join("، ") + "\nعناوين من كتالوج الدار: " + catalogTitles.join("، ")).slice(0, 3500) }),
+      body: JSON.stringify({ surface: "store", persona: AssistantState.persona, message: text, messages: AssistantState.messages.slice(-7, -1).map((m) => ({ role: m.role, content: m.text })), context: ("أسلوب الرد: " + (AssistantState.persona === "mai" ? "ودود دافئ بعبارات مثل أهلاً بيك وتحب ودلوقتي، بلا مبالغة" : "ودود راقٍ بعبارات مثل حيّاك وش تدوّر والحين، بلا مبالغة") + "\nالشخصية: " + AssistantState.persona + "\nالفئات: " + categories.join("، ") + "\nعناوين من كتالوج الدار: " + catalogTitles.join("، ")).slice(0, 3500) }),
       signal: controller.signal
     });
-    const data = await res.json().catch(() => null);
+    let data = await res.json().catch(() => null);
+    if (!res.ok && data?.code !== "AI_QUOTA") {
+      // إعادة محاولة واحدة بلا توكن: توكن منتهٍ لا يحجب سؤالاً عاماً
+      const retry = await fetch(`${API_BASE}/ai/chat`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ surface: "store", persona: AssistantState.persona, message: text }), signal: controller.signal }).catch(() => null);
+      if (retry) { data = await retry.json().catch(() => null); if (retry.ok && data?.reply) return String(data.reply).trim(); }
+      return null;
+    }
     if (!res.ok) { if (data?.code === "AI_QUOTA") AssistantState.maintenance = { resetAt: data.resetAt || null, retryAfterSeconds: data.retryAfterSeconds || null }; return null; }
     const reply = data?.reply || data?.text || data?.message;
     return typeof reply === "string" && reply.trim() ? reply.trim() : null;

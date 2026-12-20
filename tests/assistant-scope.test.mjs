@@ -7,3 +7,8 @@ test("rich cards in chat, no canned suggestions",()=>{
  assert.ok(!s.includes('class="sa-quick-chips" aria-label')); });
 test("approval-gated purchase/cancel/addresses own data only",()=>{
  for(const x of ["بطاقة موافقة الشراء","موافق، اشترِ إلى","createBookOrderViaBridge","cancelOrderViaBridge","بطاقة موافقة الإلغاء",'collection(db, "users", Store.user.uid, "addresses")','where("userId", "==", Store.user.uid)']) assert.ok(s.includes(x),x); });
+
+test("exact title first, tracking steps, ai persona+retry",()=>{
+ const exact=s.indexOf("عنوان كتاب دقيق أولاً"), mood=s.indexOf("ترشيح بمزاج");
+ assert.ok(exact>0 && exact<mood);
+ for(const y of ["لتتبع طلبك","persona: AssistantState.persona","إعادة محاولة واحدة بلا توكن","[exact]"]) assert.ok(s.includes(y),y); });
