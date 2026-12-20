@@ -38,6 +38,8 @@ const AssistantState = {
   userMsgCount: 0,
   longChatNoted: false,
   pending: null,
+  maintenance: null,
+  sidebarOpen: false,
   consentUid: null,
   consentGranted: false
 };
@@ -865,6 +867,26 @@ async function handleUserMessage(rawText, ctx) {
 /* ============================================================================
  * رسم رسائل المحادثة الوحيدة داخل الموقع
  * ========================================================================== */
+function maintenanceActive() {
+  const m = AssistantState.maintenance;
+  if (!m) return false;
+  const reset = m.resetAt ? Date.parse(m.resetAt) : 0;
+  if (reset && reset <= Date.now()) { AssistantState.maintenance = null; return false; }
+  return true;
+}
+function countdownText() {
+  const m = AssistantState.maintenance;
+  const reset = m?.resetAt ? Date.parse(m.resetAt) : 0;
+  if (!reset || reset <= Date.now()) return "";
+  let sec = Math.ceil((reset - Date.now()) / 1000);
+  const h = Math.floor(sec / 3600); sec %= 3600;
+  const mi = Math.floor(sec / 60); const se = sec % 60;
+  return [h, mi, se].map((n) => String(n).padStart(2, "0")).join(":");
+}
+function conversationTitle() {
+  const first = AssistantState.messages.find((m) => m.role === "user");
+  return first ? first.text.slice(0, 48) : "محادثة حالية";
+}
 function renderMessagesHtml() {
   const meta = getPersonaMeta(AssistantState.persona);
   const stateInfo = meta.states[AssistantState.visualState] || meta.states.idle;
@@ -993,8 +1015,17 @@ export function mountAssistantWidget(ctx = {}) {
     const meta = getPersonaMeta(AssistantState.persona);
     const st = meta.states[AssistantState.visualState] || meta.states.idle;
     host.innerHTML = `
-      <section id="sa-widget-panel" class="sa-panel" role="dialog" aria-modal="false" aria-label="محادثة المساعد — ${escapeHtml(meta.name)}">
+      <section id="sa-widget-panel" class="sa-panel sa-panel-full sa-chat-page" role="dialog" aria-modal="true" aria-label="محادثة المساعد — ${escapeHtml(meta.name)}">
+        <aside class="sa-chat-sidebar" aria-label="سجل المحادثات">
+          <div class="sa-sidebar-brand"><b>مساعد صفقات</b><small>وكيلك داخل المتجر</small></div>
+          <button type="button" class="sa-sidebar-new" id="sa-sidebar-new"><i data-lucide="message-square-plus"></i><span>محادثة جديدة</span></button>
+          <div class="sa-sidebar-group">اليوم</div>
+          <button type="button" class="sa-history-item is-current" id="sa-history-current"><i data-lucide="message-circle"></i><span id="sa-history-title">محادثة حالية</span></button>
+          <p class="sa-sidebar-note">تُحفظ محادثتك الحالية هنا أثناء جلستك، وتقرأها حتى أثناء صيانة المساعد.</p>
+        </aside>
+        <div class="sa-chat-main">
         <div class="sa-panel-header">
+          <button type="button" class="icon-only-btn sa-sidebar-toggle" id="sa-btn-sidebar" aria-label="إظهار سجل المحادثات" aria-expanded="false"><i data-lucide="panel-right"></i></button>
           <div class="sa-stage-slot">${buildAvatarHtml(AssistantState.persona, { variant: "chat", state: AssistantState.visualState })}</div>
           <div class="sa-persona-meta">
             <h3 id="sa-persona-name">${escapeHtml(meta.name)}</h3>
@@ -1002,9 +1033,6 @@ export function mountAssistantWidget(ctx = {}) {
             <span class="sa-state-caption"><span class="sa-state-dot" aria-hidden="true"></span><span id="sa-state-label">${escapeHtml(st.label)}</span></span>
           </div>
           <div class="sa-panel-head-actions">
-            <button type="button" class="icon-only-btn" id="sa-btn-expand-chat" aria-label="فتح المحادثة صفحة كاملة" title="صفحة كاملة">
-              <i data-lucide="expand"></i>
-            </button>
             <button type="button" class="icon-only-btn" id="sa-btn-reset-chat" aria-label="محادثة جديدة" title="محادثة جديدة">
               <i data-lucide="rotate-ccw"></i>
             </button>
@@ -1013,23 +1041,33 @@ export function mountAssistantWidget(ctx = {}) {
             </button>
           </div>
         </div>
-        <div class="sa-messages" id="sa-widget-messages" aria-live="polite"></div>
-        
+        <div class="sa-messages" id="sa-widget-messages" role="log" aria-live="polite"></div>
+        <div class="sa-maintenance" id="sa-maintenance" hidden role="status">
+          <b>المساعد تحت الصيانة مؤقتاً</b>
+          <p>لا أستطيع المساعدة الآن، لكن محادثتك وبطاقاتك السابقة مقروءة كما هي. سيعمل المساعد تلقائياً عند عودة الخدمة، والموقع شغال طبيعي.</p>
+          <div class="sa-countdown" id="sa-countdown" dir="ltr" aria-label="العد التنازلي لعودة المساعد"></div>
+          <small id="sa-maintenance-note"></small>
+        </div>
         <form class="sa-input-form" id="sa-widget-form">
           <input type="text" id="sa-widget-input" class="sa-input-field" placeholder="اسأل ${escapeHtml(meta.name)} عن كتاب أو اشتراك..." autocomplete="off" aria-label="اكتب سؤالك للمساعد" />
           <button type="submit" class="sa-send-btn" id="sa-send-btn" aria-label="إرسال الرسالة"><i data-lucide="send"></i></button>
         </form>
+        <p class="sa-composer-note">لن أنفّذ شراءً أو إلغاءً إلا بعد بطاقة موافقة صريحة منك.</p>
+        </div>
       </section>`;
     renderedPersona = AssistantState.persona;
     renderedMessagesSig = "";
 
-    host.querySelector("#sa-btn-expand-chat")?.addEventListener("click", (e) => {
-      const panel = host.querySelector("#sa-widget-panel");
-      const full = panel?.classList.toggle("sa-panel-full");
-      e.currentTarget.setAttribute("aria-label", full ? "تصغير المحادثة إلى نافذة" : "فتح المحادثة صفحة كاملة");
-      e.currentTarget.innerHTML = `<i data-lucide="${full ? "shrink" : "expand"}"></i>`;
-      refreshIcons(host);
-      host.querySelector("#sa-widget-messages")?.scrollTo({ top: 1e9 });
+    host.querySelector("#sa-btn-sidebar")?.addEventListener("click", (e) => {
+      AssistantState.sidebarOpen = !AssistantState.sidebarOpen;
+      host.querySelector("#sa-widget-panel")?.classList.toggle("sidebar-open", AssistantState.sidebarOpen);
+      e.currentTarget.setAttribute("aria-expanded", String(AssistantState.sidebarOpen));
+    });
+    host.querySelector("#sa-sidebar-new")?.addEventListener("click", () => host.querySelector("#sa-btn-reset-chat")?.click());
+    host.querySelector("#sa-history-current")?.addEventListener("click", () => {
+      AssistantState.sidebarOpen = false;
+      host.querySelector("#sa-widget-panel")?.classList.remove("sidebar-open");
+      host.querySelector("#sa-widget-input")?.focus({ preventScroll: true });
     });
     host.querySelector("#sa-btn-close-panel")?.addEventListener("click", () => {
       AssistantState.widgetOpen = false;
@@ -1059,7 +1097,7 @@ links: []
     });
     host.querySelector("#sa-widget-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
-      if (AssistantState.busy) return;
+      if (AssistantState.busy || maintenanceActive()) return;
       const inp = host.querySelector("#sa-widget-input");
       const val = inp?.value || "";
       if (!val.trim()) return;
@@ -1104,8 +1142,22 @@ links: []
     if (roleEl && roleEl.textContent !== meta.role) roleEl.textContent = meta.role;
     const labelEl = host.querySelector("#sa-state-label");
     if (labelEl && labelEl.textContent !== st.label) labelEl.textContent = st.label;
+    const maint = maintenanceActive();
+    const maintBox = host.querySelector("#sa-maintenance");
+    if (maintBox) {
+      maintBox.hidden = !maint;
+      const cd = host.querySelector("#sa-countdown");
+      const note = host.querySelector("#sa-maintenance-note");
+      if (cd) cd.textContent = maint ? countdownText() : "";
+      if (note) note.textContent = maint && !countdownText() ? "لا نعرف موعد العودة بدقة بعد." : (maint ? "العودة المتوقعة عند انتهاء العدّاد." : "");
+    }
+    if (labelEl && maint) labelEl.textContent = "تحت الصيانة مؤقتاً";
+    const histTitle = host.querySelector("#sa-history-title");
+    if (histTitle) histTitle.textContent = conversationTitle();
+    const inputEl = host.querySelector("#sa-widget-input");
+    if (inputEl) { inputEl.disabled = maint; inputEl.placeholder = maint ? "المساعد تحت الصيانة — القراءة متاحة" : `اسأل ${meta.name} عن كتاب أو اشتراك...`; }
     const sendBtn = host.querySelector("#sa-send-btn");
-    if (sendBtn) sendBtn.disabled = AssistantState.busy;
+    if (sendBtn) sendBtn.disabled = AssistantState.busy || maint;
 
     const sig = `${AssistantState.messages.length}:${AssistantState.messages.at(-1)?.id || ""}:${AssistantState.busy ? st.label : ""}`;
     if (sig !== renderedMessagesSig) {
@@ -1131,6 +1183,7 @@ links: []
     }
   };
 
+  const maintTimer = setInterval(() => { if (AssistantState.widgetOpen && AssistantState.maintenance) paintWidget(); }, 1000);
   document.addEventListener("keydown", onKeyDown);
   listeners.add(paintWidget);
   paintWidget();
@@ -1142,6 +1195,7 @@ links: []
       else if (AssistantState.widgetOpen) startAssistantLife();
     },
     destroy() {
+      clearInterval(maintTimer);
       document.removeEventListener("keydown", onKeyDown);
       listeners.delete(paintWidget);
       stopAssistantLife();
