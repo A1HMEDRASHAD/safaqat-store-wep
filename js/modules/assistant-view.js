@@ -766,8 +766,8 @@ async function askAiModel(text) {
       body: JSON.stringify({ surface: "store", message: text, context: ("أسلوب الرد: " + (AssistantState.persona === "mai" ? "ودود دافئ بعبارات مثل أهلاً بيك وتحب ودلوقتي، بلا مبالغة" : "ودود راقٍ بعبارات مثل حيّاك وش تدوّر والحين، بلا مبالغة") + "\nالشخصية: " + AssistantState.persona + "\nالفئات: " + categories.join("، ") + "\nعناوين من كتالوج الدار: " + catalogTitles.join("، ")).slice(0, 3500) }),
       signal: controller.signal
     });
-    if (!res.ok) return null;
     const data = await res.json().catch(() => null);
+    if (!res.ok) { if (data?.code === "AI_QUOTA") AssistantState.maintenance = { resetAt: data.resetAt || null, retryAfterSeconds: data.retryAfterSeconds || null }; return null; }
     const reply = data?.reply || data?.text || data?.message;
     return typeof reply === "string" && reply.trim() ? reply.trim() : null;
   } catch (_) {
@@ -841,8 +841,12 @@ async function handleUserMessage(rawText, ctx) {
     const handled = await tryDeterministic(text, ctx);
     if (!handled) {
       const aiReply = await askAiModel(text);
-      if (aiReply) pushAssistant(aiReply);
-      else {
+      if (aiReply) { AssistantState.maintenance = null; pushAssistant(aiReply); }
+      else if (AssistantState.maintenance) {
+        const reset = AssistantState.maintenance.resetAt ? Date.parse(AssistantState.maintenance.resetAt) : 0;
+        const mins = reset > Date.now() ? Math.max(1, Math.ceil((reset - Date.now()) / 60000)) : 0;
+        pushAssistant("أنا تحت الصيانة مؤقتاً الآن ولا أستطيع المساعدة في هذه اللحظة." + (mins ? ` العودة المتوقعة بعد نحو ${mins} دقيقة، وسأعمل تلقائياً عندها.` : " لا أعرف موعد العودة بدقة بعد، جرّب بعد قليل وسأعمل تلقائياً متى عادت الخدمة."));
+      } else {
         const reply = buildSmartStoreReply(text);
         pushAssistant(reply.text, reply.links || [], reply.actions || [], reply.cards || []);
       }
