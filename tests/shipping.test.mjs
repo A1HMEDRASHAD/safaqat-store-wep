@@ -57,9 +57,9 @@ test("cover badges small glass; author default avatar/banner wired everywhere", 
   assert.match(css, /\.discount-ribbon-anim \{[^}]*font-size: 0\.66rem;/s);
   const { authorAvatarSrc, authorBannerSrc, defaultAuthorBanner } =
     await import("../js/core/author-avatar.js");
-  assert.ok(authorAvatarSrc({ name: "سارة" }).startsWith("data:image/svg+xml"));
+  assert.equal(authorAvatarSrc({ name: "سارة" }), "./assets/author-default-avatar.svg");
   assert.equal(authorAvatarSrc({ name: "سارة", avatarUrl: "https://x.test/a.jpg" }), "https://x.test/a.jpg");
-  assert.ok(authorBannerSrc({ name: "أحمد" }).startsWith("data:image/svg+xml"));
+  assert.equal(authorBannerSrc({ name: "أحمد" }), "./assets/author-default-banner.svg");
   assert.ok(defaultAuthorBanner("أحمد").length < 40000);
   for (const f of ["authors-view.js", "home-view.js", "contracts-view.js", "account-hub.js"]) {
     const src = readFileSync(new URL(`../js/modules/${f}`, import.meta.url), "utf8");

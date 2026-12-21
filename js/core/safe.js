@@ -7,6 +7,7 @@
 export function safeUrl(url) {
   const raw = String(url ?? "").trim();
   if (!raw) return "";
+  if (raw === "./assets/author-default-avatar.svg" || raw === "./assets/author-default-banner.svg") return raw;
   try {
     const parsed = new URL(raw);
     if (parsed.protocol === "https:") return parsed.href;
