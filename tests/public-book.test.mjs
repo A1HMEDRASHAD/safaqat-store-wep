@@ -34,8 +34,9 @@ test("sanitizePublicBook strips ebookKey/ebookUrl/authorEmail from a Firestore s
   assertNoPrivateFields(book);
   assert.equal(book.id, "b1");
   assert.equal(book.authorId, "a1");
-  assert.equal(book.hasEbook, true);
-  assert.equal(book.hasDigitalCopy, true);
+  // availability وحده لا يثبت رفع ملف القراءة
+  assert.equal(book.hasEbook, false);
+  assert.equal(book.hasDigitalCopy, false);
 });
 
 test("sanitizePublicBook strips private fields from plain catalog/cache objects", () => {
@@ -45,13 +46,13 @@ test("sanitizePublicBook strips private fields from plain catalog/cache objects"
   assert.equal(book.hasDigitalCopy, true);
 });
 
-test("hasEbook/hasDigitalCopy derive from hasEbook or availability only", () => {
+test("hasEbook/hasDigitalCopy derive only from explicit file proof, never availability", () => {
   // hasEbook الصريح يغلب availability في الاتجاهين
   assert.equal(sanitizePublicBook({ id: "x", hasEbook: false, availability: "both" }).hasDigitalCopy, false);
   assert.equal(sanitizePublicBook({ id: "x", hasEbook: true, availability: "paper_only" }).hasEbook, true);
-  // بلا hasEbook: من availability
-  assert.equal(sanitizePublicBook({ id: "x", availability: "ebook_only" }).hasEbook, true);
-  assert.equal(sanitizePublicBook({ id: "x", availability: "both" }).hasEbook, true);
+  // بلا hasEbook: availability قصد تنسيق فقط، الملف غير مثبت
+  assert.equal(sanitizePublicBook({ id: "x", availability: "ebook_only" }).hasEbook, false);
+  assert.equal(sanitizePublicBook({ id: "x", availability: "both" }).hasEbook, false);
   assert.equal(sanitizePublicBook({ id: "x", availability: "paper_only" }).hasEbook, false);
   // بلا أي دليل عام: لا نسخة رقمية، حتى لو وُجد مفتاح خاص في المصدر
   const legacy = sanitizePublicBook({ id: "x", ...PRIVATE_VALUES });

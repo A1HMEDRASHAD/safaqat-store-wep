@@ -49,7 +49,7 @@ test("index wires i18n before app, persists saad-lang, cache bumped", () => {
   for (const x of ["MutationObserver",
     '"placeholder", "title", "aria-label", "alt"', "documentElement.dir", "data-i18n-skip"])
     assert.ok(i18n.includes(x), x);
-  assert.match(read("../sw.js"), /safaqat-store-v44-ar1/);
+  assert.match(read("../sw.js"), /safaqat-store-v45-nf1/);
 });
 
 test("store is Arabic only: no language picker, Arabic RTL forced", () => {

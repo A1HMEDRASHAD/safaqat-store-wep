@@ -16,7 +16,7 @@ import { serverBookHref, authorHref, SISTER_LINKS } from "../core/links.js";
 import { buildContractCardHtml } from "./contracts-view.js";
 import { buildBookBundleHtml, bindBookBundleEvents } from "./book-bundles.js";
 import { authorAvatarSrc } from "../core/author-avatar.js";
-import { isStrictlyVerifiedAuthor } from "../core/public-book.js";
+import { isStrictlyVerifiedAuthor, isReadingFileMissing } from "../core/public-book.js";
 import {
   refreshIcons,
   escapeHtml,
@@ -51,6 +51,7 @@ export function buildBookCardHtml(book) {
     ? Math.round(((book.oldPaperPrice - book.paperPrice) / book.oldPaperPrice) * 100)
     : 0;
   const authorVerified = isBookAuthorVerified(book);
+  const readingFileMissing = isReadingFileMissing(book);
 
   return `
     <article class="glass-card book-card ${book.isFeatured ? "is-featured-book" : ""}" data-open-book="${escapeHtml(book.id)}">
@@ -75,7 +76,9 @@ export function buildBookCardHtml(book) {
               <span>مختار</span>
             </span>
           ` : ""}
-          ${book.isFree ? `
+          ${readingFileMissing ? `
+            <span class="badge badge-warning"><span>للاستعراض والمناقشة</span></span>
+          ` : book.isFree ? `
             <span class="badge badge-success">
               <i data-lucide="gift" style="width:12px;height:12px;"></i>
               <span>مجاني</span>
@@ -118,7 +121,7 @@ export function buildBookCardHtml(book) {
             ` : `
               <span class="badge badge-brand">
                 <i data-lucide="smartphone" style="width:12px;height:12px;"></i>
-                <span>تطبيق ${escapeHtml(Store.labels.appName || "SAAD")}</span>
+                <span>${readingFileMissing ? "للاستعراض والمناقشة" : `تطبيق ${escapeHtml(Store.labels.appName || "SAAD")}`}</span>
               </span>
             `}
           </div>

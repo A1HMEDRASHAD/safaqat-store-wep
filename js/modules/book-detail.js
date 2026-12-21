@@ -29,6 +29,7 @@ import {
   feature
 } from "../core/store.js";
 import { getSimilarBooks } from "../core/recommendations.js";
+import { isReadingFileMissing, READING_FILE_MISSING_LABEL } from "../core/public-book.js";
 import {
   buildBookCardHtml,
   bindBookCardEvents,
@@ -169,7 +170,9 @@ export async function render(container, ctx) {
     (book.availability === "both" || book.availability === "paper_only" || !book.availability) &&
     Number(book.paperStock ?? 1) > 0 &&
     Number(book.paperPrice) > 0;
-  const canReadDigital = feature("store.section.ebooks") && book.availability !== "paper_only";
+  const readingFileMissing = isReadingFileMissing(book);
+  const canReadDigital =
+    feature("store.section.ebooks") && !readingFileMissing && book.availability !== "paper_only";
   const isOutOfPaper =
     book.availability === "paper_out_of_stock" ||
     (book.availability !== "ebook_only" && Number(book.paperStock ?? 1) <= 0);
@@ -422,7 +425,7 @@ export async function render(container, ctx) {
                 <span>وفر ${discountPct}%</span>
               </span>
             ` : ""}
-            ${book.isFree ? `
+            ${book.isFree && canReadDigital ? `
               <span class="badge badge-success">
                 <i data-lucide="gift"></i>
                 <span>مجاني في تطبيق ${escapeHtml(appName)}</span>
@@ -432,6 +435,12 @@ export async function render(container, ctx) {
               <span class="badge badge-warning">
                 <i data-lucide="alert-circle"></i>
                 <span>النسخة الورقية غير متوفرة حالياً</span>
+              </span>
+            ` : ""}
+            ${readingFileMissing ? `
+              <span class="badge badge-warning">
+                <i data-lucide="book-open"></i>
+                <span>${READING_FILE_MISSING_LABEL}</span>
               </span>
             ` : ""}
           </div>

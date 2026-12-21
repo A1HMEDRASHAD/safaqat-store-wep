@@ -4,7 +4,7 @@
  * الحقول الخاصة (مفتاح/رابط النسخة الرقمية وبريد المؤلف) تعيش في
  * books_private ولا تدخل حالة المتجر العامة أبداً: كل مسار جلب كتب
  * (Firestore، كتالوج الجسر، كاش الإقلاع، صفحة المؤلف) يمر من هنا.
- * وجود نسخة رقمية يُشتق من hasEbook الصريح أو availability فقط،
+ * وجود نسخة رقمية لا يثبت إلا بـhasEbook/hasDigitalCopy الصريحين من الجسر؛ availability وحده قصد تنسيق لا دليل رفع ملف،
  * وشارة التوثيق صارمة: isVerified===true من الكنترول وبريد مرتبط
  * (linkedEmail) معاً، لا من بريد محفوظ على وثيقة الكتاب.
  */
@@ -13,11 +13,16 @@ export const PRIVATE_BOOK_FIELDS = ["ebookKey", "ebookUrl", "authorEmail"];
 
 function deriveHasEbook(data) {
   if (typeof data.hasEbook === "boolean") return data.hasEbook;
-  if (typeof data.availability === "string" && data.availability) {
-    return data.availability !== "paper_only";
-  }
   if (typeof data.hasDigitalCopy === "boolean") return data.hasDigitalCopy;
   return false;
+}
+
+export const READING_FILE_MISSING_LABEL =
+  "غير متاح للقراءة حالياً — متاح للاستعراض والمناقشة";
+
+/** تنسيق إلكتروني/مزدوج بلا ملف قراءة مرفوع بعد: بيانات ومناقشة فقط. */
+export function isReadingFileMissing(book) {
+  return Boolean(book) && book.availability !== "paper_only" && book.hasEbook !== true;
 }
 
 /**
