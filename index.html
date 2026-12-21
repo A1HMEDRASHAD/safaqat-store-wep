@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="صفقات كتابية" />
   <link id="seo-canonical" rel="canonical" href="https://safaqatkitabiya.com/" />
-  <script>(function(){try{var l=localStorage.getItem('saad-lang');if(l==='en'||l==='tr'){document.documentElement.lang=l;document.documentElement.dir='ltr';}}catch(e){}})();</script>
+  <script>(function(){try{localStorage.setItem('saad-lang','ar');}catch(e){}document.documentElement.lang='ar';document.documentElement.dir='rtl';})();</script>
   <script>(function(){try{var t=localStorage.getItem('safaqat_store_theme_v1');var r=document.documentElement;r.setAttribute('data-sfq-surface','store');if(t==='dark'){r.setAttribute('data-sfq-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#140E10');}else{r.setAttribute('data-sfq-theme','light');}}catch(e){}})();</script>
   <!-- الشعار أول ما يُحمَّل: preload بأولوية عالية قبل الخطوط والتنسيقات،
        حتى لا يظهر متأخراً ولا يقفز التخطيط عند وصوله -->
@@ -434,7 +434,7 @@
   <style>#btn-account-hub{position:relative;overflow:visible!important}.vip-crown{position:absolute;top:-11px;inset-inline-start:50%;transform:translateX(50%);z-index:5;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}.vip-crown.hidden{display:none!important}.vip-ring{position:absolute;inset:-3px;border:2px solid rgba(203,213,225,.95);border-radius:50%;box-shadow:0 0 12px rgba(203,213,225,.45);pointer-events:none}.vip-ring.hidden{display:none!important}</style>
 <script>(function(){try{fetch('https://api.safaqatkitabiya.com/session/me',{credentials:'include',cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;var u=d.user||d;if(u&&(u.persona==='mai'||u.persona==='rawi')){localStorage.setItem('safaqat_assistant_persona_v1',u.persona);window.dispatchEvent(new CustomEvent('safaqat:assistant-persona',{detail:{persona:u.persona}}));}var vip=u&&(u.vip||u.isVip||u.subscriptionActive||u.subscribed);if(vip){var c=document.getElementById('header-vip-crown'),g=document.getElementById('header-vip-ring');if(c)c.classList.remove('hidden');if(g)g.classList.remove('hidden');}}).catch(function(){});}catch(e){}})();</script>
 <script defer src="./js/smart-banner.js?v=20261221aq1"></script>
-<script type="module" src="./js/i18n.js?v=20261221aq2"></script>
+<script type="module" src="./js/i18n.js?v=20261221ar1"></script>
 <script type="module" src="./js/app.js?v=20261221aq2"></script>
 </body>
 </html>

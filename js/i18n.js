@@ -1525,7 +1525,7 @@ function syncSwitcherValues() {
 }
 
 export function setLanguage(lang, { persist = true } = {}) {
-  if (!LANGS.includes(lang)) lang = "ar";
+  lang = "ar"; /* المتجر عربي فقط */
   currentLang = lang;
   if (persist) { try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (_) {} }
   if (typeof document !== "undefined") {
@@ -1641,27 +1641,9 @@ function makeSwitcher(className) {
 }
 
 function injectSwitchers() {
-  if (!document.getElementById("saad-lang-css")) {
-    const style = document.createElement("style");
-    style.id = "saad-lang-css"; style.textContent = SWITCHER_CSS;
-    document.head.appendChild(style);
-  }
-  const actions = document.querySelector(".banner-actions");
-  if (actions && !actions.querySelector("[data-saad-lang-picker]")) {
-    actions.insertBefore(makeSwitcher("saad-lang-header"), actions.firstChild);
-  }
-  /* صف لغة داخل بطاقة المظهر: العنوان فوق الكبسولة، وكلٌّ منهما بعرض الصف كاملاً */
-  const card = document.querySelector(".settings-card-appearance");
-  if (card && !card.querySelector(".saad-lang-settings-row")) {
-    const row = document.createElement("div");
-    row.className = "saad-lang-settings-row";
-    row.setAttribute("data-i18n-skip", "");
-    const label = document.createElement("span");
-    label.className = "saad-lang-settings-label";
-    label.textContent = t("اللغة");
-    row.append(label, makeSwitcher("saad-lang-settings"));
-    card.appendChild(row);
-  }
+  /* لا منتقي لغة في المتجر (عربي فقط): نزيل أي بقايا من نسخة سابقة. */
+  document.querySelectorAll("[data-saad-lang-picker], .saad-lang-settings-row")
+    .forEach((el) => el.remove());
 }
 
 let observer = null;

@@ -46,25 +46,20 @@ test("index wires i18n before app, persists saad-lang, cache bumped", () => {
   assert.ok(html.includes("saad-lang"));
   assert.equal(LANG_STORAGE_KEY, "saad-lang");
   const i18n = read("../js/i18n.js");
-  for (const x of ["banner-actions", "settings-card-appearance", "MutationObserver",
+  for (const x of ["MutationObserver",
     '"placeholder", "title", "aria-label", "alt"', "documentElement.dir", "data-i18n-skip"])
     assert.ok(i18n.includes(x), x);
-  assert.match(read("../sw.js"), /safaqat-store-v43/);
+  assert.match(read("../sw.js"), /safaqat-store-v44-ar1/);
 });
 
-test("language picker is a custom capsule dropdown, never a native select", () => {
-  const i18n = read("../js/i18n.js");
-  assert.ok(!i18n.includes('createElement("select")'));
-  assert.ok(!i18n.includes("data-saad-lang-select"));
-  assert.ok(!i18n.includes("<option"));
-  for (const x of ["data-saad-lang-picker", "saad-lang-capsule", "saad-lang-menu",
-    "saad-lang-menu-label", "saad-lang-settings-label", 'aria-haspopup", "listbox"',
-    "writing-mode:horizontal-tb", "white-space:nowrap",
-    "grid-template-columns:minmax(0,1fr)"])
-    assert.ok(i18n.includes(x), x);
-  // label above the capsule in settings, in the current language
-  assert.ok(i18n.indexOf("row.append(label, makeSwitcher") > -1);
-  assert.ok(i18n.includes('label.textContent = t("اللغة")'));
+test("store is Arabic only: no language picker, Arabic RTL forced", () => {
+  const i18n = read("../js/i18n.js"), html = read("../index.html");
+  assert.ok(i18n.includes('lang = "ar"; /* المتجر عربي فقط */'));
+  assert.ok(i18n.includes("لا منتقي لغة في المتجر"));
+  assert.ok(!i18n.includes("makeSwitcher(\"saad-lang-header\")"));
+  assert.ok(html.includes("localStorage.setItem('saad-lang','ar')"));
+  assert.ok(html.includes("document.documentElement.dir='rtl'"));
+  assert.ok(!html.includes("dir='ltr'"));
 });
 
 test("assistant sends language to /ai/chat and localizes local strings", () => {
