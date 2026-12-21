@@ -439,7 +439,7 @@ export async function renderDetail(container, ctx) {
           </div>
 
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;">
-            <button type="button" class="btn ${isFollowing ? "btn-ghost" : "btn-primary"}" id="btn-follow-author">
+            <button type="button" class="btn author-follow-neutral ${isFollowing ? "is-following" : ""}" id="btn-follow-author">
               <i data-lucide="${isFollowing ? "user-check" : "user-plus"}"></i>
               <span>${isFollowing ? "تتابع المؤلف" : "تابع المؤلف"}</span>
             </button>
