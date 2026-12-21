@@ -22,7 +22,7 @@ const SHELL_FILES = [
   "./css/assistant-and-quote.css?v=20261221aq1",
   "./css/editorial-sanctuary.css?v=20261221aq1",
   "./css/store-redesign.css?v=20261221aq1",
-  "./css/smart-banner.css?v=20261221aq1",
+  "./css/smart-banner.css?v=20261221sec1",
   "./js/smart-banner.js?v=20261221aq1",
   "./js/i18n.js?v=20261221aq2"
 ];

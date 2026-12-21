@@ -2827,6 +2827,7 @@ function renderSettingsTab() {
           </button>
         </div>
       </section>
+      ${Store.user ? `<section class="glass-card section-card" aria-label="الإعدادات والأمان"><h2 class="section-title"><i data-lucide="shield-check"></i><span>الإعدادات والأمان</span></h2><p class="form-hint">تطبيق المصادقة ومفتاح المرور والبريد وكلمة المرور وأكواد الاستعادة، من حسابك هنا.</p><button type="button" class="btn btn-primary btn-sm" data-open-security><i data-lucide="key-round"></i><span>فتح الإعدادات والأمان</span></button></section>` : ""}
       ${Store.user ? `<section class="glass-card section-card" aria-label="منطقة الشحن">
         <h2 class="section-title"><i data-lucide="map-pin"></i><span>منطقتي للشحن</span></h2>
         <p class="form-hint">بلدك ومحافظتك ومدينتك الحقيقية لازمة لحساب الشحن وتوصيل الكتب الورقية، وتُستخدم افتراضياً في طلباتك مع إمكان تغيير عنوان طلب بعينه عند إتمامه.</p>
