@@ -283,6 +283,7 @@ export async function render(container, ctx) {
                       <i data-lucide="crown" style="width:18px;height:18px;color:${pkg.isPopular ? "var(--brand-500)" : "var(--vip-gold)"};flex-shrink:0;"></i>
                       <span>${escapeHtml(pkg.name)}</span>
                     </h3>
+                    ${pkg.description ? `<p class="text-muted" style="font-size:0.85rem;line-height:1.6;margin-top:4px;">${escapeHtml(pkg.description)}</p>` : ""}
                     ${pkg.promoTagline ? `
                       <p class="text-brand" style="font-size:0.83rem;font-weight:600;margin-top:4px;line-height:1.5;">
                         ${escapeHtml(pkg.promoTagline)}
@@ -337,6 +338,7 @@ export async function render(container, ctx) {
                     <i data-lucide="smartphone" style="color:var(--brand-500);"></i>
                     <span>دخول متزامن على حتى <strong class="tabular-nums">${pkg.maxDevices || 5} أجهزة</strong></span>
                   </div>
+                  <div class="plan-feature-item"><i data-lucide="users" style="color:var(--brand-500);"></i><span>حتى <strong class="tabular-nums">${Number(pkg.maxProfiles) || 5} ملفات عائلية</strong></span></div>
                   ${Number(pkg.trialDays) > 0 ? `<div class="plan-feature-item"><i data-lucide="gift" style="color:var(--success);"></i><span>تجربة مجانية <strong>${pkg.trialDays} يوماً</strong> للمشترك الجديد</span></div>` : ""}
                   ${Number(pkg.maxDownloads) > 0 ? `<div class="plan-feature-item"><i data-lucide="download" style="color:var(--brand-500);"></i><span>تنزيل دون اتصال حتى <strong>${pkg.maxDownloads}</strong> كتاباً</span></div>` : ""}
                   ${Number(pkg.graceDays) > 0 ? `<div class="plan-feature-item"><i data-lucide="hourglass" style="color:var(--brand-500);"></i><span>فترة سماح <strong>${pkg.graceDays} أيام</strong> بعد الانتهاء</span></div>` : ""}
