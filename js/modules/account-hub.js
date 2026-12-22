@@ -480,6 +480,14 @@ function calculateCartTotals(coupon, cartOverride = null) {
   return calculateCouponTotals(coupon, cleanCart, ship, Store.settings.currencyCode);
 }
 
+function subRemainingDays() {
+  const exp = Store.subscription?.expiresAt;
+  if (!exp) return null;
+  const ms = Date.parse(exp) - Date.now();
+  if (Number.isNaN(ms)) return null;
+  return Math.max(0, Math.ceil(ms / 86400000));
+}
+
 function renderHub(container, ctx) {
   refreshShippingConfig(container, ctx);
   const user = Store.user;
@@ -545,7 +553,7 @@ function renderHub(container, ctx) {
       <button type="button" data-hub-tab="cart"><i data-lucide="shopping-bag"></i><strong data-hub-quick-cart class="tabular-nums">${cartCount}</strong><span>في السلة</span></button>
       <button type="button" data-hub-tab="orders"><i data-lucide="receipt"></i><strong data-hub-quick-orders class="tabular-nums">${hubState.orders.length}</strong><span>طلباتي</span></button>
       <button type="button" data-hub-tab="favorites"><i data-lucide="heart"></i><strong data-hub-quick-favs class="tabular-nums">${Store.favorites?.size || 0}</strong><span>المفضلة</span></button>
-      <button type="button" id="btn-account-subscription"><i data-lucide="crown"></i><strong>${vip ? "مميز" : "اشترك"}</strong><span>${vip ? "اشتراكك نشط" : "باقات SAAD"}</span></button>
+      <button type="button" id="btn-account-subscription"><i data-lucide="crown"></i><strong>${vip ? "مميز" : "اشترك"}</strong><span>${vip ? (subRemainingDays() !== null ? `باقي لك ${subRemainingDays()} يوم${Store.subscription?.expiresAt ? ` • حتى ${formatDateArabic(Store.subscription.expiresAt)}` : ""}` : "اشتراكك نشط") : "باقات SAAD"}</span></button>
     </nav>
     <!-- تبويبات الحساب الأفقية -->
     <div class="pills-strip" role="tablist" aria-label="أقسام الحساب">
@@ -2882,7 +2890,7 @@ function renderSettingsTab() {
         </h2>
         <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
           ${vip
-            ? `باقتك النشطة: <strong>${escapeHtml(Store.subscription?.packageName || "مفعّلة")}</strong> — صالحة حتى <strong>${Store.subscription?.expiresAt ? formatDateArabic(Store.subscription.expiresAt) : "مفتوح"}</strong>.`
+            ? `باقتك النشطة: <strong>${escapeHtml(Store.subscription?.packageName || "مفعّلة")}</strong> — صالحة حتى <strong>${Store.subscription?.expiresAt ? formatDateArabic(Store.subscription.expiresAt) : "مفتوح"}</strong>${subRemainingDays() !== null ? ` — باقي لك <strong>${subRemainingDays()} يوم</strong>` : ""}.${subRemainingDays() !== null && subRemainingDays() <= 7 ? ` <strong style="color:var(--danger,#B3261E);">اشتراكك يقترب من الانتهاء — جدّده حتى لا ينقطع وصولك.</strong>` : ""}`
             : `اشترك في تطبيق «${escapeHtml(appName)}» وافتح كل الكتب الرقمية المحمية بدون حدود.`
           }
         </p>

@@ -172,9 +172,9 @@ export async function render(container, ctx) {
               <span>${vip ? "عضويتك المميزة نشطة" : `عضوية تطبيق «${escapeHtml(appName)}» الرقمية`}</span>
             </span>
             ${vip && remainingDays !== null ? `
-              <span class="badge badge-success tabular-nums">
+              <span class="badge ${remainingDays <= 7 ? "badge-danger" : "badge-success"} tabular-nums">
                 <i data-lucide="clock"></i>
-                <span>متبقٍ ${remainingDays} يوم</span>
+                <span>متبقٍ ${remainingDays} يوم${remainingDays <= 7 ? " — اشتراكك يقترب من الانتهاء" : ""}</span>
               </span>
             ` : ""}
           </div>
