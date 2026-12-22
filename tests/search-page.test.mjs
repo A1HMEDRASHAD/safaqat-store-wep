@@ -3,57 +3,53 @@ import fs from "node:fs";
 
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-const css = fs.readFileSync(new URL("../css/store-redesign.css", import.meta.url), "utf8");
+const css = fs.readFileSync(new URL("../css/store-search.css", import.meta.url), "utf8");
+const synonyms = fs.readFileSync(new URL("../js/core/search-synonyms.js", import.meta.url), "utf8");
 
-// صفحة بحث مستقلة بدون نافذة منبثقة
+// بحث واحد موحد للزبون فقط: زر واحد في البانر، صفحة واحدة، لا نافذة منبثقة
 assert.ok(html.includes('id="btn-open-smart-search"'), "top search icon preserved");
 assert.ok(html.includes('id="search-page"'), "dedicated search page section");
 assert.ok(!html.includes('id="search-overlay"'), "no popup search overlay");
 assert.ok(html.includes('https://safaqatkitabiya.com/?p=search&q={search_term_string}'), "SearchAction points to search page");
+assert.equal((html.match(/id="smart-global-search"/g) || []).length, 1, "one search input only");
+assert.ok(!html.includes('id="search-sort"') && !html.includes('id="search-book-format"'), "no native selects in search");
 
-// أدوات البحث الكاملة والتصفية بهوية المتجر (.pill-btn لا .filter-chip غير المعرفة)
+// هيكل الكنترول: رأس هادئ + درج فلاتر بعدّاد + نتائج متمررة + شريط واحد أسفل
+for (const id of ["btn-store-search-filters-toggle", "store-search-filters-count",
+  "btn-search-free", "btn-search-verified", "btn-search-share", "btn-search-reset",
+  "btn-clear-smart-search", "search-result-count", "btn-search-load-more", "btn-store-search-voice"]) {
+  assert.ok(html.includes(`id="${id}"`), `missing control #${id}`);
+}
 for (const type of ["all", "book", "author", "bundle", "package", "contract", "distributor", "tag"]) {
   assert.ok(html.includes(`data-search-filter="${type}"`), `missing filter chip: ${type}`);
 }
-assert.ok(!/class="filter-chip search-filter-chip/.test(html), "use .pill-btn in Store");
-for (const id of [
-  "search-sort",
-  "search-book-format",
-  "btn-search-free",
-  "btn-search-verified",
-  "btn-search-share",
-  "btn-search-reset",
-  "btn-clear-smart-search",
-  "search-result-count",
-  "btn-search-load-more"
-]) {
-  assert.ok(html.includes(`id="${id}"`), `missing control #${id}`);
-}
-assert.ok(html.includes('aria-label="ابحث في الكتب والمؤلفين والوسوم والعروض والباقات ونقاط التوزيع"'));
+assert.ok(html.includes("search-bar-row search-bottom-bar"), "bottom search bar in flow");
+assert.ok(html.includes("interactive-widget=resizes-content"), "keyboard resizes content");
+assert.ok(html.includes("./css/store-search.css"), "store search css linked");
+assert.match(css, /\.search-page\s*\{[^}]*height:var\(--vvh,100dvh\)/s, "page height = visible viewport");
+assert.match(css, /\.search-page \.search-page-results\{[^}]*overflow-y:auto/s, "results scroll alone");
+assert.match(css, /\.search-bottom-bar \.search-field-shell:focus-within\{border-color:rgba\(31,23,22,\.22\)/, "no red focus border");
+assert.ok(css.includes("body.is-search-page .site-banner"), "banner hidden on search page");
 
-// منطق آمن: لا سباق closeSmartSearch() قبل navigate()، وحفظ آمن للسجل، وترتيب كامل قبل التصفية، ومزامنة الرابط
+// منطق آمن: مزامنة رابط، سجل آمن، ترتيب كامل قبل التصفية، viewport وبحث صوتي
 assert.ok(js.includes('page === "search"') && js.includes('navigate("search")'));
 assert.ok(js.includes("btn-clear-recent-searches") && js.includes("data-remove-recent"));
 assert.ok(!/closeSmartSearch\(\);\s*navigate\(/.test(js), "no history.back race before navigate");
 assert.ok(js.includes("Math.max(pool.length, 500)"), "rank full pool before filtering");
 assert.ok(js.includes("syncSearchUrl()"), "sync q/type/sort/filters to URL");
 assert.ok(js.includes("readRecentSearches"), "safe JSON.parse wrapper");
+assert.ok(js.includes("visualViewport") && js.includes("--vvh"), "visual viewport sync");
+assert.ok(js.includes("deepSearchText(b)"), "books searched deep incl. description");
 
-// CSS: صفحة بحث كاملة ملء الشاشة دون إطار بطاقة ولا ضبابية، وتباين WCAG AA، وشريط علوي ثابت top: 0
-assert.match(css, /body\.is-search-page\s+\.site-banner[\s\S]*?display:\s*none\s*!important/);
-assert.match(css, /\.search-page\s*\{[^}]*min-height:\s*100dvh/s);
-assert.match(css, /\.search-page-card\s*\{[^}]*backdrop-filter:\s*none\s*!important[^}]*border-radius:\s*0\s*!important[^}]*border:\s*none\s*!important[^}]*box-shadow:\s*none\s*!important/s);
-assert.match(css, /:root\[data-sfq-theme="dark"\]\s+\.search-filter-chip\.is-active\s*\{[^}]*#C8374F/s);
-assert.match(css, /\.search-page\s+\.search-overlay-bar\s*\{[^}]*top:\s*0;/s);
-assert.match(css, /button\[aria-busy="true"\]/);
-assert.ok(!html.includes('class="search-page-head"'), "no header block above full-screen search");
-assert.ok(!css.includes("#9E1B32"), "no stale garnet fallback in search styles");
+// للزبون فقط: لا مفاهيم كنترول في المرادفات ولا إعدادات في صفحة البحث
+for (const banned of ["رواتب", "صلاحيات", "إعدادات", "موظف", "مخزون", "محاسبة"]) {
+  assert.ok(!synonyms.includes(`"${banned}"`), `no kontrol concept in store synonyms: ${banned}`);
+}
+assert.ok(!/data-search-filter="(settings|section|employee|order|customer)"/.test(html), "no kontrol filters");
 
-
-// بحث الجوال: احتواء كامل داخل الشاشة، لا قص ولا اتساع خارج الجهاز
-assert.ok(css.includes("بحث الجوال أحمد 2026-12-20"), "mobile search containment layer");
-assert.match(css, /\.search-page\{[^}]*overflow-x:clip/);
-assert.match(css, /\.search-quick-grid\{[^}]*repeat\(2,minmax\(0,1fr\)\)/);
-assert.match(css, /\.search-overlay-results[^{]*\{display:block;width:100%;max-width:100%;min-width:0/);
+// لا خانة بحث ثانية في الأقسام (منتقي منطقة الشحن أداة نموذج لا بحث)
+const authors = fs.readFileSync(new URL("../js/modules/authors-view.js", import.meta.url), "utf8");
+assert.ok(!authors.includes('type="search"'), "authors page has no second search box");
+assert.ok(authors.includes('navigate("search?type=author")'), "authors button opens unified search");
 
 console.log("store search page OK");

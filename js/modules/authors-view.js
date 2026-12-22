@@ -99,17 +99,9 @@ export async function renderList(container, ctx) {
         <span class="badge badge-brand tabular-nums">${Store.authors.filter((a) => a.hidden !== true && a.published !== false && (!authorBookCounts || (authorBookCounts[a.id] || 0) > 0)).length}</span>
       </h1>
 
-      <div style="position:relative;flex:1;max-width:290px;min-width:210px;">
-        <i data-lucide="search" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--brand-500);pointer-events:none;"></i>
-        <input
-          type="search"
-          id="authors-smart-filter"
-          class="form-control"
-          style="padding-right:38px;"
-          placeholder="دوّر على اسم المؤلف..."
-          aria-label="البحث عن مؤلف"
-        />
-      </div>
+      <button type="button" class="pill-btn" id="btn-authors-open-search" aria-label="ابحث عن مؤلف في البحث الموحد">
+        <i data-lucide="search"></i><span>ابحث عن مؤلف</span>
+      </button>
     </div>
 
     <div id="authors-cards-grid" class="cards-grid"></div>
@@ -200,7 +192,7 @@ export async function renderList(container, ctx) {
   };
 
   paint();
-  container.querySelector("#authors-smart-filter")?.addEventListener("input", (e) => paint(e.target.value));
+  container.querySelector("#btn-authors-open-search")?.addEventListener("click", () => navigate("search?type=author"));
   refreshIcons(container);
 }
 

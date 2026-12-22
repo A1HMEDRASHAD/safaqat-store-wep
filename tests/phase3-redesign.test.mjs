@@ -12,7 +12,7 @@ test("index.html و sw.js: تطابق تام لاستعلامات CSS وتسجي
   const cssLinks = [...html.matchAll(/href="(\.\/css\/[^"]+)"/g)].map((m) => m[1]);
   assert.ok(cssLinks.some((u) => u.includes("sfq-tokens.css")), "sfq-tokens.css loaded");
   assert.ok(cssLinks.some((u) => u.includes("store-redesign.css")), "store-redesign.css loaded");
-  assert.ok(cssLinks.at(-1).includes("store-redesign.css"), "store-redesign.css must be loaded last");
+  assert.ok(cssLinks.at(-1).includes("store-search.css"), "store-search.css (بحث المتجر الجديد) must be loaded last");
   for (const href of cssLinks) {
     assert.ok(sw.includes(`"${href}"`), `sw.js SHELL_FILES missing exact CSS ref: ${href}`);
   }

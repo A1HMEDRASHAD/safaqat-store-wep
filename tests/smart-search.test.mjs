@@ -22,3 +22,16 @@ assert.ok(s4.some((s) => s.text === "معركة الظلام"), JSON.stringify(s
 const s5 = buildSmartSuggestions(items, "راوي الشمال");
 assert.ok(!s5.some((s) => s.text === "راوي الشمال"));
 console.log("smart-search suggestions OK", s1, s2);
+
+// بحث عميق ومرادفات وخصوصية الزبون
+import { rankSearchItems, deepSearchText } from "../js/core/search-logic.js";
+const deep = [{ title: "يمنستان", fields: [["العنوان", "يمنستان", 100], ["الوصف", deepSearchText({ title: "يمنستان", synopsis: "مدينة تحت الحصار تبحث عن بوابة", costPrice: 999, stockQty: 7, authorEmail: "x@y.z", coverUrl: "https://a/b.png" }), 22]] }];
+assert.ok(rankSearchItems(deep, "حصار").length === 1, "word inside description found");
+assert.ok(rankSearchItems(deep, "بوابه").length === 1, "normalized description word found");
+assert.ok(!deepSearchText({ costPrice: 999, stockQty: 7, authorEmail: "x@y.z" }).includes("999"), "internal fields excluded");
+assert.ok(!deepSearchText({ authorEmail: "x@y.z" }).includes("x@y.z"), "email excluded");
+const syn = [{ title: "باقة القراءة", fields: [["الباقة", "باقة القراءة", 100]] }];
+assert.ok(rankSearchItems(syn, "اشتراك").length === 1, "synonym اشتراك finds باقة");
+const typo = [{ title: "تشيكارا", fields: [["العنوان", "تشيكارا", 100]] }];
+assert.ok(rankSearchItems(typo, "تشيكارع").length === 1, "one-letter typo tolerated");
+console.log("store deep search OK");

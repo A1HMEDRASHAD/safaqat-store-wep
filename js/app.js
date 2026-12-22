@@ -46,7 +46,7 @@ import * as SubscriptionsView from "./modules/subscriptions-view.js";
 import * as AccountHub from "./modules/account-hub.js";
 import * as ContractsView from "./modules/contracts-view.js";
 import { initPhysics } from "./core/physics.js";
-import { normalizeSearchText, rankSearchItems, buildSuggestions, buildSmartSuggestions } from "./core/search-logic.js";
+import { normalizeSearchText, rankSearchItems, buildSuggestions, buildSmartSuggestions, deepSearchText } from "./core/search-logic.js";
 import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITERARY_QUOTES, readCachedQuotes, refreshQuotes, buildTasteProfile } from "./modules/quote-bar.js";
 
 // 1. إقلاع فوري من التخزين المحلي بصفر انتظار
@@ -753,11 +753,23 @@ function syncSearchControlsUI(counts = null, showBookTools = false) {
       : `<span>${escapeHtml(baseLabel)}</span>`;
   });
 
-  const sortEl = document.getElementById("search-sort");
-  if (sortEl) sortEl.value = searchState.sort;
-
-  const fmtEl = document.getElementById("search-book-format");
-  if (fmtEl) fmtEl.value = searchState.format;
+  document.querySelectorAll("[data-search-sort]").forEach((btn) => {
+    const active = btn.getAttribute("data-search-sort") === searchState.sort;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  document.querySelectorAll("[data-search-format]").forEach((btn) => {
+    const active = btn.getAttribute("data-search-format") === searchState.format;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  const activeFilters = [searchState.filter !== "all", searchState.sort !== "relevance",
+    searchState.format !== "all", searchState.freeOnly, searchState.verifiedOnly].filter(Boolean).length;
+  const filtersCount = document.getElementById("store-search-filters-count");
+  if (filtersCount) {
+    filtersCount.textContent = String(activeFilters);
+    filtersCount.classList.toggle("hidden", activeFilters === 0);
+  }
 
   const freeBtn = document.getElementById("btn-search-free");
   if (freeBtn) {
@@ -899,11 +911,6 @@ function renderSmartSearchResults() {
     const hasContracts = feature("contracts.tab");
     els.searchResults.innerHTML = `
       <div class="search-empty-panel">
-        <div class="search-discover-intro">
-          <h2 class="search-discover-title">اكتشف متجر صفقات كتابية</h2>
-          <p class="search-hint-line">اكتب حرفين للبحث الفوري في الكتب والمؤلفين والوسوم والعروض والباقات ونقاط التوزيع.</p>
-        </div>
-
         <section class="search-discover-section" aria-label="تصفح سريع">
           <div class="search-section-head">
             <strong class="search-section-title">تصفّح سريع</strong>
@@ -1028,7 +1035,8 @@ function renderSmartSearchResults() {
         ["الفرع", b.branchName || b.branch, 48],
         ["الوسوم", b.tags || [], 58],
         ["النبذة", b.synopsis || b.description || b.summary || "", 28],
-        ["ISBN", b.isbn, 90]
+        ["ISBN", b.isbn, 90],
+        ["الوصف", deepSearchText(b), 22]
       ],
       suggestions: [b.title, b.authorName, b.category, b.branchName || b.branch, ...(b.tags || [])],
       hay: `${b.title || ""} ${b.authorName || ""} ${b.category || ""} ${b.branchName || b.branch || ""} ${(b.tags || []).join(" ")} ${b.synopsis || b.description || ""} ${b.isbn || ""}`.toLowerCase()
@@ -1039,7 +1047,8 @@ function renderSmartSearchResults() {
     pool.push({
       type: "author",
       route: `author/${a.id}`,
-      suggestions: [a.name],
+      suggestions: [a.name, a.country],
+      fields: [["المؤلف", a.name, 100], ["السيرة", a.bio, 30], ["الوصف", deepSearchText(a), 22]],
       title: a.name || "",
       subtitle: "مؤلف لدى الدار",
       icon: "feather",
@@ -1054,6 +1063,7 @@ function renderSmartSearchResults() {
         type: "package",
         route: "subscriptions",
         suggestions: [p.name, "باقات الاشتراك"],
+        fields: [["الباقة", p.name, 100], ["الوصف", deepSearchText(p), 26], ["اشتراك", "اشتراك باقة باقات تطبيق saad vip قراءة رقمية", 40]],
         title: p.name || "باقة اشتراك",
         subtitle: `اشتراك تطبيق ${Store.labels.appName || "SAAD"} • ${p.durationDays || 30} يوم`,
         icon: "crown",
@@ -1080,6 +1090,7 @@ function renderSmartSearchResults() {
         type: "contract",
         route: `contract/${c.id}`,
         suggestions: [c.title, c.authorName, c.bookTitle],
+        fields: [["التعاقد", c.title, 100], ["المؤلف", c.authorName, 70], ["الكتاب", c.bookTitle, 70], ["الوصف", deepSearchText(c), 24]],
         title: c.title || "",
         subtitle: "تعاقدات الدار",
         icon: "file-signature",
@@ -1094,6 +1105,7 @@ function renderSmartSearchResults() {
       type: "bundle",
       route: bnd.id ? `bundle/${bnd.id}` : "offers",
       suggestions: [bnd.title],
+      fields: [["العرض", bnd.title, 100], ["الوصف", deepSearchText(bnd), 26], ["عرض", "عرض باكج خصم مجموعة", 40]],
       title: bnd.title || "",
       subtitle: "باكج عرض موفّر",
       icon: "gift",
@@ -1107,6 +1119,7 @@ function renderSmartSearchResults() {
       type: "distributor",
       route: "distribution",
       suggestions: [dp.name, dp.country, dp.region],
+      fields: [["نقطة التوزيع", dp.name, 100], ["المكان", `${dp.country || ""} ${dp.region || ""} ${dp.city || ""}`, 60], ["العنوان", dp.address, 45], ["الوصف", deepSearchText(dp), 24], ["مكتبة", "مكتبة توزيع منفذ بيع وكيل", 40]],
       title: dp.name || "",
       subtitle: `نقطة توزيع • ${dp.country || ""} - ${dp.region || ""}`,
       icon: "map-pin",
@@ -1199,13 +1212,19 @@ function renderSmartSearchResults() {
     return `${escapeHtml(t.slice(0, i + rawQ.length))}<b>${escapeHtml(t.slice(i + rawQ.length))}</b>`;
   };
   const idxOf = (item) => visibleMatches.findIndex((m) => m.item === item);
+  const highlight = (text) => {
+    const t = String(text || "");
+    const i = normalizeSearchText(t).indexOf(normQ);
+    if (i < 0 || normQ.length < 2) return escapeHtml(t);
+    return `${escapeHtml(t.slice(0, i))}<mark class="st-highlight">${escapeHtml(t.slice(i, i + rawQ.length))}</mark>${escapeHtml(t.slice(i + rawQ.length))}`;
+  };
   const rowHtml = ({ item, reasons }) => `
     <div class="smart-item ss-focusable" data-sr-i="${idxOf(item)}" role="button" tabindex="0">
       ${item.image
         ? `<img class="smart-item-thumb" src="${escapeHtml(safeUrl(item.image))}" alt="" loading="lazy" decoding="async" />`
         : `<div class="smart-item-thumb"><i data-lucide="${escapeHtml(item.icon || "sparkles")}" style="width:18px;height:18px;"></i></div>`}
       <div class="smart-item-info">
-        <strong>${escapeHtml(item.title)}</strong>
+        <strong>${highlight(item.title)}</strong>
         <small><i data-lucide="${escapeHtml(item.icon || "sparkles")}"></i><span>${escapeHtml(item.subtitle)}${reasons?.length ? ` • طابق: ${escapeHtml(reasons.join("، "))}` : ""}</span></small>
       </div>
       <i data-lucide="arrow-left" style="width:16px;height:16px;color:var(--text-muted);flex-shrink:0;"></i>
@@ -1229,7 +1248,10 @@ function renderSmartSearchResults() {
           <strong>${escapeHtml(item.title)}</strong>
           <small>${escapeHtml(item.subtitle)}</small>
         </button>`).join("")}</div>` : ""}
-      ${rest.length ? `<div class="ss-group-label">نتائج أخرى</div>${rest.map(rowHtml).join("")}` : ""}
+      ${[["bundle","العروض والباكجات"],["package","الباقات"],["contract","التعاقدات"],["distributor","نقاط التوزيع"],["tag","الهاشتاجات"]].map(([type,label]) => {
+        const group = rest.filter(({ item }) => item.type === type);
+        return group.length ? `<div class="ss-group-label">${label}</div><div class="ss-rows-list">${group.map(rowHtml).join("")}</div>` : "";
+      }).join("")}
     `;
   } else if (searchState.filter === "author") {
     resultsBodyHtml = `<div class="ss-group-label">المؤلفون</div><div class="ss-authors ss-grid">${visibleMatches.map(({ item }) => `
@@ -1406,18 +1428,67 @@ document.querySelectorAll("[data-search-filter]").forEach((btn) => btn.addEventL
   syncSearchUrl();
   renderSmartSearchResults();
 }));
-document.getElementById("search-sort")?.addEventListener("change", (e) => {
-  searchState.sort = e.target.value || "relevance";
+document.querySelectorAll("[data-search-sort]").forEach((btn) => btn.addEventListener("click", () => {
+  searchState.sort = btn.getAttribute("data-search-sort") || "relevance";
   searchState.limit = SEARCH_PAGE_STEP;
   syncSearchUrl();
   renderSmartSearchResults();
-});
-document.getElementById("search-book-format")?.addEventListener("change", (e) => {
-  searchState.format = e.target.value || "all";
+}));
+document.querySelectorAll("[data-search-format]").forEach((btn) => btn.addEventListener("click", () => {
+  searchState.format = btn.getAttribute("data-search-format") || "all";
   searchState.limit = SEARCH_PAGE_STEP;
   syncSearchUrl();
   renderSmartSearchResults();
+}));
+document.getElementById("btn-store-search-filters-toggle")?.addEventListener("click", (e) => {
+  const open = els.searchPage.classList.toggle("tools-open");
+  e.currentTarget.setAttribute("aria-expanded", String(open));
+  e.currentTarget.setAttribute("aria-label", open ? "إخفاء الفلاتر" : "إظهار الفلاتر");
 });
+/* شريط البحث فوق لوحة المفاتيح: ارتفاع المنطقة المرئية فقط، بلا حساب إزاحة */
+(function syncSearchViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  let raf = 0;
+  const apply = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      document.documentElement.style.setProperty("--vvh", `${vv.height}px`);
+      document.body.classList.toggle("kb-open", window.innerHeight - vv.height > 110);
+    });
+  };
+  vv.addEventListener("resize", apply);
+  vv.addEventListener("scroll", apply);
+  apply();
+})();
+/* بحث صوتي عربي حيث يدعمه المتصفح */
+(function bindStoreSearchVoice() {
+  const btn = document.getElementById("btn-store-search-voice");
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!btn || !SR) return;
+  btn.classList.remove("hidden");
+  let rec = null;
+  btn.addEventListener("click", () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR();
+    rec.lang = "ar-SA";
+    rec.interimResults = true;
+    btn.classList.add("is-listening");
+    rec.onresult = (e) => {
+      const text = [...e.results].map((r) => r[0].transcript).join(" ").trim();
+      if (text) {
+        els.searchInput.value = text;
+        searchState.limit = SEARCH_PAGE_STEP;
+        syncSearchUrl();
+        renderSmartSearchResults();
+      }
+    };
+    const done = () => { btn.classList.remove("is-listening"); rec = null; };
+    rec.onend = done;
+    rec.onerror = done;
+    try { rec.start(); } catch (_) { done(); }
+  });
+})();
 document.getElementById("btn-search-free")?.addEventListener("click", () => {
   searchState.freeOnly = !searchState.freeOnly;
   searchState.limit = SEARCH_PAGE_STEP;
