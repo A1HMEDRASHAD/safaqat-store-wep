@@ -458,6 +458,15 @@ async function saveProfileRegion(sel) {
     Store.userProfile = { ...(Store.userProfile || {}), shippingRegion: sel };
   }
 }
+/* بند «خدمة توقيع الدار» من إعدادات الكنترول (settings/public):
+   يظهر في ملخص السلة ويُضاف للإجمالي، والجسر يحفظه لقطةً في الطلب. */
+function invoiceSignatureService() {
+  const svc = Store.settings.invoiceSignatureService || {};
+  const amount = Math.max(0, Number(svc.amount) || 0);
+  return svc.enabled === true && amount > 0
+    ? { name: String(svc.name || "خدمة توقيع الدار").slice(0, 60), amount }
+    : null;
+}
 function calculateCartTotals(coupon, cartOverride = null) {
   const cleanCart = sanitizeCart(cartOverride || Store.cart).map((it) => {
     if (it.categoryId && it.branchId) return it;
@@ -467,7 +476,9 @@ function calculateCartTotals(coupon, cartOverride = null) {
       : it;
   });
   const ship = hubState.shippingQuote?.available ? hubState.shippingQuote.price : 0;
-  return calculateCouponTotals(coupon, cleanCart, ship, Store.settings.currencyCode);
+  const calc = calculateCouponTotals(coupon, cleanCart, ship, Store.settings.currencyCode);
+  const svc = invoiceSignatureService();
+  return svc ? { ...calc, signatureService: svc, total: Math.round((calc.total + svc.amount) * 100) / 100 } : calc;
 }
 
 function subRemainingDays() {
@@ -876,6 +887,11 @@ function renderCartTab() {
               <strong class="tabular-nums">- ${formatCurrency(calc.discount, currency)}</strong>
             </div>
           ` : ""}
+          ${calc.signatureService ? `
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span class="text-muted">${escapeHtml(calc.signatureService.name)}</span>
+            <strong class="tabular-nums">${formatCurrency(calc.signatureService.amount, currency)}</strong>
+          </div>` : ""}
           <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <span class="text-muted" id="cart-shipping-label">الشحن${hubState.shippingSelection?.country ? ` (${escapeHtml([hubState.shippingSelection.country, hubState.shippingSelection.region, hubState.shippingSelection.city].filter(Boolean).join(" — "))})` : ""}</span>
             <strong class="tabular-nums" id="cart-shipping-value" style="text-align:end;max-width:100%;overflow-wrap:break-word;">${hubState.shippingQuote?.available
@@ -3047,6 +3063,8 @@ function buildClientOrderPdfHtml(order) {
     shippingText: order.shippingStatus === "price_to_confirm" || order.shippingPriced === false
       ? "يُؤكَّد قبل الشحن"
       : formatCurrency(Number(order.shipping) || 0, currency),
+    serviceLabel: order.signatureService?.name || "خدمة توقيع الدار",
+    serviceText: Number(order.signatureService?.amount) > 0 ? formatCurrency(order.signatureService.amount, currency) : "",
     totalText: formatCurrency(order.total || 0, currency),
     mapsUrl,
     footerNote: `شكراً لتسوقك من ${siteName} — يمكنك متابعة حالة تجهيز وشحن طلبك لحظياً من قسم «طلباتي» داخل حسابك باستخدام رقم الفاتورة المرجعي.`

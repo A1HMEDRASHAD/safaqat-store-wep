@@ -761,6 +761,8 @@ export function buildOfficialPdfTemplate({
   discountLabel = "",
   discountText = "",
   shippingText = "",
+  serviceLabel = "",
+  serviceText = "",
   totalText = "",
   mapsUrl = "",
   footerNote = ""
@@ -863,6 +865,12 @@ export function buildOfficialPdfTemplate({
               <div style="display:flex;justify-content:space-between;">
                 <span style="color:#4B5563;display:inline-flex;align-items:center;gap:5px;"><span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.truck}</span>الشحن:</span>
                 <strong>${escapeHtml(shippingText)}</strong>
+              </div>
+            ` : ""}
+            ${serviceText ? `
+              <div style="display:flex;justify-content:space-between;">
+                <span style="color:#4B5563;">${escapeHtml(serviceLabel || "خدمة توقيع الدار")}:</span>
+                <strong>${escapeHtml(serviceText)}</strong>
               </div>
             ` : ""}
             ${discountText ? `
