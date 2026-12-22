@@ -1,0 +1,325 @@
+/* ============================================================================
+ * css/quote.css
+ * شريط الاقتباس الأدبي واقتباس هيرو الرئيسية، مع أنماط الحساب والتاج
+ * والشريط السفلي التي كانت تسكن هذا الملف.
+ * عربي RTL • زجاجي منحني أحمر وأبيض • أيقونات Lucide فقط • بدون إيموجي
+ * ========================================================================== */
+
+/* ============================================================================
+ * 1. شريط الاقتباس الأدبي النحيف أسفل البنر مباشرة (غير متراكب ولا مزاحم)
+ * ========================================================================== */
+.quote-ribbon-host {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border-bottom: 1px solid rgba(196, 50, 75, 0.10);
+  box-shadow: 0 4px 16px rgba(45, 16, 16, 0.035);
+}
+
+.quote-ribbon-inner {
+  max-width: var(--container-max, 1180px);
+  margin: 0 auto;
+  padding: 7px 20px;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.quote-ribbon-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--brand-soft, rgba(196, 50, 75, 0.10));
+  color: var(--brand-600, #A3243A);
+  flex-shrink: 0;
+}
+
+.quote-ribbon-icon i,
+.quote-ribbon-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.quote-ribbon-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+transition: opacity 0.34s ease;
+}
+
+.quote-ribbon-content.is-fading { opacity: 0; }
+
+.quote-ribbon-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.quote-ribbon-mark {
+  flex-shrink: 0;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--brand-500, #C4324B);
+  opacity: 0.75;
+  user-select: none;
+}
+.quote-ribbon-text {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 500;
+  color: var(--ink-800, #2C2222);
+  line-height: 1.5;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.quote-ribbon-author {
+  display: block;
+  width: 100%;
+  text-align: center;
+  line-height: 1.4;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--brand-600, #A3243A);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.quote-ribbon-author::before {
+  content: "— ";
+  opacity: 0.7;
+}
+
+.quote-ribbon-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.quote-ribbon-pause-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-500, #C4324B);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.quote-ribbon-host.is-paused .quote-ribbon-pause-dot {
+  opacity: 0.75;
+}
+
+.quote-ribbon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #8B7E7E);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.quote-ribbon-btn:hover,
+.quote-ribbon-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--brand-border, rgba(196, 50, 75, 0.22));
+  color: var(--brand-600, #A3243A);
+}
+
+.quote-ribbon-btn:active {
+  transform: scale(0.9);
+}
+
+.quote-ribbon-btn i,
+.quote-ribbon-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-ribbon-content, .hero-quote-content { transform: none !important; transition: opacity 0.15s ease !important; }
+}
+
+/* ============================================================================
+ * 2. اقتباس هيرو الرئيسية (تعديل أحمد): مكان الوصف المخفي، شفاف تماماً
+ *    بلا زجاج/بطاقة، بنفس خط وحجم الوصف، بعلامتي اقتباس جانبيتين.
+ *    العنوان أصغر في سطر واحد. الشريط النحيف يبقى لبقية الصفحات فقط.
+ * ========================================================================== */
+.hero-title-one-line {
+  font-size: clamp(0.98rem, 4.4vw, 1.45rem);
+  white-space: nowrap;
+}
+.hero-quote-host {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  margin: 0 0 18px;
+  width: 100%;
+  max-width: none;
+}
+.hero-quote-content {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--text-muted, #8B7E7E);
+  transition: opacity 0.34s ease;
+}
+.hero-quote-content.is-fading { opacity: 0; }
+.hero-quote-mark {
+  flex-shrink: 0;
+  font-size: 1.15em;
+  line-height: 1;
+  color: var(--brand-500, #C4324B);
+  opacity: 0.75;
+  user-select: none;
+}
+.hero-quote-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+}
+.hero-quote-text {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  font-size: inherit;
+  text-wrap: balance;
+}
+.hero-quote-author {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  line-height: 1.5;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--brand-600, #A3243A);
+}
+.hero-quote-author::before { content: "— "; opacity: 0.7; }
+
+.account-profile-card{padding:20px}.account-profile-main{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.account-profile-identity{display:flex;align-items:center;gap:16px;min-width:0}.account-profile-actions{display:flex;gap:8px;flex-wrap:wrap}
+.vip-avatar-wrap{position:relative;display:inline-flex;flex:0 0 auto;border-radius:50%}
+.account-avatar-wrap{width:72px;height:72px}.account-profile-photo{width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 22px rgba(45,16,16,.16);background:var(--brand-soft)}
+.account-profile-fallback{display:flex;align-items:center;justify-content:center;color:var(--brand-600)}.account-profile-fallback svg{width:30px;height:30px}
+.account-quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.account-quick-grid button{border:1px solid var(--glass-border);background:rgba(255,255,255,.82);border-radius:20px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink-900);cursor:pointer;box-shadow:var(--shadow-xs)}
+.account-quick-grid svg{width:21px;height:21px;color:var(--brand-500)}.account-quick-grid strong{font-size:1.05rem}.account-quick-grid span{font-size:.78rem;color:var(--text-muted)}
+.cart-identity{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:12px;border-radius:22px}.cart-identity>div{flex:1;min-width:0}.cart-identity strong,.cart-identity small{display:block}.cart-identity small{color:var(--text-muted);margin-top:2px}
+.cart-avatar-wrap{width:52px;height:52px}.cart-avatar-wrap img,.cart-avatar-fallback{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #fff;background:var(--brand-soft);display:flex;align-items:center;justify-content:center;color:var(--brand-600)}
+.account-settings-grid{align-items:start}.account-settings-grid>section{display:flex;flex-direction:column;gap:12px}
+.settings-card-subscription{order:1}.settings-card-notifications{order:3}.settings-card-policies{order:4}
+@media(max-width:640px){.account-quick-grid{grid-template-columns:repeat(2,1fr)}.account-profile-main{align-items:flex-start}.account-profile-actions{width:100%}.account-profile-actions .btn{flex:1}}
+@media(prefers-reduced-motion:reduce){.vip-ring,.vip-ring::before,.vip-ring::after{animation:none!important}}
+
+/* إصلاح الحجب والقص: مساحة سفلية حقيقية وشريط قابل للتمرير بلا قص */
+.store-main{padding-bottom:calc(118px + var(--safe-bottom,0px))!important}
+.site-footer{padding-bottom:calc(118px + var(--safe-bottom,0px))!important}
+.store-dock{max-width:calc(100vw - 16px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-padding-inline:8px}
+.store-dock::-webkit-scrollbar{display:none}.dock-items-wrap{width:max-content;min-width:100%;justify-content:center}
+.pills-strip{max-width:100%;overflow-x:auto;scroll-padding-inline:12px;padding-inline:8px;-webkit-overflow-scrolling:touch}
+.pill-btn{flex:0 0 auto}
+@media(max-width:720px){.dock-icon-btn{min-width:42px;padding-inline:8px}.dock-icon-btn span{max-width:64px;overflow:hidden;text-overflow:ellipsis}}
+
+/* قرار نهائي: أفاتار ثابت طبيعي نصف علوي، بلا يدين إضافيتين ولا أي حركة */
+/* تاج المشترك حول صورته + لمعان ذهبي */
+.vip-avatar-wrap,#header-vip-ring{position:relative}
+.vip-ring{position:absolute;inset:-4px;border-radius:50%;pointer-events:none;
+ background:conic-gradient(from 210deg,#8a5a00,#ffd76a,#fff3b0,#d4a017,#8a5a00);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));
+ filter:drop-shadow(0 0 7px rgba(255,200,60,.85))}
+.vip-ring::after{content:"";position:absolute;top:-13px;left:50%;width:24px;height:18px;transform:translateX(-50%) rotate(-8deg);
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M2 16 L4 5 L9 10 L12 3 L15 10 L20 5 L22 16 Z' fill='%23f5c542' stroke='%238a5a00' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='8' r='1.6' fill='%23c62828'/%3E%3C/svg%3E") center/contain no-repeat;
+ filter:drop-shadow(0 2px 3px rgba(138,90,0,.55))}
+
+/* إصلاح تحقق كروم: قص علوي ثابت فعلي + تاج لا يُقص + اختصارات بلا قص */
+.vip-avatar-wrap{overflow:visible!important}
+.vip-ring{z-index:3;overflow:visible}
+.vip-ring::after{top:-15px;width:28px;height:21px;z-index:4}
+#btn-account-hub{overflow:visible!important;position:relative}
+#header-vip-ring{inset:-3px}
+
+/* تاج وهالة المشترك فوق صورته فعلاً: الترويسة والحساب والسلة */
+#btn-account-hub{overflow:visible!important;position:relative}
+#header-vip-ring{position:absolute!important;inset:-3px!important;z-index:5;pointer-events:none}
+.vip-avatar-wrap{position:relative!important;display:inline-flex;flex:0 0 auto;overflow:visible!important;margin-top:14px}
+.account-avatar-wrap,.cart-avatar-wrap{overflow:visible!important}
+.vip-avatar-wrap .vip-ring{position:absolute!important;inset:-4px!important;z-index:5;pointer-events:none}
+.vip-ring::after{top:-16px!important;width:30px!important;height:22px!important;z-index:6}
+.cart-identity{overflow:visible!important}
+.account-profile-card{overflow:visible!important}
+
+/* إصلاح جذري: قناع الحلقة كان يقص التاج (الماسك يشمل ::after) — حلقة بلا ماسك */
+.vip-ring{-webkit-mask:none!important;mask:none!important;background:transparent!important;border:3px solid #F5C542;box-shadow:0 0 0 1px rgba(138,90,0,.55),0 0 14px rgba(250,204,21,.85),0 0 28px rgba(245,158,11,.45),inset 0 0 10px rgba(250,204,21,.35)}
+.vip-ring::before{inset:-6px;border:1px solid rgba(253,224,71,.65)}
+.vip-ring::after{content:"";position:absolute;top:-17px;left:50%;width:30px;height:22px;transform:translateX(-50%) rotate(-8deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M2 16 L4 5 L9 10 L12 3 L15 10 L20 5 L22 16 Z' fill='%23f5c542' stroke='%238a5a00' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='8' r='1.6' fill='%23c62828'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(138,90,0,.6));z-index:6;animation:none}
+#btn-account-hub{overflow:visible!important}
+.site-banner,.banner-inner,.banner-actions{overflow:visible!important}
+/* زر لف في المكتبة: بطاقة شفافة وأيقونة/نص أحمر واضح */
+.btn-library{background:transparent!important;color:var(--brand-600,#A3243A)!important;border:1.5px solid var(--brand-border,rgba(196,50,75,.35))!important;box-shadow:none!important;backdrop-filter:blur(8px)}
+.btn-library i,.btn-library svg{color:var(--brand-600,#A3243A)!important;stroke:currentColor}
+.btn-library:hover{background:rgba(196,50,75,.07)!important;transform:translateY(-1px)}
+/* فيزياء وسحب أفقي */
+[data-physics]{will-change:transform;transform-style:preserve-3d}
+.drag-scroll{cursor:grab;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.drag-scroll.dragging-scroll{cursor:grabbing;scroll-snap-type:none}
+.drag-scroll.dragging-scroll *{pointer-events:none}
+@media(prefers-reduced-motion:reduce){[data-physics]{transform:none!important}}
+
+/* التاج داخل حدود البانر/البطاقة: كان يخرج فوقها فيُقص عند أعلى الشاشة */
+.vip-ring::after{top:-11px!important;width:26px!important;height:19px!important}
+
+/* تاج Gemini البلاتيني: تاج واحد فقط وهالة فضية هادئة */
+.vip-ring{background:transparent!important;border:2px solid rgba(203,213,225,.95)!important;
+ box-shadow:0 0 0 1px rgba(100,116,139,.35),0 0 12px rgba(203,213,225,.45),inset 0 0 8px rgba(226,232,240,.25)!important;
+ animation:none!important}
+.vip-ring::before{border:1px solid rgba(203,213,225,.45)!important;
+ box-shadow:0 0 10px rgba(203,213,225,.22),inset 0 0 8px rgba(226,232,240,.14)!important}
+.vip-ring::after{content:none!important;display:none!important;background:none!important;animation:none!important}
+.vip-crown{filter:drop-shadow(0 2px 3px rgba(71,85,105,.45))!important}
+
+/* اقتباسات أفقية أحمد 2026-12-20: النص بعرض البطاقة كاملاً ومتكيف مع الجهاز،
+   لا عمود ضيق ولا أسطر متراكبة؛ المؤلف بجانب النص متى اتسع، وارتفاع أقل. */
+.quote-ribbon-inner{padding:8px 12px;gap:6px;min-height:0}
+.quote-ribbon-icon{width:22px;height:22px}
+.quote-ribbon-content,.hero-quote-content{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:0 8px;width:100%;min-width:0;text-align:center}
+.quote-ribbon-line,.hero-quote-line{display:contents}
+.quote-ribbon-text,.hero-quote-text{flex:1 1 240px;min-width:0;width:auto;margin:0;text-align:center;text-wrap:balance;overflow-wrap:break-word;font-size:clamp(.92rem,4vw,1.05rem)!important;line-height:1.55!important}
+.quote-ribbon-mark,.hero-quote-mark{flex:0 0 auto;font-size:.95em}
+.quote-ribbon-author,.hero-quote-author{display:inline-block;width:auto;margin:0;font-size:.82rem;line-height:1.5;white-space:nowrap}
+.hero-quote-host{margin-bottom:12px}
+@media (max-width:560px){.quote-ribbon-pause-dot{display:none}}
+

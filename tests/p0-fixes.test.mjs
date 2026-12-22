@@ -5,11 +5,6 @@ import { readFileSync } from "node:fs";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
-test("assistant-view لا يستدعي الدالة غير المعرفة applyLifeToStage", () => {
-  const src = read("../js/modules/assistant-view.js");
-  assert.doesNotMatch(src, /applyLifeToStage\s*\(/);
-});
-
 test("subscriptions-view لا يحتوي متغير pkg/vip خارج النطاق داخل قائمة الطلبات", () => {
   const src = read("../js/modules/subscriptions-view.js");
   const ordersStart = src.indexOf("${mySubOrders.map(");

@@ -14,7 +14,6 @@ import {
   hydrateFromCache,
   loadInitialCoreData,
   syncUserSession,
-  syncBridgeSession,
   getCartTotalCount,
   isVipSubscriber,
   isBookAuthorVerified,
@@ -46,16 +45,6 @@ import * as OffersEvents from "./modules/offers-events.js";
 import * as SubscriptionsView from "./modules/subscriptions-view.js";
 import * as AccountHub from "./modules/account-hub.js";
 import * as ContractsView from "./modules/contracts-view.js";
-import { mountAssistantWidget, cleanupWidget, toggleAssistantWidget, isAssistantWidgetOpen } from "./modules/assistant-view.js";
-import {
-  getSavedPersona,
-  getPersonaUpdatedAt,
-  savePersona,
-  getPersonaMeta,
-  getAssistantPrefs,
-  saveAssistantPrefs,
-  buildAvatarHtml
-} from "./modules/assistant-avatars.js";
 import { initPhysics } from "./core/physics.js";
 import { normalizeSearchText, rankSearchItems, buildSuggestions, buildSmartSuggestions } from "./core/search-logic.js";
 import { mountQuoteBar, cleanupQuoteBar, mountHeroQuote, cleanupHeroQuote, LITERARY_QUOTES, readCachedQuotes, refreshQuotes, buildTasteProfile } from "./modules/quote-bar.js";
@@ -184,18 +173,14 @@ const els = {
 };
 
 /* ============================================================================
- * المساعدة مي/راوي + المقولات: تركيب بعد الإقلاع بمفاتيح إيقاف فوري
- * assistant.mai / assistant.quotes من GET /features (R2 الجسر، مصدر
- * الكنترول لكل المفاتيح العامة) مع تحقق دوري كل 20 ثانية فينعكس أي
- * إخفاء من الكنترول فوراً دون إعادة تحميل.
+ * المقولات: تركيب بعد الإقلاع بمفتاح إيقاف فوري store.quotes من
+ * GET /features (R2 الجسر، مصدر الكنترول لكل المفاتيح العامة) مع تحقق
+ * دوري فينعكس أي إخفاء من الكنترول فوراً دون إعادة تحميل.
  * الرئيسية: الاقتباس داخل الهيرو مكان الوصف المخفي؛ بقية الصفحات: الشريط
  * النحيف تحت البنر. لا شريط تحت البنر في الرئيسية.
  * ========================================================================== */
-let assistantMaiOn = true;
-let assistantPrefs = getAssistantPrefs(); // تفضيلات المستخدم من إعدادات حسابه فقط
-let assistantQuotesOn = true;
-let assistantBooted = false;
-let assistantWidgetMounted = false;
+let quotesOn = true;
+let quotesBooted = false;
 /* اقتباسات: كاش محلي فوراً (يعمل دون اتصال) ثم تحديث دفعات سحابية دورياً */
 const cachedQuotes = readCachedQuotes();
 let mergedQuotes = cachedQuotes.quotes;
@@ -212,82 +197,7 @@ function quoteMountOptions() {
 let mountedQuoteMode = null;
 let mountedQuoteHost = null;
 let featurePollTimer = null;
-let authResolved = false; // تُضبط عند أول onAuthStateChanged حتى لا يُحجب المسجل قبل معرفة جلسته
-
-function isRegisteredUser() {
-  return Boolean(Store.user?.uid || auth?.currentUser?.uid);
-}
-
-function promptAssistantLogin() {
-  promptLogin("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تتحدث مع مي أو راوي وتستفيد من مساعدتك الشخصية.");
-}
-
-function maiEnabled() { return assistantBooted ? assistantMaiOn : feature("assistant.mai"); }
-/* إظهار المساعد كلياً: مفتاح الدار assistant.mai + تفضيل المستخدم في حسابه (إخفاؤه يخفي صورة الشريط والمحادثة معاً) */
-let assistantAccessAllowed = null;
-function localAssistantAccess() {
-  if (!feature("assistant.surface.store")) return false;
-  if (!isRegisteredUser()) return feature("assistant.audience.public");
-  return feature("assistant.audience.accounts") || feature("assistant.audience.authors") || feature("assistant.audience.employees");
-}
-async function refreshAssistantAccess() {
-  try {
-    const { fetchAssistantAccess } = await import("./core/bridge-client.js");
-    assistantAccessAllowed = await fetchAssistantAccess("store");
-  } catch (_) { assistantAccessAllowed = localAssistantAccess(); }
-  window.__assistantAccessAllowed = assistantAccessAllowed;
-  applyAssistantVisibility();
-  if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
-}
-function assistantVisible() { return maiEnabled() && assistantPrefs.visible && (assistantAccessAllowed ?? localAssistantAccess()); }
-function quotesEnabled() { return assistantBooted ? assistantQuotesOn : feature("assistant.quotes"); }
-
-/* فتح المحادثة من صورة الشخصية في الشريط السفلي — بوابة المسجلين ثابتة */
-function openAssistant() {
-  if (!assistantVisible()) return;
-  if (!isRegisteredUser()) {
-    promptAssistantLogin();
-    return;
-  }
-  if (!assistantWidgetMounted) {
-    mountAssistantWidget(assistantCtx());
-    assistantWidgetMounted = true;
-  }
-  toggleAssistantWidget(assistantCtx());
-}
-
-const ASSISTANT_ROUTE_LABELS = {
-  home: "الرئيسية", catalog: "المكتبة", authors: "المؤلفون", offers: "العروض", bundle: "باكج كتب",
-  events: "الفعاليات", distribution: "نقاط التوزيع", subscriptions: "باقات الاشتراك",
-  account: "حسابك", "account/cart": "سلة المشتريات", "account/orders": "طلباتك",
-  assistant: "محادثة المساعد"
-};
-function assistantRouteLabel(route) {
-  const clean = String(route || "home").replace(/^#?\/?/, "").split("?")[0];
-  if (ASSISTANT_ROUTE_LABELS[clean]) return ASSISTANT_ROUTE_LABELS[clean];
-  if (clean.startsWith("book/")) return "صفحة الكتاب";
-  if (clean.startsWith("author/")) return "صفحة المؤلف";
-  if (clean.startsWith("account/")) return "حسابك";
-  return "وجهتك";
-}
-
-/* تنقّل داخلي من المحادثة: فوري ومباشر بلا مرافقة وبلا أي حركة فوق الشريط */
-function assistantCtx() {
-  return { navigate, promptLogin };
-}
-
-function applyAssistantVisibility() {
-  if (!assistantBooted) return;
-  if (assistantVisible()) {
-    if (!assistantWidgetMounted) {
-      mountAssistantWidget(assistantCtx());
-      assistantWidgetMounted = true;
-    }
-  } else if (assistantWidgetMounted) {
-    cleanupWidget();
-    assistantWidgetMounted = false;
-  }
-}
+function quotesEnabled() { return quotesBooted ? quotesOn : feature("store.quotes"); }
 
 function syncQuotePlacement(page, force = false) {
   const root = document.getElementById("quote-bar-root");
@@ -329,7 +239,7 @@ async function loadVerifiedQuotes() {
   mergedQuotes = result.quotes;
   quotesRotationSeconds = result.rotationSeconds;
   if (result.changed) {
-    syncQuotePlacement(parseCurrentRoute().page === "assistant" ? "home" : parseCurrentRoute().page, true);
+    syncQuotePlacement(parseCurrentRoute().page, true);
   }
   /* تحديث دفعات سحابية: كل 10 دقائق وعند عودة الاتصال، دون إزعاج التدوير
      إن لم يتغير شيء (changed=false فلا إعادة تركيب). */
@@ -342,53 +252,27 @@ async function loadVerifiedQuotes() {
 async function pollFeatures() {
   const { ok, changed, changedKeys } = await refreshFeatures();
   if (!ok || !changed) return;
-  if (changedKeys.some((k) => k.startsWith("assistant."))) refreshAssistantAccess();
-  const nextMai = feature("assistant.mai");
-  const nextQuotes = feature("assistant.quotes");
-  if (nextMai !== assistantMaiOn) {
-    assistantMaiOn = nextMai;
-    applyAssistantVisibility();
-  }
-  if (nextQuotes !== assistantQuotesOn) {
-    assistantQuotesOn = nextQuotes;
-    const page = parseCurrentRoute().page;
-    syncQuotePlacement(page === "assistant" ? "home" : page, true);
+  const nextQuotes = feature("store.quotes");
+  if (nextQuotes !== quotesOn) {
+    quotesOn = nextQuotes;
+    syncQuotePlacement(parseCurrentRoute().page, true);
   }
   applySiteChrome();
-  if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
+  if (lastDockRender) renderDock(lastDockRender.items, lastDockRender.opts);
   /* إخفاءات أقسام الكنترول تنعكس فوراً بإعادة رسم الصفحة، إلا أثناء
      كتابة/نافذة مفتوحة حتى لا يضيع ما بيد المستخدم */
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
   const modalOpen = document.body.classList.contains("modal-open");
-  const onlyAssistant = changedKeys.every((k) => k.startsWith("assistant."));
-  if (!onlyAssistant && !typing && !modalOpen) renderRoute();
-}
-
-/* تفضيلات المساعد المحفوظة في حساب المستخدم تتغلب على المحلية عند تسجيل الدخول */
-async function loadRemoteAssistantPrefs(uid) {
-  try {
-    const snap = await getDoc(doc(db, "users", uid));
-    const remote = snap.exists() ? snap.data()?.assistantPrefs : null;
-    if (!remote || typeof remote !== "object") return;
-    const remoteAt=Number(remote.personaUpdatedAt||remote.updatedAt||0);
-    if ((remote.persona === "mai" || remote.persona === "rawi") && remoteAt >= getPersonaUpdatedAt()) { savePersona(remote.persona, remoteAt||Date.now()); window.dispatchEvent(new CustomEvent("safaqat:assistant-persona",{detail:{persona:remote.persona}})); }
-    assistantPrefs = saveAssistantPrefs(remote);
-    syncBridgeSession();
-    applyAssistantVisibility();
-    if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
-  } catch (_) {}
+  if (!typing && !modalOpen) renderRoute();
 }
 
 const FEATURE_POLL_INTERVAL_MS = 120000;
 let lastFeaturePollAt = 0;
 
-function startAssistantSystems() {
-  assistantMaiOn = feature("assistant.mai");
-  assistantQuotesOn = feature("assistant.quotes");
-  assistantBooted = true;
-  refreshAssistantAccess();
-  applyAssistantVisibility();
-  syncQuotePlacement(parseCurrentRoute().page === "assistant" ? "home" : parseCurrentRoute().page, true);
+function startQuoteSystems() {
+  quotesOn = feature("store.quotes");
+  quotesBooted = true;
+  syncQuotePlacement(parseCurrentRoute().page, true);
   loadVerifiedQuotes();
   lastFeaturePollAt = Date.now();
   if (featurePollTimer) clearInterval(featurePollTimer);
@@ -683,36 +567,13 @@ function applySiteChrome() {
 
 let lastDockRender = null;
 
-function renderDockWithAssistant(items, opts = {}) {
+function renderDock(items, opts = {}) {
   lastDockRender = { items, opts };
-  const withAssistant = assistantVisible()
-    ? [...items, {
-        id: "assistant",
-        label: `محادثة المساعد ${getPersonaMeta(getSavedPersona()).name}`,
-        className: "dock-assistant-btn",
-        avatarHtml: buildAvatarHtml(getSavedPersona(), { variant: "dock" }),        noActive: true,
-        onClick: openAssistant
-      }]
-    : items;
-  renderMorphingDock(withAssistant, opts);
+  renderMorphingDock(items, opts);
 }
 
-window.addEventListener("safaqat:assistant-persona", () => {
-  if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
-  syncBridgeSession();
-});
 window.addEventListener("storage",(e)=>{
- if(e.key==="safaqat_assistant_persona_v1"&&(e.newValue==="mai"||e.newValue==="rawi")){window.dispatchEvent(new CustomEvent("safaqat:assistant-persona",{detail:{persona:e.newValue}}));}
- if(e.key==="safaqat_assistant_prefs_v1"){try{assistantPrefs=saveAssistantPrefs(JSON.parse(e.newValue||"{}"))}catch(_){}applyAssistantVisibility();if(lastDockRender)renderDockWithAssistant(lastDockRender.items,lastDockRender.opts);}
  if(e.key==="safaqat_guest_cart_v2"&&!Store.user){try{Store.cart=JSON.parse(e.newValue||"[]")}catch(_){}syncHeaderAccountUI();}
-});
-
-try{const bc=new BroadcastChannel("safaqat-assistant");bc.onmessage=(e)=>{const d=e.data||{};if(d.type==="persona"&&(d.persona==="mai"||d.persona==="rawi"))window.dispatchEvent(new CustomEvent("safaqat:assistant-persona",{detail:{persona:d.persona}}));if(d.type==="prefs"){assistantPrefs=saveAssistantPrefs(d.prefs||{});applyAssistantVisibility();if(lastDockRender)renderDockWithAssistant(lastDockRender.items,lastDockRender.opts);}};}catch(_){}
-/* تفضيلات المساعد من إعدادات الحساب فقط: تُطبَّق فوراً على صورة الشريط والمحادثة */
-window.addEventListener("safaqat:assistant-prefs", (e) => {
-  assistantPrefs = saveAssistantPrefs(e?.detail || {});
-  applyAssistantVisibility();
-  if (lastDockRender) renderDockWithAssistant(lastDockRender.items, lastDockRender.opts);
 });
 
 function restoreMainDock() {
@@ -728,11 +589,11 @@ function restoreMainDock() {
     .slice(0, 6)
     .map((i) => ({ ...i, onClick: () => navigate(i.id) }));
 
-  renderDockWithAssistant(items, { activeId: currentRouteKey, mode: "main" });
+  renderDock(items, { activeId: currentRouteKey, mode: "main" });
 }
 
 function setContextualDock(items) {
-  renderDockWithAssistant(items, { mode: "contextual" });
+  renderDock(items, { mode: "contextual" });
 }
 
 function syncHeaderAccountUI() {
@@ -1501,24 +1362,12 @@ async function renderRoute() {
       { id: "subs", icon: "crown", label: "الاشتراكات", onClick: () => navigate("subscriptions") }
     ]);
     await AccountHub.render(els.storeView, { ...ctx, initialTab: id || params.get("tab") || null });
-  } else if (page === "assistant") {
-    /* لا صفحة مساعد منفصلة: الرئيسية، والمحادثة تُفتح داخلها للمسجل فقط */
-    currentRouteKey = "home";
-    restoreMainDock();
-    await HomeView.render(els.storeView, ctx);
-    if (myToken === routeRenderSeq && assistantVisible()) {
-      if (isRegisteredUser()) {
-        if (!isAssistantWidgetOpen()) openAssistant();
-      } else if (authResolved) {
-        promptAssistantLogin();
-      }
-    }
   } else {
     currentRouteKey = "home";
     restoreMainDock();
     await HomeView.render(els.storeView, ctx);
   }
-  syncQuotePlacement(page === "assistant" ? "home" : page);
+  syncQuotePlacement(page);
 
   if (myToken !== routeRenderSeq) return;
   syncHeaderAccountUI();
@@ -1740,26 +1589,17 @@ async function bootstrap() {
     const nextUid = user?.uid || null;
     const isFirstGuestBoot = prevUid === undefined && nextUid === null;
     lastSyncedUid = nextUid;
-    authResolved = true;
 
     await syncUserSession(user).catch(() => {});
     if (nextUid) completePaypalReturnOnce();
     syncStaffEntryVisibility(user).catch(() => {});
     syncHeaderAccountUI();
-    if (assistantBooted) refreshAssistantAccess();
-    if (nextUid) loadRemoteAssistantPrefs(nextUid);
-
-    // عند تسجيل الخروج تُغلق محادثة المساعد فوراً (للمسجلين فقط)
-    if (!nextUid && assistantWidgetMounted) {
-      cleanupWidget();
-      assistantWidgetMounted = false;
-    }
 
     if (!coreLoaded) return; // bootstrap سيرسم بالحالة الأحدث بعد التحميل
     const { page } = parseCurrentRoute();
-    if (isFirstGuestBoot && page !== "assistant") return;
-    if (prevUid === nextUid && page !== "assistant") return;
-    if (page === "account" || page === "book" || page === "subscriptions" || page === "home" || page === "assistant") {
+    if (isFirstGuestBoot) return;
+    if (prevUid === nextUid) return;
+    if (page === "account" || page === "book" || page === "subscriptions" || page === "home") {
       renderRoute();
     }
   });
@@ -1784,7 +1624,7 @@ async function bootstrap() {
   applySiteChrome();
   syncHeaderAccountUI();
   await renderRoute();
-  startAssistantSystems();
+  startQuoteSystems();
 }
 
 bootstrap();

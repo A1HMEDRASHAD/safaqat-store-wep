@@ -42,9 +42,8 @@ test("توحيد عنوان الجسر إلى api.safaqatkitabiya.com وإزال
   assert.ok(!/payments\/config",\s*\{\s*cache:\s*"no-store"/.test(bridge));
 });
 
-test("أمان وخصوصية: عدم مسح المفضلة عند فشل الشبكة، عزل المساعد، وحماية PDF/البانر", () => {
+test("أمان وخصوصية: عدم مسح المفضلة عند فشل الشبكة وحماية PDF/البانر", () => {
   const store = read("js/core/store.js");
-  const assistant = read("js/modules/assistant-view.js");
   const hub = read("js/modules/account-hub.js");
   const ui = read("js/core/ui.js");
   const authors = read("js/modules/authors-view.js");
@@ -54,11 +53,6 @@ test("أمان وخصوصية: عدم مسح المفضلة عند فشل الش
   assert.match(store, /if \(!userSnap\)/);
   assert.match(store, /else if \(!userSnap\.exists\(\)\)/);
 
-  // توثيق /ai/chat وعزل CONSENT_KEY وتصفية الخروج
-  assert.match(assistant, /headers\.Authorization = `Bearer \$\{token\}`/);
-  assert.match(assistant, /export function resetAssistantSessionState/);
-  assert.match(assistant, /consentKeyForUser\(\)/);
-  assert.match(hub, /resetAssistantSessionState\(\)/);
   assert.match(hub, /clearPendingPaymentSession\(\)/);
 
   // تعقيم ألوان قالب PDF وعدم حقن CSS عبر bannerUrl
@@ -147,7 +141,6 @@ test("الأداء وSEO والفهرسة وحماية الميزات القائ
     assert.ok(sitemap.includes(url), `sitemap.xml missing ${url}`);
   }
   assert.match(robots, /Disallow: \/\?p=account/);
-  assert.match(robots, /Disallow: \/\?p=assistant/);
   assert.match(indexHtml, /"@type": "SearchAction"/);
 
   // الميزات المحمية: حساب موثق إلزامي، واتساب يدوي، VIP، كوبونات، فواتير، عقود

@@ -23,7 +23,6 @@ import {
   createBookOrderViaBridge, cancelAutoRenewViaBridge, getPaymentsConfig, getShippingConfig, quoteShipping,
   clearPendingPaymentSession, previewCouponViaBridge, cancelOrderViaBridge, markOrderWhatsappSentViaBridge
 } from "../core/bridge-client.js";
-import { resetAssistantSessionState } from "./assistant-view.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
 import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
@@ -59,15 +58,6 @@ import {
   isValidGuestContact
 } from "../core/cart-logic.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
-import {
-  getSavedPersona,
-  getPersonaUpdatedAt,
-  savePersona,
-  getPersonaMeta,
-  buildPersonaSwitchHtml,
-  getAssistantPrefs,
-  saveAssistantPrefs
-} from "./assistant-avatars.js";
 import {
   refreshIcons,
   escapeHtml,
@@ -692,7 +682,6 @@ function renderHub(container, ctx) {
           localStorage.removeItem("safaqat_recent_searches");
         } catch (_) {}
         clearPendingPaymentSession();
-        resetAssistantSessionState();
         await logoutUser();
         showToast("تم تسجيل الخروج.", "info");
         return true;
@@ -2807,17 +2796,6 @@ function bindSupportEvents(container, ctx) {
 function renderSettingsTab() {
   const vip = isVipSubscriber();
   const appName = Store.labels.appName || "SAAD";
-  const persona = getSavedPersona();
-  const personaMeta = getPersonaMeta(persona);
-  const aPrefs = getAssistantPrefs();
-  const switchRow = (id, title, desc, checked, disabled = false) => `
-    <div class="sa-setting-row ${disabled ? "is-disabled" : ""}">
-      <div class="sa-setting-text"><strong>${title}</strong><small>${desc}</small></div>
-      <label class="sa-switch">
-        <input type="checkbox" id="${id}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${title}" />
-        <span class="sa-switch-track" aria-hidden="true"></span>
-      </label>
-    </div>`;
   const currentTheme = document.documentElement.getAttribute("data-sfq-theme") === "dark" ? "dark" : "light";
   return `
     <div class="two-col-grid account-settings-grid">
@@ -2850,38 +2828,8 @@ function renderSettingsTab() {
             ${Store.userProfile?.avatarUrl ? `<button type="button" id="btn-my-photo-remove" class="btn btn-ghost btn-sm"><i data-lucide="trash-2"></i><span>إزالة</span></button>` : ""}
           </div>
         </div>
-        <p class="text-muted" style="font-size:.88rem">صورة واحدة لحسابك تنعكس فوراً في المتجر والكنترول والتطبيق والمساعد.</p>
+        <p class="text-muted" style="font-size:.88rem">صورة واحدة لحسابك تنعكس فوراً في المتجر والكنترول والتطبيق.</p>
         <input type="file" id="input-my-photo" accept="image/*" hidden />
-      </section>` : ""}
-      ${(window.__assistantAccessAllowed ?? (feature("assistant.mai") && feature("assistant.surface.store") && (Store.user ? (feature("assistant.audience.accounts") || feature("assistant.audience.authors") || feature("assistant.audience.employees")) : feature("assistant.audience.public")))) ? `<section class="glass-card section-card settings-card-assistant" aria-label="إعدادات المساعد الشخصي">
-        <h2 class="section-title">
-          <i data-lucide="messages-square"></i>
-          <span>إعدادات المساعد الشخصي</span>
-        </h2>
-        ${Store.user ? `
-          <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
-            كل ما يخص مساعدك يُدار من هنا فقط. اختيارك الحالي:
-            <strong>${escapeHtml(personaMeta.name)}</strong> — ${escapeHtml(personaMeta.role)}.
-            المساعد متاح لأصحاب الحسابات المسجلة فقط، وتُحفظ إعداداتك في حسابك وعلى هذا الجهاز وتُطبَّق فوراً.
-          </p>
-          ${switchRow("sa-pref-visible", "إظهار المساعد", "صورته في الشريط السفلي تفتح محادثته داخل الموقع. إخفاؤه يزيل الصورة والمحادثة معاً، وإعادة إظهاره من هنا.", aPrefs.visible)}
-          <div class="sa-setting-row ${!aPrefs.visible ? "is-disabled" : ""}" style="flex-direction:column;align-items:stretch;">
-            <div class="sa-setting-text">
-              <strong>شخصية المساعد</strong>
-              <small>التنقّل بين مي وراوي من إعدادات حسابك فقط.</small>
-            </div>
-            ${buildPersonaSwitchHtml(persona)}
-          </div>
-        ` : `
-          <p class="text-muted" style="font-size:0.89rem;line-height:1.75;">
-            المساعد الشخصي (مي / راوي) متاح لأصحاب الحسابات المسجلة فقط.
-            سجّل دخولك عشان تختار شخصية مساعدك وتتحدث معه.
-          </p>
-          <button type="button" id="btn-set-assistant-login" class="btn btn-primary btn-sm" style="width:fit-content;">
-            <i data-lucide="log-in"></i>
-            <span>تسجيل الدخول أو إنشاء حساب</span>
-          </button>
-        `}
       </section>` : ""}
       <section class="glass-card section-card settings-card-subscription ${vip ? "vip-shimmer-card" : ""}">
         <h2 class="section-title">
@@ -3002,90 +2950,9 @@ function bindSettingsEvents(container, ctx) {
       }
     }, { loadingText: "جارٍ الإزالة...", doneText: "أُزيلت" });
   });
-  /* حفظ إعدادات المساعد: محلياً فوراً + في حساب المستخدم (users/{uid}.assistantPrefs) */
-  const persistAssistantPrefs = async (patch = {}) => {
-    const prefs = saveAssistantPrefs(patch);
-    let synced = true;
-    try {
-      window.dispatchEvent(new CustomEvent("safaqat:assistant-prefs", { detail: prefs }));
-    } catch (_) {}
-    if (Store.user?.uid) {
-      try {
-        await setDoc(doc(db, "users", Store.user.uid), {
-          assistantPrefs: { ...prefs, persona: getSavedPersona(), personaUpdatedAt: getPersonaUpdatedAt() },
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-      } catch (_) {
-        synced = false;
-      }
-    }
-    return { prefs, synced };
-  };
-  const bindAssistantToggle = (id, toPatch, toastOn, toastOff) => {
-    container.querySelector(id)?.addEventListener("change", async (e) => {
-      if (!Store.user) {
-        ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أولاً.");
-        return;
-      }
-      const toggleEl = e.target;
-      const on = toggleEl.checked === true;
-      toggleEl.disabled = true;
-      toggleEl.setAttribute("aria-busy", "true");
-      const { synced } = await persistAssistantPrefs(toPatch(on));
-      toggleEl.disabled = false;
-      toggleEl.removeAttribute("aria-busy");
-      showToast(synced ? (on ? toastOn : toastOff) : "حُفظت الإعدادات محلياً وتعذرت المزامنة مع السحابة.", synced ? "success" : "warning");
-      renderHub(container, ctx);
-    });
-  };
-  bindAssistantToggle("#sa-pref-visible", (on) => ({ visible: on }),
-    "المساعد ظاهر الآن: صورته في الشريط السفلي تفتح محادثته.", "تم إخفاء المساعد كلياً. أعد إظهاره من هنا متى شئت.");
-  // إعدادات المساعد: اختيار مي/راوي من إعدادات الحساب الشخصية فقط (للمسجلين)
-  container.querySelector("#btn-set-assistant-login")?.addEventListener("click", () => {
-    ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أو أنشئ حسابك عشان تختار مساعدك (مي أو راوي) وتتحدث معه.");
-  });
-  container.querySelectorAll("[data-pick-persona]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      if (!Store.user) {
-        ctx.promptLogin?.("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أولاً.");
-        return;
-      }
-      if (!getAssistantPrefs().visible || btn.dataset.busy === "1") return;
-      const allPersonaBtns = [...container.querySelectorAll("[data-pick-persona]")];
-      allPersonaBtns.forEach((b) => { b.disabled = true; b.dataset.busy = "1"; b.setAttribute("aria-busy", "true"); });
-      const picked = savePersona(btn.getAttribute("data-pick-persona"));
-      try {
-        window.dispatchEvent(new CustomEvent("safaqat:assistant-persona", { detail: { persona: picked } }));
-      } catch (_) {}
-      const { synced } = await persistAssistantPrefs({});
-      allPersonaBtns.forEach((b) => { b.disabled = false; delete b.dataset.busy; b.removeAttribute("aria-busy"); });
-      showToast(
-        synced ? `مساعدك الآن: ${getPersonaMeta(picked).name}` : `تم التبديل محلياً إلى ${getPersonaMeta(picked).name} وتعذرت المزامنة.`,
-        synced ? "success" : "warning"
-      );
-      renderHub(container, ctx);
-    });
-  });
   // تفضيلات تحديثات العميل: users/{uid}.notificationPrefs (يقرأها مركز الكنترول والجسر)
   if (Store.user?.uid) {
     getDoc(doc(db, "users", Store.user.uid)).then((snap) => {
-      const remoteAssistant = snap.exists() ? snap.data().assistantPrefs : null;
-      if (remoteAssistant && typeof remoteAssistant === "object" && !container.dataset.saPrefsSynced) {
-        container.dataset.saPrefsSynced = "1";
-        const before = JSON.stringify({ ...getAssistantPrefs(), persona: getSavedPersona() });
-        const remoteAt = Number(remoteAssistant.personaUpdatedAt || 0);
-        if ((remoteAssistant.persona === "mai" || remoteAssistant.persona === "rawi") && remoteAt >= getPersonaUpdatedAt()) savePersona(remoteAssistant.persona, remoteAt || Date.now());
-        saveAssistantPrefs(remoteAssistant);
-        const after = JSON.stringify({ ...getAssistantPrefs(), persona: getSavedPersona() });
-        if (before !== after) {
-          try {
-            window.dispatchEvent(new CustomEvent("safaqat:assistant-persona", { detail: { persona: getSavedPersona() } }));
-            window.dispatchEvent(new CustomEvent("safaqat:assistant-prefs", { detail: getAssistantPrefs() }));
-          } catch (_) {}
-          renderHub(container, ctx);
-          return;
-        }
-      }
       const prefs = snap.exists() ? (snap.data().notificationPrefs || {}) : {};
       const set = (id, v) => { const el = container.querySelector(id); if (el) el.checked = v; };
       set("#pref-email", prefs.email !== false);

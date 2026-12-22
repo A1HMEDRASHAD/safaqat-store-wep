@@ -24,8 +24,8 @@ test("translateText: en/tr, longest phrase first, Arabic boundaries", () => {
   assert.equal(translateText("أضف للسلة", "tr"), "Sepete ekle");
   assert.equal(translateText("أضف للسلة", "ar"), "أضف للسلة");
   // longest phrase wins over its parts
-  assert.match(translateText("المساعد متاح لأصحاب الحسابات المسجلة فقط. سجّل دخولك أولاً.", "en"),
-    /registered account holders only\. Sign in first\./);
+  assert.match(translateText("صورة واحدة لحسابك تنعكس فوراً في المتجر والكنترول والتطبيق.", "en"),
+    /reflected instantly in the store, control panel and app\./);
   // embedded external title stays untouched
   assert.equal(translateText("تمت إضافة «يمنستان» إلى السلة.", "en"), "Added “يمنستان” to the cart.");
   // short word does not corrupt a longer Arabic word
@@ -60,14 +60,6 @@ test("store is Arabic only: no language picker, Arabic RTL forced", () => {
   assert.ok(html.includes("localStorage.setItem('saad-lang','ar')"));
   assert.ok(html.includes("document.documentElement.dir='rtl'"));
   assert.ok(!html.includes("dir='ltr'"));
-});
-
-test("assistant sends language to /ai/chat and localizes local strings", () => {
-  const s = read("../js/modules/assistant-view.js");
-  assert.ok(s.includes("language: getLanguage()"));
-  assert.ok(s.includes("reply only in this language"));
-  assert.ok(s.includes("pushAssistant(aiReply, [], [], [], { raw: true })"));
-  assert.ok(s.includes("text: raw ? text : t(text)"));
 });
 
 test("quotes: textEn/textTr by language, dictionary seed, Arabic fallback", () => {

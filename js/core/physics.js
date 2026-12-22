@@ -65,7 +65,7 @@ export function initPhysics() {
 
   /* سحب أفقي بالماوس/القلم للقوائم الأفقية، مع كبح النقر بعد سحب فعلي */
   function bindDragScroll() {
-    document.querySelectorAll(".pills-strip,.store-dock,.sa-quick-chips,[data-drag-scroll]").forEach((el) => {
+    document.querySelectorAll(".pills-strip,.store-dock,[data-drag-scroll]").forEach((el) => {
       if (el.dataset.dragScroll === "1") return;
       el.dataset.dragScroll = "1";
       el.classList.add("drag-scroll");

@@ -821,11 +821,7 @@ export async function syncBridgeSession() {
     const res = await fetch("https://api.safaqatkitabiya.com/session/bridge", {
       method: "POST", credentials: "include", cache: "no-store",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        persona: localStorage.getItem("safaqat_assistant_persona_v1") === "rawi" ? "rawi" : "mai",
-        personaUpdatedAt: Number(localStorage.getItem("safaqat_assistant_persona_v1_at") || 0),
-        visible: (() => { try { return JSON.parse(localStorage.getItem("safaqat_assistant_prefs_v1") || "{}").visible !== false; } catch (_) { return true; } })()
-      })
+      body: JSON.stringify({})
     });
     if (!res.ok) { const d=await res.json().catch(()=>({})); console.warn("[session] bridge POST failed",res.status,d.reason||""); if((syncBridgeSession._tries=(syncBridgeSession._tries||0)+1)<4){syncBridgeSession._force=true; setTimeout(syncBridgeSession,1200*syncBridgeSession._tries);} return; }
     /* تحقق فعلي أن الكوكي قُبل: إن لم تعرفنا الجلسة أعد المحاولة مرة */

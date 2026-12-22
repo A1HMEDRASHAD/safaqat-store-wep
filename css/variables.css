@@ -225,7 +225,7 @@ textarea:focus-visible {
   background: var(--brand-500);
 }
 
-/* فئات مساعدة عامة */
+/* فئات عامة */
 .hidden { display: none !important; }
 .text-muted { color: var(--text-muted); }
 .text-brand { color: var(--brand-500); }

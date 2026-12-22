@@ -329,7 +329,6 @@ h3, h4, button, input, select, textarea, .btn, .pill-btn, .badge, p, span, small
 .order-card,
 .account-profile-card,
 .settings-card-appearance,
-.settings-card-assistant,
 .settings-card-subscription,
 .settings-card-policies,
 .settings-card-notifications,
@@ -797,8 +796,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Forms & Zone Search */
 .form-control,
-.search-overlay-input,
-.sa-input-field {
+.search-overlay-input {
   background: var(--bg-elevated) !important;
   color: var(--ink-900) !important;
   border: 1px solid var(--card-border) !important;
@@ -806,8 +804,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   min-block-size: 44px;
 }
 .form-control::placeholder,
-.search-overlay-input::placeholder,
-.sa-input-field::placeholder {
+.search-overlay-input::placeholder {
   color: var(--text-muted) !important;
 }
 .zone-search-input {
@@ -922,13 +919,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     min-inline-size: 44px;
     min-block-size: 44px;
   }
-  .store-dock .dock-icon-btn.dock-assistant-btn {
-    width: 46px;
-    min-width: 46px;
-    max-width: 46px;
-    flex-basis: 46px;
-    padding: 0;
-  }
 }
 
 .modal-backdrop {
@@ -978,57 +968,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-radius: 9999px !important;
   box-shadow: var(--shadow-floating) !important;
   color: var(--ink-900) !important;
-}
-
-/* ---------- 7. Assistant Panel (Preserving Original Portraits) ---------- */
-.sa-panel {
-  background: var(--glass-bg-strong) !important;
-  backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.4) !important;
-  -webkit-backdrop-filter: blur(var(--sfq-glass-blur)) saturate(1.4) !important;
-  border: 1px solid var(--glass-border-strong) !important;
-  border-radius: var(--r-sheet) !important;
-  box-shadow: var(--shadow-floating) !important;
-  color: var(--ink-900) !important;
-}
-.sa-panel-header, .sa-input-form, .sa-quick-chips {
-  border-color: var(--card-border) !important;
-  background: transparent !important;
-}
-.sa-bubble {
-  border-radius: var(--r-card-sm);
-  overflow-wrap: anywhere;
-}
-.sa-msg-row.assistant .sa-bubble {
-  background: var(--bg-paper-alt) !important;
-  color: var(--ink-900) !important;
-  border: 1px solid var(--card-border) !important;
-}
-.sa-msg-row.user .sa-bubble {
-  background: linear-gradient(135deg, #C4324B, #A3243A) !important;
-  color: #FFF8F4 !important;
-}
-.sa-quick-chip, .sa-msg-link-chip {
-  flex: 0 0 auto !important;
-  width: max-content !important;
-  white-space: nowrap !important;
-  background: var(--bg-paper-alt) !important;
-  border: 1px solid var(--card-border) !important;
-  color: var(--brand-500) !important;
-  min-block-size: 44px !important;
-  padding: 8px 14px !important;
-  border-radius: 9999px;
-}
-.sa-quick-chip:hover, .sa-msg-link-chip:hover {
-  background: #C4324B !important;
-  color: #FFF8F4 !important;
-  border-color: transparent !important;
-}
-.sa-send-btn {
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  border-radius: 9999px !important;
-  background: linear-gradient(135deg, #C4324B, #A3243A) !important;
-  color: #FFF8F4 !important;
 }
 
 /* ---------- 8. Cart, Account Hub, Orders & Dark Mode Consistency ---------- */
@@ -1162,8 +1101,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .order-line-row,
 .order-summary-strip,
 .ticket-reply-box,
-.detail-meta-item,
-.sa-setting-row {
+.detail-meta-item {
   background: var(--bg-paper-alt);
   border-color: var(--card-border);
   border-radius: var(--r-card-sm);
@@ -1218,7 +1156,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-color: var(--card-border);
   color: var(--text-primary);
 }
-:root[data-sfq-theme="dark"] .sa-setting-row strong,
 :root[data-sfq-theme="dark"] .detail-meta-item strong,
 :root[data-sfq-theme="dark"] .ticket-reply-box {
   color: var(--ink-900);
@@ -1287,8 +1224,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* ---------- 12. Phase 8: Horizontal Pill Strips, 44px Targets & WCAG AA Dark Parity ---------- */
 .pills-strip,
-.contract-chips,
-.sa-quick-chips {
+.contract-chips {
   display: flex !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
@@ -1308,17 +1244,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   scroll-padding-inline: 12px;
 }
 .pills-strip::-webkit-scrollbar,
-.contract-chips::-webkit-scrollbar,
-.sa-quick-chips::-webkit-scrollbar {
+.contract-chips::-webkit-scrollbar {
   display: none;
-}
-.sa-quick-chips {
-  min-height: 56px;
-}
-.sa-panel.sa-panel-full .sa-quick-chips {
-  flex-wrap: nowrap !important;
-  overflow-x: auto !important;
-  overflow-y: hidden !important;
 }
 .contract-chip {
   flex: 0 0 auto !important;
@@ -1331,8 +1258,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border: 1px solid var(--card-border) !important;
 }
 .pill-btn span,
-.contract-chip span,
-.sa-quick-chip span {
+.contract-chip span {
   white-space: nowrap;
 }
 /* WCAG AA contrast fixes for .btn-dark & .btn-success across light and dark themes */
@@ -1357,11 +1283,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: linear-gradient(135deg, #B82A43, #961F34);
   color: #FFF8F4;
 }
-:root[data-sfq-theme="dark"] .sa-quick-chip:hover,
-:root[data-sfq-theme="dark"] .sa-msg-link-chip:hover {
-  background: #C8374F !important;
-  color: #FFF8F4 !important;
-}
 :root[data-sfq-theme="dark"] .badge-solid {
   background: #2B1E24 !important;
   color: #F5ECE6 !important;
@@ -1372,27 +1293,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-color: var(--card-border) !important;
   color: var(--ink-900) !important;
 }
-:root[data-sfq-theme="dark"] .sa-icon-btn,
-:root[data-sfq-theme="dark"] .sa-settings-opt,
-:root[data-sfq-theme="dark"] .sa-set-row,
-:root[data-sfq-theme="dark"] .sa-stage-pose,
-:root[data-sfq-theme="dark"] .sa-confirm,
-:root[data-sfq-theme="dark"] .sa-avatar-frame,
-:root[data-sfq-theme="dark"] .sa-avatar-photo[data-persona="mai"] .sa-photo-clip,
 :root[data-sfq-theme="dark"] .account-profile-photo,
 :root[data-sfq-theme="dark"] .cart-avatar-fallback {
   background: var(--bg-paper-alt) !important;
   color: var(--ink-900) !important;
   border-color: var(--card-border) !important;
-}
-:root[data-sfq-theme="dark"] .sa-input-field,
-:root[data-sfq-theme="dark"] .sa-input-form textarea {
-  background: var(--bg-elevated) !important;
-  color: var(--ink-900) !important;
-}
-:root[data-sfq-theme="dark"] .sa-stage-pose,
-:root[data-sfq-theme="dark"] .sa-icon-btn {
-  color: var(--brand-500) !important;
 }
 :root[data-sfq-theme="dark"] .btn-soft,
 :root[data-sfq-theme="dark"] .contract-chip:hover {
@@ -2460,7 +2365,7 @@ button.is-loading {
 .btn-primary,.btn-gold,.btn-crimson,.btn-dark,.cart-add-pill,.badge-solid,.feature-icon-orb.crimson,
 .pill-btn.active,.pill-btn[aria-selected="true"],.filter-chip.active,.filter-pill[aria-selected="true"],
 .chip.active,.cat-pill.active,.toggle-chip.active,.search-filter-chip.is-active,.subtab-pill[aria-selected="true"],
-.book-card-fav.active,.btn.is-done,.sa-msg-link-chip:hover,.btn-danger:hover,.btn-success:hover,
+.book-card-fav.active,.btn.is-done,.btn-danger:hover,.btn-success:hover,
 .store-dock .dock-icon-btn.ctx-primary,.store-dock .dock-icon-btn.ctx-dark,
 .store-dock .dock-icon-btn.active,.store-dock .dock-icon-btn[aria-current="page"],
 .bottom-dock .dock-item.active,.bottom-dock .dock-item[aria-current="page"],

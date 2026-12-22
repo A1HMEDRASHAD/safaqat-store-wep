@@ -1,6 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /?p=account
-Disallow: /?p=assistant
 Sitemap: https://safaqatkitabiya.com/sitemap.xml
 Sitemap: https://api.safaqatkitabiya.com/sitemap.xml

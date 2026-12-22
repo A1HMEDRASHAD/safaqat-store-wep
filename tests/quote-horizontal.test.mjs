@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
-const css=readFileSync(new URL("../css/assistant-and-quote.css",import.meta.url),"utf8");
+const css=readFileSync(new URL("../css/quote.css",import.meta.url),"utf8");
 test("quotes horizontal full-width adaptive, author inline",()=>{
  assert.match(css,/اقتباسات أفقية أحمد 2026-12-20/);
  assert.match(css,/\.quote-ribbon-content,\.hero-quote-content\{display:flex;flex-direction:row;flex-wrap:wrap/);
