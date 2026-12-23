@@ -20,6 +20,7 @@ import { saadPackagePath, saadOpenInAppUrl } from "../core/links.js";
 import { orderCurrencySymbol } from "../core/currency.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { buildSubscriptionWhatsAppText } from "../core/checkout-messages.js";
+import { invoiceNumberOf } from "../core/invoice-number.js";
 import { canPayOnline, onlinePaymentChoiceHtml, ONLINE_PAYMENT_LABEL } from "../core/online-payment.js";
 import {
   Store,
@@ -444,7 +445,7 @@ export async function render(container, ctx) {
               icon: "clock",
               stepIdx: 0
             };
-            const code = String(ord.ticketCode || ord.id.slice(0, 12)).replace(/^#/, "");
+            const code = invoiceNumberOf(ord, ord.id);
             const waUrl = buildSubWhatsAppUrl(ord);
 
             return `
@@ -1155,6 +1156,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
           });
           const payload = {
             ticketCode: created.ticketCode,
+            invoiceNumber: created.invoiceNumber || "",
             userId: Store.user.uid,
             userEmail: myEmail,
             targetEmail,
@@ -1218,7 +1220,7 @@ function openSubscriptionSuccessModal(ord, invoiceEmailResult = null) {
   const currency = orderCurrencySymbol(ord, Store.settings.currency || "ج.م");
 
   openModal({
-    title: `فاتورة الاشتراك ${ord.ticketCode}`,
+    title: `فاتورة الاشتراك ${invoiceNumberOf(ord, ord.id)}`,
     icon: "check-circle-2",
     bodyHtml: `
       <div style="text-align:center;padding:6px 0;">
@@ -1273,7 +1275,7 @@ function buildSubscriptionPdfHtml(ord) {
   const brandColor = Store.branding.primaryColor || "#C4324B";
   const brandDark = Store.branding.primaryDark || "#A3243A";
   const logoUrl = Store.branding.logoUrl || "";
-  const code = String(ord.ticketCode || ord.id.slice(0, 12)).replace(/^#/, "");
+  const code = invoiceNumberOf(ord, ord.id);
   const st = SUB_ORDER_META[ord.status] || { label: ord.status || "قيد المراجعة" };
 
   return buildOfficialPdfTemplate({

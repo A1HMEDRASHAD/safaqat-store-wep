@@ -25,6 +25,7 @@ import {
 } from "../core/bridge-client.js";
 import { calculateCouponTotals, couponWindowError } from "../core/coupon-logic.js";
 import { orderCurrencySymbol } from "../core/currency.js";
+import { invoiceNumberOf } from "../core/invoice-number.js";
 import { invoiceEmailOutcomeText } from "../core/invoice-email.js";
 import { buildOrderWhatsAppText } from "../core/checkout-messages.js";
 import {
@@ -1485,6 +1486,7 @@ function openCheckoutModal(container, ctx) {
           });
           const payload = {
             orderNumber: created.orderNumber,
+            invoiceNumber: created.invoiceNumber || "",
             isGuest: false,
             userId: Store.user.uid,
             userEmail: Store.user.email,
@@ -1577,7 +1579,7 @@ function buildWhatsAppLink(order) {
 }
 
 function openOrderInvoiceModal(order, invoiceEmailResult = null) {
-  const code = String(order.orderNumber || order.id.slice(0, 12)).replace(/^#/, "");
+  const code = invoiceNumberOf(order, order.id);
   const waUrl = buildWhatsAppLink(order);
   const currency = orderCurrencySymbol(order, Store.settings.currency || "ج.م");
 
@@ -1971,7 +1973,7 @@ function renderOrdersTab() {
           icon: "clock",
           idx: 0
         };
-        const code = String(ord.orderNumber || ord.id.slice(0, 12)).replace(/^#/, "");
+        const code = invoiceNumberOf(ord, ord.id);
         const waUrl = buildWhatsAppLink(ord);
         const mapsUrl = safeUrl(ord.location?.mapsUrl);
         const payLabel = PAYMENT_MODE_LABELS[ord.paymentMode] || "الدفع عند الاستلام";
@@ -3027,7 +3029,7 @@ function buildClientOrderPdfHtml(order) {
   const brandColor = Store.branding.primaryColor || "#C4324B";
   const brandDark = Store.branding.primaryDark || "#A3243A";
   const logoUrl = Store.branding.logoUrl || "";
-  const code = String(order.orderNumber || order.id.slice(0, 12)).replace(/^#/, "");
+  const code = invoiceNumberOf(order, order.id);
   const st = ORDER_STATUS_META[order.status] || { label: order.status || "جديد" };
   const mapsUrl = order.location?.mapsUrl || "";
   const payLabel = PAYMENT_MODE_LABELS[order.paymentMode] || "الدفع عند الاستلام";

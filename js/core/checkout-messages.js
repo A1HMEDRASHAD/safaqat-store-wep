@@ -2,10 +2,12 @@
  * لا API ولا ربط واتساب: نبني نصاً جاهزاً ببيانات الطلب والفاتورة،
  * والعميل ينتقل لواتساب رقم الدار ويضغط الإرسال بنفسه. */
 
+import { invoiceNumberOf } from "./invoice-number.js";
+
 const clean = (v) => String(v ?? "").trim();
 
 export function buildOrderWhatsAppText(order, { siteName, email = "", mapsUrl = "", money = (n) => String(n) } = {}) {
-  const code = clean(order?.orderNumber || order?.id?.slice(0, 12)).replace(/^#/, "");
+  const code = invoiceNumberOf(order, order?.id);
   const lines = [
     "السلام عليكم ورحمة الله وبركاته،",
     `أودّ تأكيد طلبي لدى ${clean(siteName) || "دار صفقات كتابية للنشر والتوزيع"}، وأرجو التفضّل بمراجعته وتجهيزه.`,
@@ -34,7 +36,7 @@ export function buildOrderWhatsAppText(order, { siteName, email = "", mapsUrl = 
 }
 
 export function buildSubscriptionWhatsAppText(ord, { siteName, money = (n) => String(n) } = {}) {
-  const code = clean(ord?.ticketCode || ord?.id?.slice(0, 12)).replace(/^#/, "");
+  const code = invoiceNumberOf(ord, ord?.id);
   const lines = [
     "السلام عليكم ورحمة الله وبركاته،",
     `أودّ تأكيد طلب اشتراكي لدى ${clean(siteName) || "دار صفقات كتابية للنشر والتوزيع"}، وأرجو التفضّل بمراجعة الحوالة وتفعيل الباقة.`,

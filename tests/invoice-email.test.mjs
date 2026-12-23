@@ -50,23 +50,23 @@ test("failed email still keeps invoice and updates on the site", () => {
 
 test("manual WhatsApp order text carries full order and invoice data", () => {
   const text = buildOrderWhatsAppText(
-    { orderNumber: "SFQ-1", customer: { name: "عميل", phone: "9665" }, location: { address: "عنوان" },
+    { id: "ord_t", orderNumber: "SFQ-1", invoiceNumber: "INV-20261223-B2572D5D1C", customer: { name: "عميل", phone: "9665" }, location: { address: "عنوان" },
       items: [{ title: "كتاب", qty: 2, unitPrice: 50 }], subtotal: 100, discount: 10, couponCode: "X", total: 90 },
     { siteName: "دار صفقات كتابية", email: "a@b.com", money: (n) => `${n} ر.س` }
   );
   assert.match(text, /أودّ تأكيد طلبي/);
-  assert.match(text, /رقم الفاتورة: SFQ-1/);
+  assert.match(text, /رقم الفاتورة: INV-20261223-B2572D5D1C/);
   assert.match(text, /كتاب × 2 — 100 ر\.س/);
   assert.match(text, /الإجمالي المستحق عند الاستلام: 90 ر\.س/);
 });
 
 test("manual WhatsApp subscription text carries ticket, package and receipt state", () => {
   const text = buildSubscriptionWhatsAppText(
-    { ticketCode: "SFQ-SUB-1", customerName: "عميل", customerPhone: "9665", targetEmail: "a@b.com",
+    { id: "sub_t", ticketCode: "SFQ-SUB-1", invoiceNumber: "INV-20261223-CCCCCCCCCC", customerName: "عميل", customerPhone: "9665", targetEmail: "a@b.com",
       packageName: "VIP", durationDays: 30, maxDevices: 5, paymentMethodName: "بنك", receiptUrl: "x", total: 99 },
     { siteName: "دار صفقات كتابية", money: (n) => `${n} ر.س` }
   );
-  assert.match(text, /رقم فاتورة الاشتراك: SFQ-SUB-1/);
+  assert.match(text, /رقم فاتورة الاشتراك: INV-20261223-CCCCCCCCCC/);
   assert.match(text, /إيصال التحويل: مرفوع في الموقع/);
   assert.match(text, /المبلغ النهائي: 99 ر\.س/);
 });
