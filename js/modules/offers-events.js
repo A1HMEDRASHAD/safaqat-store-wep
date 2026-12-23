@@ -346,7 +346,8 @@ export async function renderOffers(container, ctx) {
 
   const currency = Store.settings.currency || "ج.م";
   const discountedBooks = Store.books.filter(
-    (b) => b.oldPaperPrice && Number(b.oldPaperPrice) > Number(b.paperPrice || 0)
+    (b) => b.publishState !== "coming_soon" && b.publishState !== "preview_only" &&
+      b.oldPaperPrice && Number(b.oldPaperPrice) > Number(b.paperPrice || 0)
   );
 
   updateSeoMeta({

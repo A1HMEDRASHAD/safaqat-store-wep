@@ -16,7 +16,7 @@ test("availability alone is not proof a reading file was uploaded", () => {
 test("book detail shows discussion label and gates every read action on the file", () => {
   const detail = readFileSync(new URL("../js/modules/book-detail.js", import.meta.url), "utf8");
   assert.match(detail, /const readingFileMissing = isReadingFileMissing\(book\);/);
-  assert.match(detail, /canReadDigital =\s*feature\("store\.section\.ebooks"\) && !readingFileMissing/);
+  assert.match(detail, /canReadDigital = !noPrice &&\s*feature\("store\.section\.ebooks"\) && !readingFileMissing/);
   assert.match(detail, /READING_FILE_MISSING_LABEL/);
   const home = readFileSync(new URL("../js/modules/home-view.js", import.meta.url), "utf8");
   assert.match(home, /للاستعراض والمناقشة/);

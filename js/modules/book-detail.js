@@ -55,7 +55,9 @@ import {
 } from "../core/ui.js";
 import { stripEmoji } from "../core/safe.js";
 import { isStrictlyVerifiedAuthor } from "../core/public-book.js";
-import { contractHref, serverBookHref, saadBookPath, saadOpenInAppUrl } from "../core/links.js";
+import { contractHref, serverBookHref, saadBookPath, saadOpenInAppUrl, authorHref } from "../core/links.js";
+import { buildAuthorCapsuleHtml, normalizeBookAuthors, allAuthorNames, primaryAuthorLabel, isNoPriceBook, bookPublishState, BOOK_PUBLISH_STATES, isVerifiedBookAuthor } from "../core/book-authors.js";
+import { authorAvatarSrc } from "../core/author-avatar.js";
 
 function triggerSmartDeepLink(book) {
   const links = Store.settings.appLinks || {};
@@ -165,18 +167,21 @@ export async function render(container, ctx) {
 
   const currency = Store.settings.currency || "ج.م";
   const appName = Store.labels.appName || "SAAD";
-  const canBuyPaper =
+  const noPrice = isNoPriceBook(book);
+  const stateMeta = BOOK_PUBLISH_STATES[bookPublishState(book)];
+  const bookAuthorsList = normalizeBookAuthors(book, Store.authors);
+  const canBuyPaper = !noPrice &&
     feature("store.section.paperBooks") &&
     (book.availability === "both" || book.availability === "paper_only" || !book.availability) &&
     Number(book.paperStock ?? 1) > 0 &&
     Number(book.paperPrice) > 0;
   const readingFileMissing = isReadingFileMissing(book);
-  const canReadDigital =
+  const canReadDigital = !noPrice &&
     feature("store.section.ebooks") && !readingFileMissing && book.availability !== "paper_only";
-  const isOutOfPaper =
+  const isOutOfPaper = !noPrice && (
     book.availability === "paper_out_of_stock" ||
-    (book.availability !== "ebook_only" && Number(book.paperStock ?? 1) <= 0);
-  const hasDiscount =
+    (book.availability !== "ebook_only" && Number(book.paperStock ?? 1) <= 0));
+  const hasDiscount = !noPrice &&
     book.oldPaperPrice && Number(book.oldPaperPrice) > Number(book.paperPrice || 0);
   const discountPct = hasDiscount
     ? Math.round(((book.oldPaperPrice - book.paperPrice) / book.oldPaperPrice) * 100)
@@ -190,7 +195,7 @@ export async function render(container, ctx) {
   const canonicalUrl = `${shareBase}/?p=book&id=${encodeURIComponent(book.id)}`;
 
   updateSeoMeta({
-    title: `${book.title} — ${book.authorName || ""} | ${Store.labels.siteName}`,
+    title: `${book.title} — ${primaryAuthorLabel(book) || ""} | ${Store.labels.siteName}`,
     description: (stripEmoji(book.description) || `اطلب كتاب ${book.title} من ${Store.labels.siteName}`).slice(0, 155),
     image: book.coverUrl || Store.branding.ogImageUrl || "./assets/icon.svg",
     ogType: "product",
@@ -202,7 +207,7 @@ export async function render(container, ctx) {
       "@context": "https://schema.org",
       "@type": ["Book", "Product"],
       name: book.title,
-      author: { "@type": "Person", name: book.authorName || "" },
+      author: allAuthorNames(book).map((name) => ({ "@type": "Person", name })),
       isbn: book.isbn || undefined,
       numberOfPages: safeCount(book.pagesCount) || undefined,
       image: book.coverUrl ? [book.coverUrl] : undefined,
@@ -248,7 +253,6 @@ export async function render(container, ctx) {
     : null;
 
   const isFav = Store.favorites.has(book.id);
-  const authorVerified = isBookAuthorVerified(book);
 
   const rerenderSameBook = () =>
     render(container, { ...ctx, autoOpenApp: false, _skipViewCount: true });
@@ -407,6 +411,12 @@ export async function render(container, ctx) {
 
         <div style="display:flex;flex-direction:column;gap:11px;">
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            ${noPrice ? `
+              <span class="badge ${stateMeta.cls}">
+                <i data-lucide="${stateMeta.icon}"></i>
+                <span>${stateMeta.label} — بلا سعر وبلا شراء</span>
+              </span>
+            ` : ""}
             ${book.category ? `
               <span class="badge badge-brand">
                 <i data-lucide="bookmark"></i>
@@ -448,19 +458,16 @@ export async function render(container, ctx) {
           <h1 style="font-size:clamp(1.45rem,2.8vw,1.82rem);line-height:1.3;">${escapeHtml(book.title)}</h1>
 
           <div>
-            ${book.authorId ? `
-              <button type="button" class="link-btn" id="btn-go-author" style="font-size:1rem;color:var(--brand-text,#A3243A);display:inline-flex;align-items:center;gap:6px;">
-                <i data-lucide="feather" style="width:16px;height:16px;"></i>
-                <span>${escapeHtml(book.authorName || "مؤلف الدار")}</span>
-                ${authorVerified ? verifiedBadgeHtml() : ""}
-              </button>
-            ` : `
-              <span style="font-size:1rem;color:var(--text-secondary);font-weight:600;display:inline-flex;align-items:center;gap:6px;">
-                <i data-lucide="feather" style="width:16px;height:16px;color:var(--brand-500);"></i>
-                <span>${escapeHtml(book.authorName || "مؤلف الدار")}</span>
-                ${authorVerified ? verifiedBadgeHtml() : ""}
-              </span>
-            `}
+            ${buildAuthorCapsuleHtml(book, { records: Store.authors, size: "lg", href: bookAuthorsList[0]?.id ? authorHref(bookAuthorsList[0].id) : "" })}
+            ${bookAuthorsList.length > 1 ? `
+              <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;" aria-label="كل مؤلفي الكتاب">
+                ${bookAuthorsList.map((a, i) => `
+                  <a class="badge ${i === 0 ? "badge-brand" : "badge-neutral"}" href="${escapeHtml(authorHref(a.id))}" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 6px;">
+                    <img src="${escapeHtml(authorAvatarSrc(a))}" alt="" loading="lazy" style="width:22px;height:22px;border-radius:50%;object-fit:cover;" />
+                    <span>${escapeHtml(a.name)}${i === 0 ? " — المؤلف الرئيسي" : ""}</span>
+                    ${isVerifiedBookAuthor(a) ? verifiedBadgeHtml() : ""}
+                  </a>`).join("")}
+              </div>` : ""}
           </div>
 
           <div class="stars-row">
@@ -710,10 +717,6 @@ export async function render(container, ctx) {
   // ربط تفاعلات 360° والبطاقات والأزرار
   bind3DBookInteractions(container);
   bindBookCardEvents(container, ctx);
-
-  container.querySelector("#btn-go-author")?.addEventListener("click", () => {
-    if (book.authorId) navigate(`author/${book.authorId}`);
-  });
 
   container.querySelectorAll("[data-click-tag]").forEach((btn) => {
     btn.addEventListener("click", () => {

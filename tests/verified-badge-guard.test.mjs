@@ -40,7 +40,7 @@ test("guard: every badge call site is gated by the strict helper", () => {
       if (!line.includes("verifiedBadgeHtml(")) continue;
       assert.match(
         line,
-        /((isStrictlyVerifiedAuthor|isBookAuthorVerified)\([^)]*\)|verified|authorVerified|reviewerIsVerifiedAuthor|repVer)\s*\?/,
+        /((isStrictlyVerifiedAuthor|isBookAuthorVerified|isVerifiedBookAuthor)\([^)]*\)|verified|authorVerified|reviewerIsVerifiedAuthor|repVer)\s*\?/,
         `${file}: ungated badge: ${line.trim()}`
       );
     }

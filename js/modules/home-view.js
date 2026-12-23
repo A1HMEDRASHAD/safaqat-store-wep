@@ -17,6 +17,7 @@ import { buildContractCardHtml } from "./contracts-view.js";
 import { buildBookBundleHtml, bindBookBundleEvents } from "./book-bundles.js";
 import { authorAvatarSrc } from "../core/author-avatar.js";
 import { isStrictlyVerifiedAuthor, isReadingFileMissing } from "../core/public-book.js";
+import { buildAuthorCapsuleHtml, normalizeBookAuthors, isNoPriceBook, bookPublishState, BOOK_PUBLISH_STATES } from "../core/book-authors.js";
 import {
   refreshIcons,
   escapeHtml,
@@ -40,17 +41,18 @@ import {
 export function buildBookCardHtml(book) {
   const currency = Store.settings.currency || "ج.م";
   const isFav = Store.favorites.has(book.id);
-  const canBuyPaper =
+  const noPrice = isNoPriceBook(book);
+  const stateMeta = BOOK_PUBLISH_STATES[bookPublishState(book)];
+  const canBuyPaper = !noPrice &&
     feature("store.section.paperBooks") &&
     (book.availability === "both" || book.availability === "paper_only" || !book.availability) &&
     Number(book.paperStock ?? 1) > 0 &&
     Number(book.paperPrice) > 0;
 
-  const hasDiscount = book.oldPaperPrice && Number(book.oldPaperPrice) > Number(book.paperPrice || 0);
+  const hasDiscount = !noPrice && book.oldPaperPrice && Number(book.oldPaperPrice) > Number(book.paperPrice || 0);
   const discountPct = hasDiscount
     ? Math.round(((book.oldPaperPrice - book.paperPrice) / book.oldPaperPrice) * 100)
     : 0;
-  const authorVerified = isBookAuthorVerified(book);
   const readingFileMissing = isReadingFileMissing(book);
 
   return `
@@ -76,7 +78,9 @@ export function buildBookCardHtml(book) {
               <span>مختار</span>
             </span>
           ` : ""}
-          ${readingFileMissing ? `
+          ${noPrice ? `
+            <span class="badge ${stateMeta.cls}"><i data-lucide="${stateMeta.icon}" style="width:12px;height:12px;"></i><span>${stateMeta.label}</span></span>
+          ` : readingFileMissing ? `
             <span class="badge badge-warning"><span>للاستعراض والمناقشة</span></span>
           ` : book.isFree ? `
             <span class="badge badge-success">
@@ -99,11 +103,7 @@ export function buildBookCardHtml(book) {
 
       <div class="book-card-body">
         <h3 class="book-card-title"><a href="${escapeHtml(serverBookHref(book.id))}">${escapeHtml(book.title)}</a></h3>
-        <div class="book-card-author">
-          <i data-lucide="feather" style="width:12px;height:12px;color:var(--brand-500);flex-shrink:0;"></i>
-          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(book.authorName || "")}</span>
-          ${authorVerified ? verifiedBadgeHtml() : ""}
-        </div>
+        <div class="book-card-author">${buildAuthorCapsuleHtml(book, { records: Store.authors, size: "sm", href: normalizeBookAuthors(book)[0]?.id ? authorHref(normalizeBookAuthors(book)[0].id) : "" })}</div>
 
         ${Number(book.ratingCount || 0) > 0 ? `
           <div class="stars-row" style="font-size:0.76rem;color:var(--text-secondary);">
@@ -119,9 +119,9 @@ export function buildBookCardHtml(book) {
               <span class="price-tag">${formatCurrency(book.paperPrice || 0, currency)}</span>
               ${hasDiscount ? `<span class="price-old">${formatCurrency(book.oldPaperPrice, currency)}</span>` : ""}
             ` : `
-              <span class="badge badge-brand">
-                <i data-lucide="smartphone" style="width:12px;height:12px;"></i>
-                <span>${readingFileMissing ? "للاستعراض والمناقشة" : `تطبيق ${escapeHtml(Store.labels.appName || "SAAD")}`}</span>
+              <span class="badge ${noPrice ? stateMeta.cls : "badge-brand"}">
+                <i data-lucide="${noPrice ? stateMeta.icon : "smartphone"}" style="width:12px;height:12px;"></i>
+                <span>${noPrice ? `${stateMeta.label} — بلا سعر` : readingFileMissing ? "للاستعراض والمناقشة" : `تطبيق ${escapeHtml(Store.labels.appName || "SAAD")}`}</span>
               </span>
             `}
           </div>
@@ -161,7 +161,7 @@ export function bindBookCardEvents(root, { navigate, promptLogin }) {
     if (el.dataset.boundOpen === "1") return;
     el.dataset.boundOpen = "1";
     el.addEventListener("click", (e) => {
-      if (e.target.closest("[data-fav-book]") || e.target.closest("[data-quick-cart]")) return;
+      if (e.target.closest("[data-fav-book]") || e.target.closest("[data-quick-cart]") || e.target.closest(".author-capsule")) return;
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
       navigate(`book/${el.getAttribute("data-open-book")}`);

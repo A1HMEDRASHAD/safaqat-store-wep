@@ -18,6 +18,7 @@ import {
 import { authorHref, contractHref, saadAuthorPath, saadOpenInAppUrl } from "../core/links.js";
 import { authorAvatarSrc, authorBannerSrc } from "../core/author-avatar.js";
 import { sanitizePublicBook, isStrictlyVerifiedAuthor } from "../core/public-book.js";
+import { normalizeBookAuthors } from "../core/book-authors.js";
 import { buildBookCardHtml, bindBookCardEvents } from "./home-view.js";
 import {
   refreshIcons,
@@ -55,8 +56,10 @@ async function ensureAuthorBookCounts() {
   }
   const counts = {};
   for (const b of pool || []) {
-    if (b && b.published !== false && b.authorId) {
-      counts[b.authorId] = (counts[b.authorId] || 0) + 1;
+    if (!b || b.published === false) continue;
+    // كل مؤلف في المجموعة يُحسب له الكتاب، لا الرئيسي وحده
+    for (const a of normalizeBookAuthors(b)) {
+      if (a.id) counts[a.id] = (counts[a.id] || 0) + 1;
     }
   }
   if (Object.keys(counts).length === 0) return null; // فشل/فراغ: لا نخفي كل المؤلفين
@@ -245,9 +248,16 @@ export async function renderDetail(container, ctx) {
   ]);
   if (ctx.isStale?.()) return;
 
-  const authorBooks = authorBooksSnap.docs
+  // كتب المؤلف رئيسيًا من Firestore + كتبه مشاركًا (غير رئيسي) من الكتالوج
+  const primaryBooks = authorBooksSnap.docs
     .map(sanitizePublicBook)
     .filter((b) => b.published !== false);
+  const seenBookIds = new Set(primaryBooks.map((b) => b.id));
+  const catalogPool = Store.books.length ? Store.books : (await loadCatalogApi().catch(() => [])) || [];
+  const coAuthoredBooks = catalogPool.filter((b) =>
+    b && b.published !== false && !seenBookIds.has(b.id) &&
+    normalizeBookAuthors(b).some((a) => a.id === author.id));
+  const authorBooks = [...primaryBooks, ...coAuthoredBooks];
 
   const snippets = snipsSnap.docs
     .map((d) => ({ id: d.id, ...d.data() }))

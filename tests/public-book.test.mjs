@@ -140,8 +140,11 @@ test("guard: every book fetch path routes through sanitizePublicBook", () => {
   assert.match(store, /data\.books\.map\(\(b\) => sanitizePublicBook\(/);
   const authors = readFileSync("js/modules/authors-view.js", "utf8");
   assert.match(authors, /authorBooksSnap\.docs\s*\.map\(sanitizePublicBook\)/);
-  // شارة التوثيق الصارمة عبر isBookAuthorVerified لا عبر بريد الكتاب
+  // شارة التوثيق الصارمة داخل كبسولة المؤلف الرئيسي الموحدة، لا عبر بريد الكتاب
   for (const file of ["js/modules/home-view.js", "js/modules/book-detail.js"]) {
-    assert.match(readFileSync(file, "utf8"), /isBookAuthorVerified\(book\)/);
+    assert.match(readFileSync(file, "utf8"), /buildAuthorCapsuleHtml\(book/);
   }
+  const capsule = readFileSync("js/core/book-authors.js", "utf8");
+  assert.match(capsule, /isVerifiedBookAuthor\(primary\)/);
+  assert.match(capsule, /author\?\.isVerified === true && hasEmail/);
 });

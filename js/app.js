@@ -7,6 +7,7 @@ import {
   onAuthStateChanged
 } from "./core/firebase-client.js";
 import { authorAvatarSrc } from "./core/author-avatar.js";
+import { primaryAuthorLabel, allAuthorNames, isNoPriceBook, bookStateLabel } from "./core/book-authors.js";
 import {
   applyDynamicBranding,
   Store,
@@ -1020,7 +1021,7 @@ function renderSmartSearchResults() {
       route: `book/${b.id}`,
       tags: b.tags || [],
       title: b.title || "",
-      subtitle: `${b.authorName || "كتاب"}${b.category ? ` • ${b.category}` : ""}`,
+      subtitle: `${primaryAuthorLabel(b) || "كتاب"}${isNoPriceBook(b) ? ` • ${bookStateLabel(b)}` : ""}${b.category ? ` • ${b.category}` : ""}`,
       icon: "book-open",
       image: b.coverUrl || "",
       paperPrice: Number(b.paperPrice || 0),
@@ -1030,7 +1031,7 @@ function renderSmartSearchResults() {
       authorVerified: verified,
       fields: [
         ["العنوان", b.title, 100],
-        ["المؤلف", b.authorName, 75],
+        ["المؤلف", allAuthorNames(b), 75],
         ["التصنيف", b.category, 48],
         ["الفرع", b.branchName || b.branch, 48],
         ["الوسوم", b.tags || [], 58],
@@ -1038,8 +1039,8 @@ function renderSmartSearchResults() {
         ["ISBN", b.isbn, 90],
         ["الوصف", deepSearchText(b), 22]
       ],
-      suggestions: [b.title, b.authorName, b.category, b.branchName || b.branch, ...(b.tags || [])],
-      hay: `${b.title || ""} ${b.authorName || ""} ${b.category || ""} ${b.branchName || b.branch || ""} ${(b.tags || []).join(" ")} ${b.synopsis || b.description || ""} ${b.isbn || ""}`.toLowerCase()
+      suggestions: [b.title, ...allAuthorNames(b), b.category, b.branchName || b.branch, ...(b.tags || [])],
+      hay: `${b.title || ""} ${allAuthorNames(b).join(" ")} ${b.category || ""} ${b.branchName || b.branch || ""} ${(b.tags || []).join(" ")} ${b.synopsis || b.description || ""} ${b.isbn || ""}`.toLowerCase()
     });
   });
 

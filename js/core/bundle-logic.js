@@ -4,6 +4,8 @@
 
 export function isBundleEligible(book) {
   if (!book || !book.id || book.published === false) return false;
+  // «قريبًا / للاطلاع فقط» بلا سعر وبلا شراء — لا تدخل باكجًا أبدًا
+  if (book.publishState === "coming_soon" || book.publishState === "preview_only") return false;
   const availability = book.availability;
   if (availability && availability !== "both" && availability !== "paper_only") return false;
   if (!(Number(book.paperPrice) > 0)) return false;
