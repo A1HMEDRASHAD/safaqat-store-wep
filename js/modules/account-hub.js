@@ -1196,6 +1196,15 @@ function openCheckoutModal(container, ctx) {
           <small id="chk-gps-st" class="text-muted"></small>
         </div>
 
+        <div class="form-group full-span" role="alert" style="padding:14px;border-radius:var(--radius-md);background:rgba(196,50,75,.10);border:2px solid var(--brand-500);line-height:1.9;">
+          <strong style="display:flex;gap:8px;align-items:center;font-size:1.02rem;"><i data-lucide="triangle-alert"></i><span>تنبيه مهم قبل اعتماد الطلب</span></strong>
+          <p style="margin:6px 0;">السعر المعروض لا يشمل رسوم الشحن/التوصيل ما لم يظهر سعر الشحن مضبوطًا لمنطقتك أعلاه. تُحسب رسوم الشحن حسب منطقتك وتُؤكَّد لك قبل إتمام الطلب، ولن تُخصم أي رسوم إضافية دون موافقتك. الدفع عند الاستلام فقط.</p>
+          <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-weight:700;">
+            <input type="checkbox" id="chk-shipping-ack" style="margin-top:5px;" />
+            <span>قرأت التنبيه وأوافق على أن تُؤكَّد لي رسوم الشحن قبل إتمام الطلب.</span>
+          </label>
+        </div>
+
         <label class="form-group full-span" style="display:flex;gap:8px;align-items:center;cursor:pointer;">
           <input type="checkbox" id="chk-save-address" />
           <span>احفظ بيانات التوصيل هذه كعنوان جديد في حسابي لطلباتي القادمة</span>
@@ -1425,6 +1434,10 @@ function openCheckoutModal(container, ctx) {
     }
     // أمر أحمد: المناطق للسعر فقط؛ غياب السعر لا يمنع الطلب أبداً،
     // يُؤكَّد سعر الشحن مع العميل من الدار قبل الشحن.
+    if (!quote?.available && !document.getElementById("chk-shipping-ack")?.checked) {
+      document.getElementById("chk-shipping-ack")?.focus();
+      return showToast("يرجى تأكيد تنبيه رسوم الشحن قبل اعتماد الطلب.", "warning");
+    }
     if (mapsRaw && !mapsUrl) {
       return showToast("رابط الموقع لازم يكون رابط https صحيح، أو سيبه فاضي.", "warning");
     }
@@ -1448,7 +1461,7 @@ function openCheckoutModal(container, ctx) {
 
     const ok = await confirmAction({
       title: "تأكيد اعتماد الطلب",
-      message: `هل أنت متأكد من إصدار الفاتورة بقيمة ${formatCurrency(freshCalc.total, currency)}${quote?.available ? ` شاملاً شحن ${formatCurrency(quote.price, currency)} إلى ${[shipSel.country, shipSel.region, shipSel.city].join(" — ")}` : " والشحن يُحسم من إعداد الدار عند الاعتماد"}${payOnline ? " والدفع إلكترونياً عبر PayPal" : " والدفع عند الاستلام"}؟`,
+      message: `هل أنت متأكد من إصدار الفاتورة بقيمة ${formatCurrency(freshCalc.total, currency)}${quote?.available ? ` شاملاً شحن ${formatCurrency(quote.price, currency)} إلى ${[shipSel.country, shipSel.region, shipSel.city].join(" — ")}` : " والسعر لا يشمل رسوم الشحن؛ ستُؤكَّد لك حسب منطقتك قبل إتمام الطلب ولن تُخصم أي رسوم إضافية دون موافقتك"}${payOnline ? " والدفع إلكترونياً عبر PayPal" : " والدفع عند الاستلام"}؟`,
       confirmText: "نعم، اعتمد الطلب",
       icon: "file-check-2"
     });

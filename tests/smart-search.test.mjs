@@ -35,3 +35,8 @@ assert.ok(rankSearchItems(syn, "اشتراك").length === 1, "synonym اشترا
 const typo = [{ title: "تشيكارا", fields: [["العنوان", "تشيكارا", 100]] }];
 assert.ok(rankSearchItems(typo, "تشيكارع").length === 1, "one-letter typo tolerated");
 console.log("store deep search OK");
+// انحدار 2026-12-23: «أثر» لا يجلب كتبًا حروفها متفرقة في الوصف
+const many = [{ title: "أثر", fields: [["العنوان", "أثر", 100], ["الوصف", "رواية رعب", 22]] },
+  ...Array.from({length: 50}, (_, i) => ({ title: `كتاب ${i}`, fields: [["العنوان", `كتاب ${i}`, 100], ["الوصف", "أحداث كثيرة ثم رحلة طويلة ثم نهاية مؤثرة في المدينة", 22]] }))];
+assert.equal(rankSearchItems(many, "أثر", 500).length, 1, "short title search filters");
+console.log("search filter regression OK");

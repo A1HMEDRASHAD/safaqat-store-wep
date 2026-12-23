@@ -361,6 +361,7 @@ export function hydrateFromCache() {
     if (!raw) return;
     const cached = JSON.parse(raw);
     if (cached.labels) Store.labels = deepMerge({ ...DEFAULT_LABELS }, cached.labels);
+    Store.labels.appName = "SAAD"; // قاعدة أحمد: اسم التطبيق SAAD فقط مهما جاء من الإعدادات
     if (cached.branding) Store.branding = deepMerge(structuredClone(DEFAULT_BRANDING), cached.branding);
     if (cached.settings) Store.settings = deepMerge(Store.settings, cached.settings);
     if (cached.runtime) Store.runtime = deepMerge(Store.runtime, cached.runtime);
@@ -469,6 +470,7 @@ export async function loadInitialCoreData() {
     // إعداد عملة الجسر يغلب أي رمز قديم في settings/public
     if (Store.currencyConfig) applyCurrencyConfig(Store.settings, Store.currencyConfig);
     if (lblSnap?.exists()) Store.labels = deepMerge({ ...DEFAULT_LABELS }, lblSnap.data());
+      Store.labels.appName = "SAAD";
     if (brdSnap?.exists()) Store.branding = deepMerge(structuredClone(DEFAULT_BRANDING), brdSnap.data());
     else if (pubSnap?.exists() && pubSnap.data().logoUrl && !Store.branding.logoUrl) {
       Store.branding.logoUrl = pubSnap.data().logoUrl;
