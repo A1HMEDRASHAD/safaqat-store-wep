@@ -65,7 +65,7 @@ function buildStoredBundleCardHtml(bnd, currency) {
     <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:12px;">
       ${bnd.coverUrl
         ? `<img src="${escapeHtml(safeUrl(bnd.coverUrl))}" style="width:100%;height:185px;object-fit:cover;border-radius:var(--r-media, 6px);" alt="${escapeHtml(bnd.title)}" loading="lazy" decoding="async" />`
-        : `<div style="height:132px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="gift" class="icon-float" style="width:36px;height:36px;"></i></div>`
+        : `<div style="height:132px;border-radius:14px;background:var(--brand-soft);color:var(--brand-text,#A3243A);display:flex;align-items:center;justify-content:center;"><i data-lucide="gift" class="icon-float" style="width:36px;height:36px;"></i></div>`
       }
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -629,7 +629,7 @@ export async function renderDistribution(container, ctx) {
         ${list.map((dp) => `
           <article class="glass-card section-card" style="display:flex;flex-direction:column;gap:11px;">
             <div style="display:flex;align-items:center;gap:12px;">
-              <div style="width:46px;height:46px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <div style="width:46px;height:46px;border-radius:14px;background:var(--brand-soft);color:var(--brand-text,#A3243A);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <i data-lucide="store"></i>
               </div>
               <div style="min-width:0;">

@@ -458,7 +458,7 @@ export async function renderDetail(container, ctx) {
         </p>
         ${verified ? "" : `
           <p style="margin-top:10px;">
-            <button type="button" class="link-btn" id="btn-author-verify-request" style="font-size:0.88rem;color:var(--brand-600);display:inline-flex;align-items:center;gap:6px;">
+            <button type="button" class="link-btn" id="btn-author-verify-request" style="font-size:0.88rem;color:var(--brand-text,#A3243A);display:inline-flex;align-items:center;gap:6px;">
               <i data-lucide="badge-check" style="width:15px;height:15px;"></i>
               <span>هل أنت هذا الكاتب؟ وثّق حسابك</span>
             </button>

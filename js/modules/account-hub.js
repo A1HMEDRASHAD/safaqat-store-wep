@@ -1594,7 +1594,7 @@ function openOrderInvoiceModal(order, invoiceEmailResult = null) {
         <p style="font-weight:700;font-size:1.05rem;">تم تأكيد طلبك وإصدار فاتورتك بنجاح</p>
         <p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.8;">${escapeHtml(invoiceEmailOutcomeText(invoiceEmailResult, "طلبك", "طلباتي"))}</p>
         ${waUrl ? `<p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.8;">ولتسريع مراجعة طلبك وتجهيزه، يسعدنا أن تؤكّد الطلب عبر واتساب الدار؛ ستجد بيانات طلبك وفاتورتك جاهزة في الرسالة، ويكفي أن تضغط زر الإرسال.</p>` : ""}
-        <div class="tabular-nums" style="font-size:1.4rem;font-weight:800;color:var(--brand-600);margin:12px 0;">
+        <div class="tabular-nums" style="font-size:1.4rem;font-weight:800;color:var(--brand-text,#A3243A);margin:12px 0;">
           ${formatCurrency(order.total || 0, currency)}
         </div>
         <p class="text-muted" style="font-size:0.9rem;line-height:1.8;">
@@ -1722,7 +1722,7 @@ function addressCardHtml(a) {
     <article class="glass-card section-card" data-addr-card="${escapeHtml(a.id)}"
       style="padding:14px;display:flex;flex-direction:column;gap:6px;">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <i data-lucide="map-pin" style="width:17px;height:17px;color:var(--brand-600);flex-shrink:0;"></i>
+        <i data-lucide="map-pin" style="width:17px;height:17px;color:var(--brand-text,#A3243A);flex-shrink:0;"></i>
         <strong style="font-size:1rem;">${escapeHtml(addressTitle(a))}</strong>
         ${a.isDefault === true ? `<span class="badge badge-brand"><i data-lucide="star" style="width:12px;height:12px;"></i><span>الافتراضي</span></span>` : ""}
       </div>
@@ -1730,7 +1730,7 @@ function addressCardHtml(a) {
         <div>${escapeHtml(a.recipientName || "—")} • <span class="ltr-text">${escapeHtml(a.phone || "—")}</span></div>
         <div>${escapeHtml(addressFullLine(a) || "—")}</div>
         ${a.notes ? `<div class="text-muted">${escapeHtml(a.notes)}</div>` : ""}
-        ${maps ? `<a href="${escapeHtml(maps)}" target="_blank" rel="noopener" style="font-weight:700;color:var(--brand-600);">فتح الموقع على الخريطة</a>` : ""}
+        ${maps ? `<a href="${escapeHtml(maps)}" target="_blank" rel="noopener" style="font-weight:700;color:var(--brand-text,#A3243A);">فتح الموقع على الخريطة</a>` : ""}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
         ${a.isDefault === true ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-addr-default="${escapeHtml(a.id)}" aria-label="تعيين «${escapeHtml(addressTitle(a))}» عنواناً افتراضياً"><i data-lucide="star"></i><span>تعيين افتراضي</span></button>`}
@@ -2050,7 +2050,7 @@ function renderOrdersTab() {
                   <small>عنوان التوصيل</small>
                   <strong>${escapeHtml(ord.location?.address || ord.customer?.address || "—")}</strong>
                   ${mapsUrl ? `
-                    <a href="${escapeHtml(safeUrl(mapsUrl))}" target="_blank" rel="noopener" class="link-btn" style="color:var(--brand-600);display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:0.8rem;">
+                    <a href="${escapeHtml(safeUrl(mapsUrl))}" target="_blank" rel="noopener" class="link-btn" style="color:var(--brand-text,#A3243A);display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:0.8rem;">
                       <i data-lucide="navigation" style="width:13px;height:13px;"></i>
                       <span>عرض موقع التوصيل على خرائط جوجل</span>
                       <i data-lucide="external-link" style="width:12px;height:12px;"></i>
@@ -2358,12 +2358,12 @@ function renderAuthorPanelTab() {
     <div style="display:flex;flex-direction:column;gap:16px;">
       <div class="cards-grid">
         <div class="glass-card section-card" style="display:flex;align-items:center;gap:12px;">
-          <div style="width:44px;height:44px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;">
+          <div style="width:44px;height:44px;border-radius:14px;background:var(--brand-soft);color:var(--brand-text,#A3243A);display:flex;align-items:center;justify-content:center;">
             <i data-lucide="book-open"></i>
           </div>
           <div>
             <small class="text-muted">أعمالك المنشورة</small>
-            <strong class="tabular-nums" style="display:block;font-size:1.55rem;color:var(--brand-600);">${myBooks.length}</strong>
+            <strong class="tabular-nums" style="display:block;font-size:1.55rem;color:var(--brand-text,#A3243A);">${myBooks.length}</strong>
           </div>
         </div>
 
@@ -2585,7 +2585,7 @@ function bindAuthorEvents(container, ctx) {
     }
     const st = container.querySelector("#my-au-av-st");
     uploadingCount++;
-    st.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-600);"><span class="btn-spinner"></span><span>جاري رفع الصورة...</span></span>`;
+    st.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-text,#A3243A);"><span class="btn-spinner"></span><span>جاري رفع الصورة...</span></span>`;
     try {
       const res = await uploadAuthorMedia(file, avatarKey !== (au.avatarKey || "") ? avatarKey : "");
       avatarUrl = res.url;
@@ -2608,7 +2608,7 @@ function bindAuthorEvents(container, ctx) {
     }
     const st = container.querySelector("#my-au-bn-st");
     uploadingCount++;
-    st.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-600);"><span class="btn-spinner"></span><span>جاري رفع البنر...</span></span>`;
+    st.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-text,#A3243A);"><span class="btn-spinner"></span><span>جاري رفع البنر...</span></span>`;
     try {
       const res = await uploadAuthorMedia(file, bannerKey !== (au.bannerKey || "") ? bannerKey : "");
       bannerUrl = res.url;

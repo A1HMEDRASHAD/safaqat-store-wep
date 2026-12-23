@@ -381,7 +381,7 @@
   padding: 0 5px;
   border-radius: var(--radius-pill);
   background: #fff;
-  color: var(--brand-600);
+  color:var(--brand-text,#A3243A);
   font-size: 0.72rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -436,7 +436,7 @@
   height: 36px;
   border-radius: 12px;
   background: var(--brand-soft);
-  color: var(--brand-600);
+  color:var(--brand-text,#A3243A);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -572,7 +572,7 @@
 }
 
 .dev-credit-pill strong {
-  color: var(--brand-600);
+  color:var(--brand-text,#A3243A);
 }
 
 .dev-credit-pill i,
@@ -706,7 +706,7 @@
 }
 
 .dock-icon-btn:hover:not(.active) {
-  color: var(--brand-600);
+  color:var(--brand-text,#A3243A);
 }
 
 .dock-icon-btn:active { transform: none; }
@@ -732,7 +732,7 @@
 }
 
 .dock-icon-btn.ctx-liked {
-  color: var(--brand-600);
+  color:var(--brand-text,#A3243A);
   background: var(--brand-soft);
 }
 

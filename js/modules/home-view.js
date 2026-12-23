@@ -623,7 +623,7 @@ export async function render(container, ctx) {
     ${feature("store.section.distribution") ? `
       <section class="glass-card section-card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;cursor:pointer;" data-go="distribution">
         <div style="display:flex;align-items:center;gap:12px;">
-          <div style="width:46px;height:46px;border-radius:14px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <div style="width:46px;height:46px;border-radius:14px;background:var(--brand-soft);color:var(--brand-text,#A3243A);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
             <i data-lucide="map-pin" class="icon-float"></i>
           </div>
           <div>

@@ -697,7 +697,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
         <div style="display:flex;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--glass-border);">
           ${bank.iconUrl
             ? `<img src="${escapeHtml(safeUrl(bank.iconUrl))}" style="width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;padding:4px;border:1px solid var(--glass-border);" alt="" />`
-            : `<div style="width:40px;height:40px;border-radius:10px;background:var(--brand-soft);color:var(--brand-600);display:flex;align-items:center;justify-content:center;"><i data-lucide="landmark"></i></div>`
+            : `<div style="width:40px;height:40px;border-radius:10px;background:var(--brand-soft);color:var(--brand-text,#A3243A);display:flex;align-items:center;justify-content:center;"><i data-lucide="landmark"></i></div>`
           }
           <div>
             <strong style="display:block;">${escapeHtml(bank.bankName)}</strong>
@@ -1044,7 +1044,7 @@ function openSubscribeFlowModal(pkg, autoCoupon) {
     localPreviewObjectUrl = URL.createObjectURL(file);
     isUploadingReceipt = true;
 
-    receiptStatus.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-600);font-weight:600;"><span class="btn-spinner"></span><span>جاري رفع صورة الإيصال بأمان...</span></span>`;
+    receiptStatus.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand-text,#A3243A);font-weight:600;"><span class="btn-spinner"></span><span>جاري رفع صورة الإيصال بأمان...</span></span>`;
     previewBox.classList.remove("hidden");
     previewBox.innerHTML = `
       <div class="receipt-thumb-preview" style="background:var(--bg-paper);border-color:var(--brand-border);">
@@ -1235,7 +1235,7 @@ function openSubscriptionSuccessModal(ord, invoiceEmailResult = null) {
           تُراجع الحوالة ويُفعَّل الاشتراك على الحساب (<strong class="ltr-text">${escapeHtml(ord.targetEmail)}</strong>).
         </p>
         ${waUrl ? `<p class="text-muted" style="margin-top:6px;font-size:0.9rem;line-height:1.8;">ولتسريع مراجعة الحوالة وتفعيل اشتراكك، يسعدنا أن تؤكّد الطلب عبر واتساب الدار؛ ستجد بيانات اشتراكك وفاتورتك جاهزة في الرسالة، ويكفي أن تضغط زر الإرسال.</p>` : ""}
-        <div class="tabular-nums" style="font-size:1.35rem;font-weight:800;color:var(--brand-600);margin:10px 0 4px;">
+        <div class="tabular-nums" style="font-size:1.35rem;font-weight:800;color:var(--brand-text,#A3243A);margin:10px 0 4px;">
           ${formatCurrency(ord.total || 0, currency)}
         </div>
       </div>

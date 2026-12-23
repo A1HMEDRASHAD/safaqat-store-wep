@@ -38,7 +38,7 @@
   height: 24px;
   border-radius: 50%;
   background: var(--brand-soft, rgba(196, 50, 75, 0.10));
-  color: var(--brand-600, #A3243A);
+  color:var(--brand-text, #A3243A);
   flex-shrink: 0;
 }
 
@@ -99,7 +99,7 @@ transition: opacity 0.34s ease;
   line-height: 1.4;
   font-size: 0.76rem;
   font-weight: 700;
-  color: var(--brand-600, #A3243A);
+  color:var(--brand-text, #A3243A);
   font-style: normal;
   white-space: nowrap;
 }
@@ -147,7 +147,7 @@ transition: opacity 0.34s ease;
 .quote-ribbon-btn:focus-visible {
   background: rgba(255, 255, 255, 0.92);
   border-color: var(--brand-border, rgba(196, 50, 75, 0.22));
-  color: var(--brand-600, #A3243A);
+  color:var(--brand-text, #A3243A);
 }
 
 .quote-ribbon-btn:active {
@@ -225,7 +225,7 @@ transition: opacity 0.34s ease;
   font-style: normal;
   font-weight: 700;
   white-space: nowrap;
-  color: var(--brand-600, #A3243A);
+  color:var(--brand-text, #A3243A);
 }
 .hero-quote-author::before { content: "— "; opacity: 0.7; }
 
@@ -233,12 +233,12 @@ transition: opacity 0.34s ease;
 .account-profile-identity{display:flex;align-items:center;gap:16px;min-width:0}.account-profile-actions{display:flex;gap:8px;flex-wrap:wrap}
 .vip-avatar-wrap{position:relative;display:inline-flex;flex:0 0 auto;border-radius:50%}
 .account-avatar-wrap{width:72px;height:72px}.account-profile-photo{width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 22px rgba(45,16,16,.16);background:var(--brand-soft)}
-.account-profile-fallback{display:flex;align-items:center;justify-content:center;color:var(--brand-600)}.account-profile-fallback svg{width:30px;height:30px}
+.account-profile-fallback{display:flex;align-items:center;justify-content:center;color:var(--brand-text,#A3243A)}.account-profile-fallback svg{width:30px;height:30px}
 .account-quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
 .account-quick-grid button{border:1px solid var(--glass-border);background:rgba(255,255,255,.82);border-radius:20px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink-900);cursor:pointer;box-shadow:var(--shadow-xs)}
 .account-quick-grid svg{width:21px;height:21px;color:var(--brand-500)}.account-quick-grid strong{font-size:1.05rem}.account-quick-grid span{font-size:.78rem;color:var(--text-muted)}
 .cart-identity{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:12px;border-radius:22px}.cart-identity>div{flex:1;min-width:0}.cart-identity strong,.cart-identity small{display:block}.cart-identity small{color:var(--text-muted);margin-top:2px}
-.cart-avatar-wrap{width:52px;height:52px}.cart-avatar-wrap img,.cart-avatar-fallback{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #fff;background:var(--brand-soft);display:flex;align-items:center;justify-content:center;color:var(--brand-600)}
+.cart-avatar-wrap{width:52px;height:52px}.cart-avatar-wrap img,.cart-avatar-fallback{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #fff;background:var(--brand-soft);display:flex;align-items:center;justify-content:center;color:var(--brand-text,#A3243A)}
 .account-settings-grid{align-items:start}.account-settings-grid>section{display:flex;flex-direction:column;gap:12px}
 .settings-card-subscription{order:1}.settings-card-notifications{order:3}.settings-card-policies{order:4}
 @media(max-width:640px){.account-quick-grid{grid-template-columns:repeat(2,1fr)}.account-profile-main{align-items:flex-start}.account-profile-actions{width:100%}.account-profile-actions .btn{flex:1}}
@@ -289,8 +289,8 @@ transition: opacity 0.34s ease;
 #btn-account-hub{overflow:visible!important}
 .site-banner,.banner-inner,.banner-actions{overflow:visible!important}
 /* زر لف في المكتبة: بطاقة شفافة وأيقونة/نص أحمر واضح */
-.btn-library{background:transparent!important;color:var(--brand-600,#A3243A)!important;border:1.5px solid var(--brand-border,rgba(196,50,75,.35))!important;box-shadow:none!important;backdrop-filter:blur(8px)}
-.btn-library i,.btn-library svg{color:var(--brand-600,#A3243A)!important;stroke:currentColor}
+.btn-library{background:transparent!important;color:var(--brand-text,#A3243A)!important;border:1.5px solid var(--brand-border,rgba(196,50,75,.35))!important;box-shadow:none!important;backdrop-filter:blur(8px)}
+.btn-library i,.btn-library svg{color:var(--brand-text,#A3243A)!important;stroke:currentColor}
 .btn-library:hover{background:rgba(196,50,75,.07)!important;transform:translateY(-1px)}
 /* فيزياء وسحب أفقي */
 [data-physics]{will-change:transform;transform-style:preserve-3d}

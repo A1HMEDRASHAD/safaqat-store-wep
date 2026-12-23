@@ -449,7 +449,7 @@ export async function render(container, ctx) {
 
           <div>
             ${book.authorId ? `
-              <button type="button" class="link-btn" id="btn-go-author" style="font-size:1rem;color:var(--brand-600);display:inline-flex;align-items:center;gap:6px;">
+              <button type="button" class="link-btn" id="btn-go-author" style="font-size:1rem;color:var(--brand-text,#A3243A);display:inline-flex;align-items:center;gap:6px;">
                 <i data-lucide="feather" style="width:16px;height:16px;"></i>
                 <span>${escapeHtml(book.authorName || "مؤلف الدار")}</span>
                 ${authorVerified ? verifiedBadgeHtml() : ""}
@@ -473,7 +473,7 @@ export async function render(container, ctx) {
 
           ${canBuyPaper ? `
             <div style="margin:2px 0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
-              <span class="tabular-nums" style="font-size:1.7rem;font-weight:800;color:var(--brand-600);">
+              <span class="tabular-nums" style="font-size:1.7rem;font-weight:800;color:var(--brand-text,#A3243A);">
                 ${formatCurrency(book.paperPrice || 0, currency)}
               </span>
               ${hasDiscount ? `<span class="price-old" style="font-size:1rem;">${formatCurrency(book.oldPaperPrice, currency)}</span>` : ""}

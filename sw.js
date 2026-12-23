@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v50-inv1";
+const CACHE_NAME = "safaqat-store-v51-dark1";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
@@ -17,13 +17,13 @@ const SHELL_FILES = [
   "./manifest.json?v=20261216qa1",
   "./css/sfq-tokens.css?v=20261221aq1",
   "./css/variables.css?v=20261221aq1",
-  "./css/layout.css?v=20261221aq1",
-  "./css/components.css?v=20261223plans1",
-  "./css/quote.css?v=20261221aq1",
-  "./css/editorial-sanctuary.css?v=20261221aq1",
-  "./css/store-redesign.css?v=20261223dock1",
+  "./css/layout.css?v=20261223dark1",
+  "./css/components.css?v=20261223dark1",
+  "./css/quote.css?v=20261223dark1",
+  "./css/editorial-sanctuary.css?v=20261223dark1",
+  "./css/store-redesign.css?v=20261223dark1",
   "./css/smart-banner.css?v=20261221sec1",
-  "./css/store-search.css?v=20261223s2",
+  "./css/store-search.css?v=20261223dark1",
   "./js/smart-banner.js?v=20261221aq1",
   "./js/i18n.js?v=20261221aq2"
 ];
