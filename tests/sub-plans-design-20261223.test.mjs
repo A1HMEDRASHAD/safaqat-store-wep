@@ -1,0 +1,2 @@
+import test from "node:test";import assert from "node:assert";import {readFileSync} from "node:fs";
+test("plan cards selectable with subscribe CTA",()=>{const s=readFileSync(new URL("../js/modules/subscriptions-view.js",import.meta.url),"utf8");const c=readFileSync(new URL("../css/components.css",import.meta.url),"utf8");assert.ok(s.includes("sub-plan-card")&&s.includes("اشترك الآن")&&s.includes("data-plan-card"));assert.ok(c.includes(".sub-plan-card.is-selected"));});

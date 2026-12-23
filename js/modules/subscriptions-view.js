@@ -265,7 +265,7 @@ export async function render(container, ctx) {
           </span>
         </div>
 
-        <div class="cards-grid">
+        <div class="sub-plans-row" role="radiogroup" aria-label="اختر باقة الاشتراك">
           ${[...Store.packages].sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0)).map((pkg) => {
             const price = Number(pkg.price || 0);
             const oldPrice = Number(pkg.oldPrice || 0);
@@ -276,11 +276,11 @@ export async function render(container, ctx) {
             const dailyCost = durationDays > 0 && price > 0 ? (price / durationDays).toFixed(2) : null;
 
             return `
-              <article class="glass-card plan-card ${pkg.isPopular ? "is-popular" : ""}">
+              <article class="glass-card plan-card sub-plan-card ${pkg.isPopular ? "is-popular is-selected" : ""}" data-plan-card="${escapeHtml(pkg.id)}" role="radio" tabindex="0" aria-checked="${pkg.isPopular ? "true" : "false"}">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
                   <div style="min-width:0;">
                     <h3 style="font-size:1.18rem;display:flex;align-items:center;gap:7px;">
-                      <i data-lucide="crown" style="width:18px;height:18px;color:${pkg.isPopular ? "var(--brand-500)" : "var(--vip-gold)"};flex-shrink:0;"></i>
+                      <span class="sub-plan-radio" aria-hidden="true"></span><i data-lucide="crown" style="width:18px;height:18px;color:${pkg.isPopular ? "var(--brand-500)" : "var(--vip-gold)"};flex-shrink:0;"></i>
                       <span>${escapeHtml(pkg.name)}</span>
                     </h3>
                     ${pkg.description ? `<p class="text-muted" style="font-size:0.85rem;line-height:1.6;margin-top:4px;">${escapeHtml(pkg.description)}</p>` : ""}
@@ -307,8 +307,8 @@ export async function render(container, ctx) {
                   </div>
                 </div>
 
-                <div class="plan-price-row">
-                  <span class="tabular-nums" style="font-size:1.88rem;font-weight:800;color:var(--brand-600);line-height:1.1;">
+                <div class="plan-price-row sub-plan-price">
+                  <span class="tabular-nums" >
                     ${formatCurrency(price, currency)}
                   </span>
                   ${hasDisc ? `<span class="price-old" style="font-size:0.95rem;">${formatCurrency(oldPrice, currency)}</span>` : ""}
@@ -329,37 +329,29 @@ export async function render(container, ctx) {
                   </div>
                 ` : ""}
 
-                <div class="plan-feature-list">
-                  <div class="plan-feature-item">
-                    <i data-lucide="calendar-days" style="color:var(--brand-500);"></i>
+                <hr class="sub-plan-divider" /><div class="plan-feature-list sub-plan-features">
+                  <div class="plan-feature-item sub-plan-feature">
+                    <i data-lucide="check"></i>
                     <span>صلاحية كاملة لمدة <strong class="tabular-nums">${durationDays} يوماً</strong></span>
                   </div>
-                  <div class="plan-feature-item">
-                    <i data-lucide="smartphone" style="color:var(--brand-500);"></i>
+                  <div class="plan-feature-item sub-plan-feature">
+                    <i data-lucide="check"></i>
                     <span>دخول متزامن على حتى <strong class="tabular-nums">${pkg.maxDevices || 5} أجهزة</strong></span>
                   </div>
-                  <div class="plan-feature-item"><i data-lucide="users" style="color:var(--brand-500);"></i><span>حتى <strong class="tabular-nums">${Number(pkg.maxProfiles) || 5} ملفات عائلية</strong></span></div>
-                  ${Number(pkg.trialDays) > 0 ? `<div class="plan-feature-item"><i data-lucide="gift" style="color:var(--success);"></i><span>تجربة مجانية <strong>${pkg.trialDays} يوماً</strong> للمشترك الجديد</span></div>` : ""}
-                  ${Number(pkg.maxDownloads) > 0 ? `<div class="plan-feature-item"><i data-lucide="download" style="color:var(--brand-500);"></i><span>تنزيل دون اتصال حتى <strong>${pkg.maxDownloads}</strong> كتاباً</span></div>` : ""}
-                  ${Number(pkg.graceDays) > 0 ? `<div class="plan-feature-item"><i data-lucide="hourglass" style="color:var(--brand-500);"></i><span>فترة سماح <strong>${pkg.graceDays} أيام</strong> بعد الانتهاء</span></div>` : ""}
+                  <div class="plan-feature-item sub-plan-feature"><i data-lucide="check"></i><span>حتى <strong class="tabular-nums">${Number(pkg.maxProfiles) || 5} ملفات عائلية</strong></span></div>
+                  ${Number(pkg.trialDays) > 0 ? `<div class="plan-feature-item sub-plan-feature"><i data-lucide="check"></i><span>تجربة مجانية <strong>${pkg.trialDays} يوماً</strong> للمشترك الجديد</span></div>` : ""}
+                  ${Number(pkg.maxDownloads) > 0 ? `<div class="plan-feature-item sub-plan-feature"><i data-lucide="check"></i><span>تنزيل دون اتصال حتى <strong>${pkg.maxDownloads}</strong> كتاباً</span></div>` : ""}
+                  ${Number(pkg.graceDays) > 0 ? `<div class="plan-feature-item sub-plan-feature"><i data-lucide="check"></i><span>فترة سماح <strong>${pkg.graceDays} أيام</strong> بعد الانتهاء</span></div>` : ""}
                   ${(pkg.features || []).map((ft) => `
-                    <div class="plan-feature-item">
-                      <i data-lucide="check-circle-2" style="color:var(--success);"></i>
+                    <div class="plan-feature-item sub-plan-feature">
+                      <i data-lucide="check"></i>
                       <span>${escapeHtml(ft)}</span>
                     </div>
                   `).join("")}
                 </div>
 
                 <div style="margin-top:auto;padding-top:12px;">
-                  <button
-                    type="button"
-                    class="btn ${pkg.isPopular ? "btn-primary" : "btn-dark"} btn-block"
-                    data-choose-pkg="${escapeHtml(pkg.id)}"
-                  >
-                    <i data-lucide="crown"></i>
-                    <span>${vip ? (Store.subscription?.packageId === pkg.id ? "تجديد باقتي (يتراكم فوق المتبقي)" : "ترقية إلى هذه الباقة") : "اشترك في هذه الباقة"}</span>
-                    <i data-lucide="arrow-left"></i>
-                  </button>
+                  
                   ${Number(pkg.trialDays) > 0 && !vip ? `<button type="button" class="btn btn-ghost btn-block" data-trial-pkg="${escapeHtml(pkg.id)}" style="margin-top:8px"><i data-lucide="gift"></i><span>ابدأ التجربة المجانية</span></button>` : ""}
                   <a class="btn btn-ghost btn-block" style="margin-top:8px" href="${escapeHtml(saadOpenInAppUrl(saadPackagePath(pkg.id), Store.settings.appLinks || {}, navigator.userAgent || ""))}">
                     <i data-lucide="smartphone"></i>
@@ -370,6 +362,7 @@ export async function render(container, ctx) {
             `;
           }).join("")}
         </div>
+        <button type="button" class="sub-plan-cta" id="sub-plan-cta" data-choose-pkg="">اشترك الآن</button>
       </section>
     `}
 
@@ -377,6 +370,12 @@ export async function render(container, ctx) {
     <div id="sub-orders-live-zone"></div>
   `;
 
+
+  const planCards=[...container.querySelectorAll("[data-plan-card]")];
+  const planCta=container.querySelector("#sub-plan-cta");
+  const selectPlan=(card)=>{planCards.forEach(c=>{const on=c===card;c.classList.toggle("is-selected",on);c.setAttribute("aria-checked",on?"true":"false");});if(planCta&&card)planCta.setAttribute("data-choose-pkg",card.getAttribute("data-plan-card"));};
+  planCards.forEach(card=>{card.addEventListener("click",(e)=>{if(e.target.closest("button,a"))return;selectPlan(card);});card.addEventListener("keydown",(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectPlan(card);}});});
+  selectPlan(planCards.find(c=>c.classList.contains("is-selected"))||planCards[0]);
   container.querySelectorAll("[data-trial-pkg]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (!Store.user) return ctx.promptLogin("سجّل دخولك لبدء التجربة المجانية.");
