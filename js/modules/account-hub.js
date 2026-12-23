@@ -3080,6 +3080,9 @@ function buildClientOrderPdfHtml(order) {
     serviceText: Number(order.signatureService?.amount) > 0 ? formatCurrency(order.signatureService.amount, currency) : "",
     totalText: formatCurrency(order.total || 0, currency),
     mapsUrl,
+    verifyTotal: order.total || 0,
+    verifyEmail: order.userEmail || order.customer?.email || "",
+    verifyIssuedAt: (() => { const t = order.createdAt; const d = typeof t?.toDate === "function" ? t.toDate() : new Date(t); return Number.isNaN(d.getTime()) ? "" : d.toISOString(); })(),
     footerNote: `شكراً لتسوقك من ${siteName} — يمكنك متابعة حالة تجهيز وشحن طلبك لحظياً من قسم «طلباتي» داخل حسابك باستخدام رقم الفاتورة المرجعي.`
   });
 }

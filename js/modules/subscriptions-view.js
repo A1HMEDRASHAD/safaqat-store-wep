@@ -1312,6 +1312,9 @@ function buildSubscriptionPdfHtml(ord) {
     discountLabel: ord.couponCode ? `قيمة التوفير (${ord.couponCode})` : "قيمة التوفير",
     discountText: Number(ord.discount || 0) > 0 ? formatCurrency(ord.discount, currency) : "",
     totalText: formatCurrency(ord.total || 0, currency),
+    verifyTotal: ord.total || 0,
+    verifyEmail: ord.targetEmail || "",
+    verifyIssuedAt: (() => { const t = ord.createdAt; const d = typeof t?.toDate === "function" ? t.toDate() : new Date(t); return Number.isNaN(d.getTime()) ? "" : d.toISOString(); })(),
     footerNote: `شروط التفعيل: يُفعّل الاشتراك فور مراجعة إيصال التحويل البنكي (${ord.paymentMethodName || "تحويل مباشر"})، ويصبح متاحاً تلقائياً عند تسجيل الدخول بنفس البريد المستفيد داخل تطبيق «${appName}».`
   });
 }

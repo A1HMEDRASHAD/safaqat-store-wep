@@ -732,6 +732,30 @@ const PDF_ICONS = {
   stamp: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M19 22v-4a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v4"/><path d="M12 15V9"/><path d="M9 9h6a2 2 0 0 0 0-4h-1a2 2 0 0 1-2-2 2 2 0 0 0-2 2H9a2 2 0 0 0 0 4Z"/></svg>`
 };
 
+
+/* الختم الإلكتروني المعتمد من أحمد (2026-12-23) + حماية ضد التزوير:
+ * يُطبع أسفل كل فاتورة تُصدَّر من أي مكان، وبدونه لا تُعتمد. رمز التحقق
+ * مشتق بنفس بروتوكول الجسر (رقم|إجمالي|بريد|تاريخ إصدار) فأي تعديل يكشفه،
+ * والعلامة المائية الشفافة متداخلة مع جسم الفاتورة. */
+export const INVOICE_STAMP_URL = "https://api.safaqatkitabiya.com/email/safaqat-stamp.jpg";
+export function invoiceVerifyCode(number, total, email, issuedAt) {
+  let vh = 2166136261;
+  for (const ch of `${number}|${total}|${email}|${issuedAt}`) {
+    vh ^= ch.codePointAt(0); vh = Math.imul(vh, 16777619) >>> 0;
+  }
+  const v = vh.toString(16).toUpperCase().padStart(8, "0");
+  return `${v.slice(0, 4)}-${v.slice(4)}`;
+}
+export function invoiceStampBlock(number, total, email, issuedAt) {
+  return `<div style="min-width:210px;text-align:center;padding:4px 6px;">
+    <img src="${INVOICE_STAMP_URL}" alt="ختم دار صفقات كتابية — معتمد إلكترونيًا" style="width:210px;max-width:100%;height:auto;display:block;margin:0 auto;opacity:0.94;transform:rotate(-4deg);" />
+    <div style="font-size:10.5px;color:#C8102E;font-weight:700;margin-top:2px;">رمز التحقق: <span dir="ltr">${invoiceVerifyCode(number, total, email, issuedAt)}</span></div>
+  </div>`;
+}
+export function invoiceWatermark() {
+  return `<img src="${INVOICE_STAMP_URL}" alt="" aria-hidden="true" style="position:absolute;top:50%;left:50%;width:78%;max-width:560px;height:auto;transform:translate(-50%,-50%) rotate(-15deg);opacity:0.07;pointer-events:none;z-index:0;" />`;
+}
+
 function safeHexColor(val, fallback) {
   const s = String(val || "").trim();
   if (/^#[0-9a-f]{6}$/i.test(s)) return s;
@@ -765,7 +789,10 @@ export function buildOfficialPdfTemplate({
   serviceText = "",
   totalText = "",
   mapsUrl = "",
-  footerNote = ""
+  footerNote = "",
+  verifyTotal = "",
+  verifyEmail = "",
+  verifyIssuedAt = ""
 }) {
   const rawPrimary = safeHexColor(brandColor, "#C4324B");
   const rawDark = safeHexColor(brandDark, "#A3243A");
@@ -787,7 +814,8 @@ export function buildOfficialPdfTemplate({
   };
 
   return `
-    <div dir="rtl" class="sfq-invoice" style="max-width:794px;margin:0 auto;background:#FFFFFF;border:1.5px solid rgba(200,16,46,0.45);border-radius:14px;overflow:hidden;font-family:'IBM Plex Sans Arabic',sans-serif;color:#18181B;letter-spacing:0;font-variant-numeric:tabular-nums;">
+    <div dir="rtl" class="sfq-invoice" style="position:relative;max-width:794px;margin:0 auto;background:#FFFFFF;border:1.5px solid rgba(200,16,46,0.45);border-radius:14px;overflow:hidden;font-family:'IBM Plex Sans Arabic',sans-serif;color:#18181B;letter-spacing:0;font-variant-numeric:tabular-nums;">
+      ${invoiceWatermark()}
       <!-- بانر زجاجي شفاف بإطار أحمر: الشعار الأحمر ظاهر بوضوح -->
       <div class="sfq-invoice-banner" style="margin:14px 14px 0;background:linear-gradient(135deg,rgba(255,255,255,0.72),rgba(254,242,244,0.88));backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);border:1.5px solid rgba(200,16,46,0.55);border-radius:14px;box-shadow:0 10px 30px rgba(200,16,46,0.10),inset 0 1px 0 rgba(255,255,255,0.9);color:#18181B;padding:18px 22px;min-height:104px;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:14px;min-width:0;">
@@ -897,11 +925,7 @@ export function buildOfficialPdfTemplate({
             <div style="display:flex;align-items:center;gap:6px;"><span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.globe}</span><span dir="ltr">safaqatkitabiya.com</span></div>
             <div>شكراً لثقتكم بـ${escapeHtml(siteName)}.</div>
           </div>
-          <div style="min-width:170px;min-height:76px;border:1.5px dashed rgba(200,16,46,0.55);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#990D24;font-size:11.5px;font-weight:700;padding:10px;">
-            <span style="color:#C8102E;display:inline-flex;">${PDF_ICONS.stamp}</span>
-            <span>ختم / توقيع الدار</span>
-            <span style="font-weight:400;color:#6B7280;">فاتورة إلكترونية معتمدة</span>
-          </div>
+          ${invoiceStampBlock(invoiceCode, verifyTotal || totalText, verifyEmail, verifyIssuedAt || issueDate)}
         </div>
       </div>
     </div>
@@ -981,7 +1005,7 @@ export function printInvoiceDocument(html) {
 
   Promise.race([
     Promise.all(waitImages),
-    new Promise((res) => setTimeout(res, 600))
+    new Promise((res) => setTimeout(res, 1800))
   ]).then(() => {
     setTimeout(() => window.print(), 100);
   });

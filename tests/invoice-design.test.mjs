@@ -11,7 +11,10 @@ test("store invoice: transparent glass banner, red frame, logo visible", () => {
   assert.match(ui, /border:1\.5px solid rgba\(200,16,46,0\.55\)/);
   assert.ok(!ui.includes("linear-gradient(135deg,${safeBrand}"), "solid red banner removed");
   assert.match(ui, /height:46px;width:auto;max-width:152px/);
-  assert.match(ui, /ختم \/ توقيع الدار/);
+  assert.match(ui, /safaqat-stamp\.jpg/);
+  assert.match(ui, /invoiceStampBlock\(invoiceCode/);
+  assert.match(ui, /invoiceWatermark\(\)/);
+  assert.match(ui, /رمز التحقق/);
   assert.match(hub, /shippingText:/);
   assert.match(css, /@media \(max-width:767px\)[\s\S]*?sfq-invoice-parties/);
   assert.match(css, /@media print[\s\S]*?sfq-invoice-banner\{backdrop-filter:none/);
