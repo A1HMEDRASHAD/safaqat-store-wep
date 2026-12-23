@@ -441,16 +441,42 @@ body.glass-v2 .book-card {
   background: var(--bg-paper-alt);
   color: var(--brand-500);
 }
+/* شارات الغلاف: كبسولة واحدة نحيفة بسطر واحد لا تنكسر أبدًا،
+   حتى على الغلاف الضيق في بطاقات اللابتوب الأفقية */
 .book-card-badges {
-  max-width: calc(100% - 54px);
+  max-width: calc(100% - 12px);
+  align-items: flex-start;
 }
 .book-card-badges .badge,
-.discount-ribbon-anim {
+.book-card-badges .discount-ribbon-anim {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   max-width: 100%;
-  white-space: normal;
-  line-height: 1.35;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+  line-height: 1.45;
+  padding: 2px 7px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  gap: 3px;
+  border-radius: 9999px;
+}
+.book-card-badges .badge span,
+.book-card-badges .discount-ribbon-anim span {
+  white-space: nowrap;
+}
+/* البطاقة الأفقية (لابتوب): الغلاف ضيق وزر المفضلة أعلى،
+   فالشارات أسفل الغلاف حتى لا تزاحمه ولا تُقصّ */
+.books-grid.list-mode .book-card-badges {
+  top: auto;
+  bottom: 7px;
+}
+.discount-ribbon-anim {
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+.discount-ribbon-anim span {
+  white-space: nowrap;
 }
 .book-card-badges .badge {
   background: var(--bg-elevated) !important;
@@ -462,6 +488,11 @@ body.glass-v2 .book-card {
   background: rgba(31, 22, 25, 0.94) !important;
   color: var(--brand-400) !important;
   border-color: var(--brand-border) !important;
+}
+.book-card-badges .badge-solid {
+  background: #C4324B !important;
+  color: #FFF8F4 !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
 }
 .discount-ribbon-anim {
   background: linear-gradient(135deg, #D94F67, #C4324B) !important;

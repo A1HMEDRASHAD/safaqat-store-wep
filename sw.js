@@ -3,7 +3,7 @@
  * يدعم تثبيت تطبيق الويب، منع تضارب الإصدارات عند التحديث، والعمل السلس على الشبكات الضعيفة
  * ========================================================================== */
 
-const CACHE_NAME = "safaqat-store-v53-author2";
+const CACHE_NAME = "safaqat-store-v54-badge1";
 const NETWORK_TIMEOUT_MS = 3500;
 
 const SHELL_FILES = [
@@ -21,7 +21,7 @@ const SHELL_FILES = [
   "./css/components.css?v=20261223author2",
   "./css/quote.css?v=20261223dark1",
   "./css/editorial-sanctuary.css?v=20261223dark1",
-  "./css/store-redesign.css?v=20261223dark1",
+  "./css/store-redesign.css?v=20261224badge1",
   "./css/smart-banner.css?v=20261221sec1",
   "./css/store-search.css?v=20261223dark1",
   "./js/smart-banner.js?v=20261221aq1",

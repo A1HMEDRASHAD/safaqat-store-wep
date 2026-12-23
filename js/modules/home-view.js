@@ -54,6 +54,9 @@ export function buildBookCardHtml(book) {
     ? Math.round(((book.oldPaperPrice - book.paperPrice) / book.oldPaperPrice) * 100)
     : 0;
   const readingFileMissing = isReadingFileMissing(book);
+  // «للاستعراض فقط» لا تجتمع مع البيع: كتاب يُشترى ورقيًا (وبخصم خاصة)
+  // متاح للبيع، فشارة الاستعراض تظهر فقط حين لا شراء ولا سعر.
+  const previewOnly = readingFileMissing && !canBuyPaper && !noPrice;
 
   return `
     <article class="glass-card book-card ${book.isFeatured ? "is-featured-book" : ""}" data-open-book="${escapeHtml(book.id)}">
@@ -80,8 +83,8 @@ export function buildBookCardHtml(book) {
           ` : ""}
           ${noPrice ? `
             <span class="badge ${stateMeta.cls}"><i data-lucide="${stateMeta.icon}" style="width:12px;height:12px;"></i><span>${stateMeta.label}</span></span>
-          ` : readingFileMissing ? `
-            <span class="badge badge-warning"><span>للاستعراض والمناقشة</span></span>
+          ` : previewOnly ? `
+            <span class="badge badge-warning"><span>للاستعراض فقط</span></span>
           ` : book.isFree ? `
             <span class="badge badge-success">
               <i data-lucide="gift" style="width:12px;height:12px;"></i>
@@ -121,7 +124,7 @@ export function buildBookCardHtml(book) {
             ` : `
               <span class="badge ${noPrice ? stateMeta.cls : "badge-brand"}">
                 <i data-lucide="${noPrice ? stateMeta.icon : "smartphone"}" style="width:12px;height:12px;"></i>
-                <span>${noPrice ? `${stateMeta.label} — بلا سعر` : readingFileMissing ? "للاستعراض والمناقشة" : `تطبيق ${escapeHtml(Store.labels.appName || "SAAD")}`}</span>
+                <span>${noPrice ? `${stateMeta.label} — بلا سعر` : previewOnly ? "للاستعراض والمناقشة" : `تطبيق ${escapeHtml(Store.labels.appName || "SAAD")}`}</span>
               </span>
             `}
           </div>

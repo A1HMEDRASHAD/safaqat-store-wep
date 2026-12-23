@@ -447,7 +447,7 @@ export async function render(container, ctx) {
                 <span>النسخة الورقية غير متوفرة حالياً</span>
               </span>
             ` : ""}
-            ${readingFileMissing ? `
+            ${readingFileMissing && !canBuyPaper ? `
               <span class="badge badge-warning">
                 <i data-lucide="book-open"></i>
                 <span>${READING_FILE_MISSING_LABEL}</span>
