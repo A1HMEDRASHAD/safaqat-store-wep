@@ -2441,26 +2441,23 @@ button.is-loading {
   .search-page .search-quick-tile{min-height:64px;padding:12px 14px}
 }
 
-/* تكيّف بنيوي ثلاثي 2026-12-21: هاتف شريط سفلي للإبهام، تابلت سكة جانبية، مكتب شريط جانبي موسّع */
+/* أمر أحمد 2026-12-23: الشريط السفلي كما في الجوال على كل الشاشات،
+   وعلى الكمبيوتر ممتد من يمين الشاشة إلى يسارها بمساحته الخاصة ومساحة تنفس */
 @media (max-width:767px){
   .modal-backdrop{align-items:flex-end!important;padding:0!important}
   .modal-dialog,.confirm-dialog{width:100%!important;max-width:100%!important;max-height:92dvh;border-radius:24px 24px 0 0!important}
   input,select,textarea{font-size:16px!important}
 }
 @media (min-width:768px){
-  .store-dock{inset-inline-start:14px;left:auto;right:auto;top:96px;bottom:14px;transform:none;width:84px;max-width:84px;border-radius:26px;overflow-y:auto;overflow-x:hidden}
-  [dir="rtl"] .store-dock{right:14px}
-  .store-dock .dock-pill-indicator{display:none!important}
-  .store-dock .dock-items-wrap{flex-direction:column;align-items:stretch;gap:6px}
-  .store-dock .dock-icon-btn{flex-direction:column;gap:3px;min-width:0;width:100%;height:auto;min-height:58px;padding:8px 4px;font-size:.72rem;border-radius:18px}
+  .store-dock{left:24px;right:24px;top:auto;bottom:calc(20px + var(--safe-bottom,0px));transform:none;width:auto;max-width:none;border-radius:28px;overflow:visible;padding:8px}
+  .store-dock .dock-items-wrap{flex-direction:row;align-items:center;justify-content:space-evenly;gap:8px;width:100%}
+  .store-dock .dock-icon-btn{flex:1 1 0;flex-direction:row;justify-content:center;gap:7px;min-width:0;width:auto;height:52px;min-height:52px;padding:0 14px;font-size:.95rem;border-radius:20px}
   .store-dock .dock-icon-btn.active{background:linear-gradient(135deg,#C4324B,#A3243A);color:#FFF8F4}
-  .store-main,.site-footer{padding-inline-start:112px}
-  body{--store-scroll-pad:38px}
+  .store-main,.site-footer{padding-inline-start:20px}
+  body{--store-scroll-pad:calc(112px + var(--safe-bottom,0px))}
 }
 @media (min-width:1024px){
-  .store-dock{width:216px;max-width:216px;top:104px}
-  .store-dock .dock-icon-btn{flex-direction:row;justify-content:flex-start;min-height:50px;padding:10px 14px;font-size:.92rem}
-  .store-main,.site-footer{padding-inline-start:244px}
+  .store-dock{left:32px;right:32px}
   .books-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 }
 @media (min-width:1440px){.store-main{max-width:1400px}}
